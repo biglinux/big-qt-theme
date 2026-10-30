@@ -126,8 +126,3 @@ install(FILES klassy.themerc  DESTINATION  ${KDE_INSTALL_DATADIR}/kstyle/themes)
 if(QT_MAJOR_VERSION STREQUAL "6")
     install(FILES breeze.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR}  RENAME klassy.kcfg)
 endif()
-########### subdirectories ###############
-
-if (QT_MAJOR_VERSION EQUAL "6" AND TARGET "KF6::KCMUtils")
-    add_subdirectory(config)
-endif()

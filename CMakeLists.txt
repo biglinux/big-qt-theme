@@ -169,8 +169,6 @@ function(build_Qt6)
         add_subdirectory(kdecoration)
     endif()
 
-    ki18n_install(po)
-
     unset(QUERY_EXECUTABLE CACHE)
 endfunction()
 if(BUILD_QT6)
