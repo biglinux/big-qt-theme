@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(big-qt-theme)
-set(PROJECT_VERSION "6.7.3")
-set(PROJECT_VERSION_MAJOR 6)
+set(PROJECT_VERSION "1.0.0")
+set(PROJECT_VERSION_MAJOR 1)
 
 add_definitions( -DBIG_QT_THEME_VERSION="${PROJECT_VERSION}" -DBIG_QT_THEME_GIT_MASTER=0)
 

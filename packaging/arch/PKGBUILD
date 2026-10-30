@@ -1,0 +1,91 @@
+# Maintainer: BigLinux Team <dev@biglinux.com.br>
+
+pkgbase=big-qt-theme
+pkgname=(big-qt-theme big-qt-theme-qt5)
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='The Big Qt application style and KWin window decoration'
+arch=(x86_64)
+url='https://github.com/biglinux/big-qt-theme'
+license=('GPL-2.0-only OR GPL-3.0-only OR LicenseRef-scancode-kde-accepted-gpl' 'GPL-2.0-or-later' 'MIT')
+makedepends=(
+  extra-cmake-modules
+  frameworkintegration
+  frameworkintegration5
+  git
+  kcolorscheme
+  kconfig
+  kconfigwidgets5
+  kcoreaddons
+  kdecoration
+  kguiaddons
+  kiconthemes
+  kiconthemes5
+  kwindowsystem
+  kwindowsystem5
+  qt6-base
+  qt6-declarative
+)
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+  cmake -B build -S $pkgbase \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=OFF \
+    -DBUILD_QT5=OFF
+  cmake --build build
+
+  CMAKE_PREFIX_PATH=/usr/lib/cmake/plasma5 cmake -B build5 -S $pkgbase \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=OFF \
+    -DBUILD_QT6=OFF
+  cmake --build build5
+}
+
+_licenses() {
+  local license
+  for license in LicenseRef-KDE-Accepted-GPL MIT; do
+    install -Dm644 $pkgbase/LICENSES/$license.txt "$pkgdir/usr/share/licenses/$pkgname/$license.txt"
+  done
+}
+
+package_big-qt-theme() {
+  depends=(
+    frameworkintegration
+    glibc
+    kcolorscheme
+    kconfig
+    kcoreaddons
+    kdecoration
+    kguiaddons
+    kiconthemes
+    kwindowsystem
+    libstdc++
+    qt6-base
+    qt6-declarative
+  )
+  DESTDIR="$pkgdir" cmake --install build
+  _licenses
+}
+
+package_big-qt-theme-qt5() {
+  pkgdesc='The Big Qt application style, for Qt 5 applications'
+  depends=(
+    big-qt-theme
+    frameworkintegration5
+    glibc
+    kconfig5
+    kconfigwidgets5
+    kguiaddons5
+    kiconthemes5
+    kwindowsystem5
+    libstdc++
+    qt5-base
+    qt5-declarative
+  )
+  DESTDIR="$pkgdir" cmake --install build5
+  # The theme entry comes with big-qt-theme.
+  rm -r "$pkgdir/usr/share/kstyle"
+  _licenses
+}
