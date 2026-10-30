@@ -1,11 +1,10 @@
 {
     "KPlugin": {
-        "Description": "Customizable window decorations for the Plasma Desktop",
+        "Description": "The window frame of the Big desktop",
         "EnabledByDefault": true,
         "Name": "Klassy"
     },
-    "X-KDE-ConfigModule": "kcm_klassydecoration",
     "org.kde.kdecoration3": {
-        "recommendedBorderSize": "Normal"
+        "recommendedBorderSize": "None"
     }
 }

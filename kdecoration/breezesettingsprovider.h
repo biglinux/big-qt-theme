@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2014 Hugo Pereira Da Costa <hugo.pereira@free.fr>
+ * SPDX-FileCopyrightText: 2026 BigLinux Team
  *
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
@@ -7,52 +8,32 @@
 #pragma once
 
 #include "breeze.h"
-#include "breezedecoration.h"
 #include "breezesettings.h"
-
-#include <KSharedConfig>
 
 #include <QObject>
 
 namespace Klassy
 {
-
+//* The settings every window's frame shares, read once and again on reconfigure.
 class SettingsProvider : public QObject
 {
     Q_OBJECT
 
 public:
-    //* destructor
-    ~SettingsProvider();
-
-    //* singleton
     static SettingsProvider *self();
 
-    //* internal settings for given decoration
-    InternalSettingsPtr internalSettings(Decoration *);
+    InternalSettingsPtr internalSettings() const
+    {
+        return m_settings;
+    }
 
 public Q_SLOTS:
-
-    //* reconfigure
     void reconfigure();
 
 private:
-    //* constructor
     SettingsProvider();
 
-    //* default configuration
-    InternalSettingsPtr m_defaultSettings;
-
-    //* exceptions
-    InternalSettingsList m_exceptions;
-
-    //* config object
-    KSharedConfigPtr m_config;
-
-    //* presets config object
-    KSharedConfigPtr m_presetsConfig;
-
-    //* singleton
-    static SettingsProvider *s_self;
+    InternalSettingsPtr m_settings;
 };
-}
+
+} // namespace Klassy
