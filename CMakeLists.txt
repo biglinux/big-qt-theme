@@ -16,7 +16,7 @@ include(WriteBasicConfigVersionFile)
 include(FeatureSummary)
 
 find_package(ECM ${KF5_MIN_VERSION} REQUIRED NO_MODULE)
-set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH}  ${CMAKE_SOURCE_DIR}/cmake)
+set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,6 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 include(KDEClangFormat)
 include(KDEGitCommitHooks)
 
-include(GtkUpdateIconCache)
 
 option(BUILD_QT5 "Build Qt5 style" ON)
 option(BUILD_QT6 "Build with Qt6" ON)
@@ -164,40 +163,15 @@ function(build_Qt6)
         add_definitions( -DKDECORATION_VERSION_MAJOR=${KDECORATION_VERSION_MAJOR} -DKDECORATION_VERSION_MINOR=${KDECORATION_VERSION_MINOR} -DKDECORATION_VERSION_PATCH=${KDECORATION_VERSION_PATCH})
 
         add_subdirectory(kdecoration)
-        add_subdirectory(icons)
-        add_subdirectory(layout-templates)
-        add_subdirectory(look-and-feel)
-        add_subdirectory(desktoptheme)
     endif()
 
     ki18n_install(po)
-
-    # create a Config.cmake and a ConfigVersion.cmake file and install them
-    include(ECMSetupVersion)
-    ecm_setup_version(${PROJECT_VERSION} VARIABLE_PREFIX BREEZE
-        PACKAGE_VERSION_FILE "${CMAKE_CURRENT_BINARY_DIR}/KlassyConfigVersion.cmake"
-    )
-    set(CMAKECONFIG_INSTALL_DIR "${KDE_INSTALL_CMAKEPACKAGEDIR}/Klassy")
-
-    configure_package_config_file("${CMAKE_CURRENT_SOURCE_DIR}/KlassyConfig.cmake.in"
-                                  "${CMAKE_CURRENT_BINARY_DIR}/KlassyConfig.cmake"
-                                  PATH_VARS KDE_INSTALL_FULL_DATADIR
-                                  INSTALL_DESTINATION  ${CMAKECONFIG_INSTALL_DIR}
-    )
-    install(FILES  "${CMAKE_CURRENT_BINARY_DIR}/KlassyConfig.cmake"
-                   "${CMAKE_CURRENT_BINARY_DIR}/KlassyConfigVersion.cmake"
-            DESTINATION "${CMAKECONFIG_INSTALL_DIR}"
-            COMPONENT Devel
-    )
 
     unset(QUERY_EXECUTABLE CACHE)
 endfunction()
 if(BUILD_QT6)
     build_Qt6()
 endif()
-
-include(KDEInstallDirs)
-add_subdirectory(colors)
 
 # add clang-format target for all our real source files
 file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h)
