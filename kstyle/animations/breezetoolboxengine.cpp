@@ -6,7 +6,7 @@
 
 #include "breezetoolboxengine.h"
 
-namespace Klassy
+namespace Big
 {
 
 //____________________________________________________________

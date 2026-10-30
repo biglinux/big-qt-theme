@@ -18,7 +18,7 @@
 #include <QPaintEvent>
 #include <QWidget>
 
-namespace Klassy
+namespace Big
 {
 
 //* shadow manager

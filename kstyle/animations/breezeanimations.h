@@ -18,7 +18,7 @@
 #include <QList>
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 
 //* stores engines

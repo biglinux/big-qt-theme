@@ -30,13 +30,13 @@ def page(label: str) -> QWidget:
 
 def main() -> int:
     application = QApplication(sys.argv)
-    application.setApplicationName("Klassy native depth inspection")
-    if application.style().objectName().lower() != "klassy":
-        raise AssertionError("inspection requires the Klassy plugin under validation")
+    application.setApplicationName("Native depth inspection")
+    if application.style().objectName().lower() != "big":
+        raise AssertionError("inspection requires the style plugin under validation")
 
     window = QWidget()
-    window.setWindowTitle("Klassy native depth inspection")
-    window.setAccessibleName("Klassy native depth inspection")
+    window.setWindowTitle("Native depth inspection")
+    window.setAccessibleName("Native depth inspection")
     window.resize(680, 300)
 
     root = QVBoxLayout(window)

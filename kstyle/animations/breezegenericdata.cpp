@@ -6,7 +6,7 @@
 
 #include "breezegenericdata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //______________________________________________

@@ -5,7 +5,7 @@
 #include <KSharedConfig>
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 class ToolsAreaManager;
 

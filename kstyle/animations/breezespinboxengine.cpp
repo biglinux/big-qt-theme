@@ -8,7 +8,7 @@
 
 #include <QEvent>
 
-namespace Klassy
+namespace Big
 {
 
 //____________________________________________________________

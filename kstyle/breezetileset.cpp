@@ -8,7 +8,7 @@
 
 #include <QPainter>
 
-namespace Klassy
+namespace Big
 {
 
 //___________________________________________________________

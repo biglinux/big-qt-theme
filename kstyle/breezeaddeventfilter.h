@@ -9,7 +9,7 @@
 #include <QEvent>
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 
 class AddEventFilter : public QObject

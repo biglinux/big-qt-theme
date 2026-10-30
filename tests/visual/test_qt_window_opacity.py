@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Window and sidebar opacity: what shows through a Klassy window."""
+"""Window and sidebar opacity: what shows through a window."""
 
 from __future__ import annotations
 

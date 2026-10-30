@@ -1,8 +1,8 @@
 File=breezesettingsdata.kcfg
 ClassName=InternalSettings
-Visibility=KLASSYCOMMON_EXPORT
-IncludeFiles=\"klassycommon_export.h\"
-NameSpace=Klassy
+Visibility=BIGQTTHEMECOMMON_EXPORT
+IncludeFiles=\"bigqtthemecommon_export.h\"
+NameSpace=Big
 Singleton=false
 Mutators=true
 GlobalEnums=false

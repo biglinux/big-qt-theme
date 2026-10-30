@@ -22,10 +22,10 @@
 #include <algorithm>
 #include <cmath>
 
-namespace Klassy
+namespace Big
 {
 
-std::pair<std::unique_ptr<RenderDecorationButtonIcon>, int> RenderDecorationButtonIcon::factory(const QSharedPointer<Klassy::InternalSettings> internalSettings,
+std::pair<std::unique_ptr<RenderDecorationButtonIcon>, int> RenderDecorationButtonIcon::factory(const QSharedPointer<Big::InternalSettings> internalSettings,
                                                                                                 QPainter *painter)
 {
     switch (internalSettings->buttonIconStyle()) {

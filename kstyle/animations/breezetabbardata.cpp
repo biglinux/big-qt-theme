@@ -11,7 +11,7 @@
 
 #include <QHoverEvent>
 
-namespace Klassy
+namespace Big
 {
 
 //______________________________________________

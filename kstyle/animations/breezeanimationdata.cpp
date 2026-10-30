@@ -6,7 +6,7 @@
 
 #include "breezeanimationdata.h"
 
-namespace Klassy
+namespace Big
 {
 
 const qreal AnimationData::OpacityInvalid = -1;

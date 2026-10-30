@@ -16,9 +16,9 @@
 #include <QPainterPath>
 #include <QVariantAnimation>
 
-namespace Klassy
+namespace Big
 {
-// Klassy's common library has a DecorationButtonType of its own.
+// The common library has a DecorationButtonType of its own.
 using ButtonType = KDecoration3::DecorationButtonType;
 
 namespace
@@ -271,4 +271,4 @@ void Button::drawFallbackIcon(QPainter *painter, const QRectF &box, const QColor
     }
 }
 
-} // namespace Klassy
+} // namespace Big

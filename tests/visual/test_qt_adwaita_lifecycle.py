@@ -34,8 +34,8 @@ class AdwaitaLifecycleTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
         cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
-        if cls.application.style().objectName().lower() != "klassy":
-            raise AssertionError("test requires the Klassy plugin under validation")
+        if cls.application.style().objectName().lower() != "big":
+            raise AssertionError("test requires the style plugin under validation")
 
     def test_line_edit_palette_is_restored(self) -> None:
         editor = QLineEdit()
@@ -153,11 +153,11 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.application.sendEvent(checkbox, focus_event)
 
         self.assertEqual(
-            checkbox.property("_klassyAdwaitaButtonVisualFocus") is True,
+            checkbox.property("_bigAdwaitaButtonVisualFocus") is True,
             self.is_adwaita,
         )
         checkbox.style().unpolish(checkbox)
-        self.assertIsNone(checkbox.property("_klassyAdwaitaButtonVisualFocus"))
+        self.assertIsNone(checkbox.property("_bigAdwaitaButtonVisualFocus"))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Regression checks for Klassy menu label and shortcut geometry."""
+"""Regression checks for menu label and shortcut geometry."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
 
 
 class MenuGeometryTest(unittest.TestCase):
-    """Verify the QMenu shortcut-column contract used by Klassy."""
+    """Verify the QMenu shortcut-column contract the style uses."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -32,7 +32,7 @@ class MenuGeometryTest(unittest.TestCase):
         menu = QMenu()
         menu.ensurePolished()
         style = menu.style()
-        self.assertEqual(style.objectName().lower(), "klassy")
+        self.assertEqual(style.objectName().lower(), "big")
         self.assertEqual(
             style.pixelMetric(QStyle.PixelMetric.PM_MenuHMargin, None, menu),
             6,
@@ -89,7 +89,7 @@ class MenuGeometryTest(unittest.TestCase):
         ):
             dark_palette.setColor(role, QColor(color))
         self.application.setPalette(dark_palette)
-        # Klassy refreshes explicit entry palettes on the event-loop turn after
+        # The style refreshes explicit entry palettes on the event-loop turn after
         # Qt finishes propagating ApplicationPaletteChange.
         self.application.processEvents()
         self.application.processEvents()

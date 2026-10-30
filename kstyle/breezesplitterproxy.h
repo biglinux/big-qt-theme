@@ -17,7 +17,7 @@
 #include <QSplitterHandle>
 #include <QWidget>
 
-namespace Klassy
+namespace Big
 {
 
 class SplitterProxy;

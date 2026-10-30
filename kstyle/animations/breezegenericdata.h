@@ -12,7 +12,7 @@
 #include <QObject>
 #include <QTextStream>
 
-namespace Klassy
+namespace Big
 {
 
 //* generic data

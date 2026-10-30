@@ -12,7 +12,7 @@
 #include <QObject>
 #include <QPaintDevice>
 
-namespace Klassy
+namespace Big
 {
 
 //* data map

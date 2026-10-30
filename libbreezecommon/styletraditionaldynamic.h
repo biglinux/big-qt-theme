@@ -10,7 +10,7 @@
 
 #include <QPainter>
 
-namespace Klassy
+namespace Big
 {
 
 class RenderStyleTraditionalDynamic18By18 : public RenderStyleTraditional18By18

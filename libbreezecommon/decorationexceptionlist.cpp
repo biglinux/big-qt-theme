@@ -11,7 +11,7 @@
 
 #include "decorationexceptionlist.h"
 
-namespace Klassy
+namespace Big
 {
 
 //______________________________________________________________

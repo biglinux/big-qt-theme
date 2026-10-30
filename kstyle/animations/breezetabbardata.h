@@ -10,7 +10,7 @@
 
 #include <QTabBar>
 
-namespace Klassy
+namespace Big
 {
 
 //* tabbars

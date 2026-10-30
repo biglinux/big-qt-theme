@@ -48,8 +48,8 @@ class WidgetPaintSmokeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
-        if cls.application.style().objectName().lower() != "klassy":
-            raise AssertionError("test requires the Klassy plugin under validation")
+        if cls.application.style().objectName().lower() != "big":
+            raise AssertionError("test requires the style plugin under validation")
         cls.expected_depth = os.environ.get("EXPECTED_DEPTH") == "1"
 
     @staticmethod

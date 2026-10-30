@@ -10,7 +10,7 @@
 
 #include "breezestackedwidgetengine.h"
 
-namespace Klassy
+namespace Big
 {
 
 //____________________________________________________________

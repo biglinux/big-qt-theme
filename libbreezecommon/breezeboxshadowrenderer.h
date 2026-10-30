@@ -7,7 +7,7 @@
 #pragma once
 
 // own
-#include "klassycommon_export.h"
+#include "bigqtthemecommon_export.h"
 
 // Qt
 #include <QColor>
@@ -15,10 +15,10 @@
 #include <QPoint>
 #include <QSize>
 
-namespace Klassy
+namespace Big
 {
 
-class KLASSYCOMMON_EXPORT BoxShadowRenderer
+class BIGQTTHEMECOMMON_EXPORT BoxShadowRenderer
 {
 public:
     // Compiler generated constructors & destructor are fine.
@@ -83,4 +83,4 @@ private:
     QVector<Shadow> m_shadows;
 };
 
-} // namespace Klassy
+} // namespace Big

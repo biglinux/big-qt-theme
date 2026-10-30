@@ -6,7 +6,7 @@
 
 #include "breezepropertynames.h"
 
-namespace Klassy
+namespace Big
 {
 
 const char PropertyNames::noAnimations[] = "_kde_no_animations";

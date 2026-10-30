@@ -7,7 +7,7 @@
 #include "stylematerialdynamic.h"
 #include <QPainterPathStroker>
 
-namespace Klassy
+namespace Big
 {
 
 void RenderStyleMaterialDynamic18By18::renderCloseIcon()

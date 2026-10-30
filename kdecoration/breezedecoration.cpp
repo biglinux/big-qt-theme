@@ -26,9 +26,9 @@
 #include <QPainter>
 #include <QTimer>
 
-K_PLUGIN_FACTORY_WITH_JSON(KlassyDecoFactory, "breeze.json", registerPlugin<Klassy::Decoration>(); registerPlugin<Klassy::Button>();)
+K_PLUGIN_FACTORY_WITH_JSON(BigDecoFactory, "breeze.json", registerPlugin<Big::Decoration>(); registerPlugin<Big::Button>();)
 
-namespace Klassy
+namespace Big
 {
 using KDecoration3::ColorGroup;
 using KDecoration3::ColorRole;
@@ -390,6 +390,6 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(q
     return shadow;
 }
 
-} // namespace Klassy
+} // namespace Big
 
 #include "breezedecoration.moc"

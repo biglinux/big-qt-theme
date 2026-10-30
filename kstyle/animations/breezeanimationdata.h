@@ -19,7 +19,7 @@
 
 #include <cmath>
 
-namespace Klassy
+namespace Big
 {
 
 //* base class

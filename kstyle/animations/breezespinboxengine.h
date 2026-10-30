@@ -10,7 +10,7 @@
 #include "breezedatamap.h"
 #include "breezespinboxdata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* handle spinbox arrows hover effect

@@ -11,7 +11,7 @@
 #include <QPropertyAnimation>
 #include <QVariant>
 
-namespace Klassy
+namespace Big
 {
 
 class Animation : public QPropertyAnimation

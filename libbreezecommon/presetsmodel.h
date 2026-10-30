@@ -6,13 +6,13 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
-#include "klassycommon_export.h"
 
-namespace Klassy
+namespace Big
 {
 
-enum struct KLASSYCOMMON_EXPORT PresetsErrorFlag {
+enum struct BIGQTTHEMECOMMON_EXPORT PresetsErrorFlag {
     None,
     InvalidGlobalGroup,
     InvalidVersion,
@@ -23,7 +23,7 @@ enum struct KLASSYCOMMON_EXPORT PresetsErrorFlag {
 /**
  * @brief Functions to read and write Presets from/to config file within Klassy
  */
-class KLASSYCOMMON_EXPORT PresetsModel
+class BIGQTTHEMECOMMON_EXPORT PresetsModel
 {
 public:
     static QString presetGroupName(const QString str);

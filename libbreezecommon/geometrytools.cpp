@@ -5,7 +5,7 @@
  */
 #include "geometrytools.h"
 
-namespace Klassy
+namespace Big
 {
 
 // from breezehelper.cpp

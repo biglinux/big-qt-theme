@@ -8,7 +8,7 @@
 #include <KColorUtils>
 #include <QIcon>
 
-namespace Klassy
+namespace Big
 {
 
 QColor ColorTools::getDifferentiatedSaturatedColor(const QColor &inputColor, bool noMandatoryDifferentiate)

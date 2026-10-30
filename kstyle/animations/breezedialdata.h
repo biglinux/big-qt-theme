@@ -8,7 +8,7 @@
 
 #include "breezewidgetstatedata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* dial data

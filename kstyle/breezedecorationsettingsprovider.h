@@ -19,7 +19,7 @@
 #include <QMainWindow>
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 
 class DecorationSettingsProvider : public QObject

@@ -11,7 +11,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
-namespace Klassy
+namespace Big
 {
 
 DecorationButtonPalette::DecorationButtonPalette(DecorationButtonType buttonType)

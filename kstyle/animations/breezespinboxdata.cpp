@@ -6,7 +6,7 @@
 
 #include "breezespinboxdata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //________________________________________________

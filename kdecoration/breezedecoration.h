@@ -22,7 +22,7 @@ namespace KDecoration3
 class DecorationButtonGroup;
 }
 
-namespace Klassy
+namespace Big
 {
 //* The window frame the Big compositor draws, for KWin: a bar with circle
 //* buttons, rounded corners and no sides, coloured and lit as BigStyle says.
@@ -90,4 +90,4 @@ private:
     qreal m_cornerRadius = 0;
 };
 
-} // namespace Klassy
+} // namespace Big

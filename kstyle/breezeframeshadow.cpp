@@ -18,7 +18,7 @@
 
 #include <KColorUtils>
 
-namespace Klassy
+namespace Big
 {
 FrameShadowFactory::FrameShadowFactory()
     : QObject()

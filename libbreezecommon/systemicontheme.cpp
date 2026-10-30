@@ -9,7 +9,7 @@
 #include <KIconLoader>
 #include <QIcon>
 
-namespace Klassy
+namespace Big
 {
 
 void SystemIconTheme::paintIconFromSystemTheme(QString iconName)

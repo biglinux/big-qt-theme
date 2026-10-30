@@ -94,8 +94,8 @@ class AdwaitaNavigationTest(unittest.TestCase):
         cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
         cls.is_compact = os.environ["EXPECTED_COMPACT"] == "1"
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
-        if cls.application.style().objectName().lower() != "klassy":
-            raise AssertionError("test requires the Klassy plugin under validation")
+        if cls.application.style().objectName().lower() != "big":
+            raise AssertionError("test requires the style plugin under validation")
 
     def test_dolphin_space_menu_stays_flat_and_fits_the_status_bar(self) -> None:
         space_info = StatusBarSpaceInfo()

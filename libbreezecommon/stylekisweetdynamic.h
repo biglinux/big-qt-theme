@@ -12,7 +12,7 @@
 #include <QPainter>
 #include <memory>
 
-namespace Klassy
+namespace Big
 {
 
 class RenderStyleKisweetDynamic18By18 : public RenderDecorationButtonIcon18By18

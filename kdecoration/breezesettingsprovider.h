@@ -12,7 +12,7 @@
 
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 //* The settings every window's frame shares, read once and again on reconfigure.
 class SettingsProvider : public QObject
@@ -36,4 +36,4 @@ private:
     InternalSettingsPtr m_settings;
 };
 
-} // namespace Klassy
+} // namespace Big

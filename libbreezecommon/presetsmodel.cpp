@@ -9,7 +9,7 @@
 #include <QDir>
 #include <QRegularExpression>
 
-namespace Klassy
+namespace Big
 {
 
 QString PresetsModel::presetGroupName(const QString str)
@@ -271,7 +271,7 @@ void PresetsModel::exportPreset(KConfig *presetsConfig, const QString &presetNam
     KConfigGroup outputGlobalGroup = outputPresetConfig->group("Klassy Window Decoration Preset File");
     KConfigGroup outputPresetGroup = outputPresetConfig->group(groupName);
 
-    outputGlobalGroup.writeEntry("version", klassyLongVersion());
+    outputGlobalGroup.writeEntry("version", longVersion());
 
     auto internalSettings = InternalSettingsPtr(new InternalSettings());
 
@@ -306,7 +306,7 @@ PresetsModel::importPreset(KConfig *presetsConfig, const QString &filePath, QStr
         return PresetsErrorFlag::InvalidGlobalGroup;
     KConfigGroup importGlobalGroup = importPresetConfig->group("Klassy Window Decoration Preset File");
     QString importVersion = importGlobalGroup.readEntry("version");
-    bool versionValid = (importVersion == klassyLongVersion());
+    bool versionValid = (importVersion == longVersion());
     if (!versionValid && !forceInvalidVersion)
         return PresetsErrorFlag::InvalidVersion;
 
@@ -366,14 +366,14 @@ bool PresetsModel::isKeyValid(const QString &key)
     return false;
 }
 
-// copies bundled presets in /usr/lib64/qt6/plugins/org.kde.kdecoration3.kcm/klassydecoration/presets into ~/.config/klassy/klassyrc once per release
+// copies bundled presets in /usr/lib64/qt6/plugins/org.kde.kdecoration3.kcm/bigqtthemedecoration/presets into ~/.config/klassy/klassyrc once per release
 void PresetsModel::importBundledPresets(KConfig *presetsConfig)
 {
     // don't copy if BundledWindecoPresetsImportedVersion has been set for the current release version
     if (presetsConfig->hasGroup("Global")) {
         KConfigGroup globalGroup = presetsConfig->group("Global");
         if (globalGroup.hasKey("BundledWindecoPresetsImportedVersion")) {
-            if (globalGroup.readEntry("BundledWindecoPresetsImportedVersion") == klassyLongVersion()) {
+            if (globalGroup.readEntry("BundledWindecoPresetsImportedVersion") == longVersion()) {
                 return;
             }
         }
@@ -386,7 +386,7 @@ void PresetsModel::importBundledPresets(KConfig *presetsConfig)
     PresetsModel::deleteBundledPresets(presetsConfig);
 
     for (QString libraryPath : QCoreApplication::libraryPaths()) {
-        libraryPath += "/org.kde.kdecoration3.kcm/klassydecoration/presets";
+        libraryPath += "/org.kde.kdecoration3.kcm/bigqtthemedecoration/presets";
         QDir presetsDir(libraryPath);
         if (presetsDir.exists()) {
             QStringList filters;
@@ -408,7 +408,7 @@ void PresetsModel::importBundledPresets(KConfig *presetsConfig)
     }
 
     KConfigGroup globalGroup = presetsConfig->group("Global");
-    globalGroup.writeEntry("BundledWindecoPresetsImportedVersion", klassyLongVersion());
+    globalGroup.writeEntry("BundledWindecoPresetsImportedVersion", longVersion());
     presetsConfig->sync();
 }
 }

@@ -7,7 +7,7 @@
 #include "stylekitedynamic.h"
 #include <QPainterPathStroker>
 
-namespace Klassy
+namespace Big
 {
 void RenderStyleKiteDynamic18By18::renderCloseIcon()
 {

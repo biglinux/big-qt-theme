@@ -14,7 +14,7 @@
 #include "breezedatamap.h"
 #include "breezestackedwidgetdata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* used for simple widgets

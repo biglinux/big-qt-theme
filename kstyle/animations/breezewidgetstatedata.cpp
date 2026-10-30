@@ -6,7 +6,7 @@
 
 #include "breezewidgetstatedata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //______________________________________________

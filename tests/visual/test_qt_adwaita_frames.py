@@ -91,8 +91,8 @@ class AdwaitaFrameTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
         cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
-        if cls.application.style().objectName().lower() != "klassy":
-            raise AssertionError("test requires the Klassy plugin under validation")
+        if cls.application.style().objectName().lower() != "big":
+            raise AssertionError("test requires the style plugin under validation")
 
     def test_group_box_uses_window_surface_only_in_adwaita_mode(self) -> None:
         palette = QPalette(self.application.palette())

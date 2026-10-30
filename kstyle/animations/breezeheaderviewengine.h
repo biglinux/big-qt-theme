@@ -10,7 +10,7 @@
 #include "breezedatamap.h"
 #include "breezeheaderviewdata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* stores headerview hovered action and timeLine

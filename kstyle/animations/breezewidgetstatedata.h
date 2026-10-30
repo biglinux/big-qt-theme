@@ -8,7 +8,7 @@
 
 #include "breezegenericdata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* handle widget state (hover/focus/enable) changes

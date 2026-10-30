@@ -17,7 +17,7 @@
 #include <QVariant>
 #include <QWidget>
 
-namespace Klassy
+namespace Big
 {
 
 //_______________________________________________

@@ -16,7 +16,7 @@
 #include <QObject>
 #include <QWidget>
 
-namespace Klassy
+namespace Big
 {
 
 //* generic data

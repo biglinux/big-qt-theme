@@ -1,19 +1,19 @@
 include_directories(${CMAKE_SOURCE_DIR}/libbreezecommon)
 include_directories(${CMAKE_BINARY_DIR}/libbreezecommon6)
 
-add_library(klassydecoration MODULE
+add_library(bigqtthemedecoration MODULE
     breezebutton.cpp
     breezedecoration.cpp
     breezesettingsprovider.cpp
 )
 
-set_target_properties(klassydecoration PROPERTIES
-    OUTPUT_NAME org.kde.klassy
+set_target_properties(bigqtthemedecoration PROPERTIES
+    OUTPUT_NAME org.biglinux.big-decoration
 )
 
-target_link_libraries(klassydecoration
+target_link_libraries(bigqtthemedecoration
     PRIVATE
-        klassycommon6
+        bigqtthemecommon6
         Qt6::DBus
         KF6::ConfigGui
         KF6::CoreAddons
@@ -21,4 +21,4 @@ target_link_libraries(klassydecoration
         KDecoration3::KDecoration
 )
 
-install(TARGETS klassydecoration DESTINATION ${KDE_INSTALL_PLUGINDIR}/${KDECORATION_PLUGIN_DIR})
+install(TARGETS bigqtthemedecoration DESTINATION ${KDE_INSTALL_PLUGINDIR}/${KDECORATION_PLUGIN_DIR})

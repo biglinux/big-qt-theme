@@ -14,7 +14,7 @@
 
 #include <QStackedWidget>
 
-namespace Klassy
+namespace Big
 {
 
 //* generic data

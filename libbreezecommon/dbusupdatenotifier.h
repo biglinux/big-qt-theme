@@ -6,15 +6,15 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
-#include "klassycommon_export.h"
 #include <QDBusVariant>
 #include <QString>
 
-namespace Klassy
+namespace Big
 {
 
-class KLASSYCOMMON_EXPORT DBusUpdateNotifier : public QObject
+class BIGQTTHEMECOMMON_EXPORT DBusUpdateNotifier : public QObject
 {
     Q_OBJECT
 
@@ -33,5 +33,5 @@ Q_SIGNALS:
     void appletSettingsUpdate(QByteArray uuid);
 };
 
-extern DBusUpdateNotifier KLASSYCOMMON_EXPORT g_dBusUpdateNotifier;
+extern DBusUpdateNotifier BIGQTTHEMECOMMON_EXPORT g_dBusUpdateNotifier;
 }

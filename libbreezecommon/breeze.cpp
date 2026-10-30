@@ -6,15 +6,15 @@
 
 #include "breeze.h"
 
-namespace Klassy
+namespace Big
 {
 
-QString klassyLongVersion()
+QString longVersion()
 {
     QString version;
 
-    version = QString(KLASSY_VERSION);
-#if KLASSY_GIT_MASTER
+    version = QString(BIG_QT_THEME_VERSION);
+#if BIG_QT_THEME_GIT_MASTER
     version += ".git";
 #endif
     return version;

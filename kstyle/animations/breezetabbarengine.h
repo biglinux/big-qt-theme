@@ -11,7 +11,7 @@
 #include "breezedatamap.h"
 #include "breezetabbardata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* stores tabbar hovered action and timeLine

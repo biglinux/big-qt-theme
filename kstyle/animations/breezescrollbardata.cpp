@@ -12,7 +12,7 @@
 
 Q_GUI_EXPORT QStyleOptionSlider qt_qscrollbarStyleOption(QScrollBar *);
 
-namespace Klassy
+namespace Big
 {
 
 //______________________________________________

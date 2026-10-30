@@ -6,16 +6,16 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
 #include "breezesettings.h"
-#include "klassycommon_export.h"
 #include <QPainter>
 #include <QPalette>
 
-namespace Klassy
+namespace Big
 {
 
-class KLASSYCOMMON_EXPORT SystemIconTheme
+class BIGQTTHEMECOMMON_EXPORT SystemIconTheme
 {
 public:
     /**

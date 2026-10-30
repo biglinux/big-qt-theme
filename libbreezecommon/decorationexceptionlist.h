@@ -11,18 +11,18 @@
 
 #pragma once
 
-#include "klassycommon_export.h"
+#include "bigqtthemecommon_export.h"
 
 #include "breeze.h"
 #include "breezesettings.h"
 
 #include <KSharedConfig>
 
-namespace Klassy
+namespace Big
 {
 
 //! breeze exceptions list
-class KLASSYCOMMON_EXPORT DecorationExceptionList
+class BIGQTTHEMECOMMON_EXPORT DecorationExceptionList
 {
 public:
     //! constructor from list

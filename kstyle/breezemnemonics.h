@@ -12,7 +12,7 @@
 
 #include "breezestyleconfigdata.h"
 
-namespace Klassy
+namespace Big
 {
 //* keyboard accelerators
 class Mnemonics : public QObject

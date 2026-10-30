@@ -30,7 +30,7 @@
 class QSlider;
 class QStyleOptionSlider;
 
-namespace Klassy
+namespace Big
 {
 
 //* breeze style helper class.

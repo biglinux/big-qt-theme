@@ -7,7 +7,7 @@
 
 #include "breezesettingsprovider.h"
 
-namespace Klassy
+namespace Big
 {
 SettingsProvider *SettingsProvider::self()
 {
@@ -27,4 +27,4 @@ void SettingsProvider::reconfigure()
     m_settings->load();
 }
 
-} // namespace Klassy
+} // namespace Big

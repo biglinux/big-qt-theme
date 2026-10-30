@@ -8,7 +8,7 @@
 #include <QPainterPath>
 #include <QPainterPathStroker>
 
-namespace Klassy
+namespace Big
 {
 
 void RenderStyleArk18By18::renderMinimizeIcon()

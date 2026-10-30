@@ -20,7 +20,7 @@
 #include <QHash>
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 class BlurHelper : public QObject
 {

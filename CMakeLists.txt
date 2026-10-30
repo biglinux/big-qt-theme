@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
-project(klassy)
+project(big-qt-theme)
 set(PROJECT_VERSION "6.7.3")
 set(PROJECT_VERSION_MAJOR 6)
 
-add_definitions( -DKLASSY_VERSION="${PROJECT_VERSION}" -DKLASSY_GIT_MASTER=0)
+add_definitions( -DBIG_QT_THEME_VERSION="${PROJECT_VERSION}" -DBIG_QT_THEME_GIT_MASTER=0)
 
 set(KF5_MIN_VERSION "5.102.0")
 set(KF6_MIN_VERSION "6.22.0")
@@ -113,7 +113,7 @@ function(build_Qt6)
         find_package(Qt6 ${REQUIRED_QT_VERSION} CONFIG REQUIRED DBus)
         set(HAVE_QTDBUS ${Qt6DBus_FOUND})
 
-        option(WITH_DECORATIONS "Build Klassy window decorations for KWin" ON)
+        option(WITH_DECORATIONS "Build the window decoration for KWin" ON)
 
         find_package(KF6FrameworkIntegration ${KF6_MIN_VERSION} CONFIG )
         set_package_properties(KF${QT_MAJOR_VERSION}FrameworkIntegration PROPERTIES

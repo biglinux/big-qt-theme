@@ -9,7 +9,7 @@
 #include <QKeyEvent>
 #include <QWidget>
 
-namespace Klassy
+namespace Big
 {
 Mnemonics::Mnemonics()
     : QObject()

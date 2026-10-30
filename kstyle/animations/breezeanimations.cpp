@@ -24,7 +24,7 @@
 #include <QToolBox>
 #include <QToolButton>
 
-namespace Klassy
+namespace Big
 {
 
 //____________________________________________________________

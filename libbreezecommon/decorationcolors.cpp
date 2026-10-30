@@ -8,7 +8,7 @@
 #include <KColorUtils>
 #include <KStatefulBrush>
 
-namespace Klassy
+namespace Big
 {
 
 QPalette DecorationColors::s_cachedKdeGlobalPalette;

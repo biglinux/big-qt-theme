@@ -10,7 +10,7 @@
 
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 
 //* base class for all animation engines

@@ -10,7 +10,7 @@
 
 #include "breezetransitiondata.h"
 
-namespace Klassy
+namespace Big
 {
 
 //_________________________________________________________________

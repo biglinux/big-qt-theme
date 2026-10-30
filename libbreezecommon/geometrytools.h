@@ -6,19 +6,19 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
-#include "klassycommon_export.h"
 
 #include <QPainterPath>
 
-namespace Klassy
+namespace Big
 {
 
 /**
  * @brief Functions to manipulate geometry within Klassy
  *        To be used as common code base across both kdecoration and kstyle.
  */
-class KLASSYCOMMON_EXPORT GeometryTools
+class BIGQTTHEMECOMMON_EXPORT GeometryTools
 {
 public:
     static QPainterPath roundedPath(const QRectF &rect, Corners corners, qreal radius, Sides sides = AllSides, qreal penProtrusion = 0);

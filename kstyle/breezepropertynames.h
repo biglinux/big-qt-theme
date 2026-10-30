@@ -6,7 +6,7 @@
 
 #pragma once
 
-namespace Klassy
+namespace Big
 {
 
 struct PropertyNames {

@@ -9,7 +9,7 @@
 #include <QPainterPathStroker>
 #include <cmath>
 
-namespace Klassy
+namespace Big
 {
 
 RenderDecorationButtonIcon18By18::RenderDecorationButtonIcon18By18(QPainter *painter)

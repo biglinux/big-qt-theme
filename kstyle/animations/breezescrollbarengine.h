@@ -9,7 +9,7 @@
 #include "breezescrollbardata.h"
 #include "breezewidgetstateengine.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* stores scrollbar hovered action and timeLine

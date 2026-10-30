@@ -6,14 +6,14 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
 #include "decorationcolors.h"
-#include "klassycommon_export.h"
 #include <KColorScheme>
 #include <QColor>
 #include <memory>
 
-namespace Klassy
+namespace Big
 {
 
 struct DecorationPaletteGroup;
@@ -40,7 +40,7 @@ const QList<DecorationButtonType> coloredAppStyleDecorationButtonTypes{
     DecorationButtonType::Close,
 };
 
-enum struct KLASSYCOMMON_EXPORT OverridableButtonColorState {
+enum struct BIGQTTHEMECOMMON_EXPORT OverridableButtonColorState {
     IconNormal,
     IconHover,
     IconPress,
@@ -53,7 +53,7 @@ enum struct KLASSYCOMMON_EXPORT OverridableButtonColorState {
     COUNT,
 };
 
-enum struct KLASSYCOMMON_EXPORT ButtonComponent {
+enum struct BIGQTTHEMECOMMON_EXPORT ButtonComponent {
     Icon,
     Background,
     Outline,
@@ -103,7 +103,7 @@ const QStringList overrideColorItems{
     QStringLiteral("WindowShadowInactive"),
 };
 
-struct KLASSYCOMMON_EXPORT DecorationButtonPaletteGroup {
+struct BIGQTTHEMECOMMON_EXPORT DecorationButtonPaletteGroup {
     QColor foregroundPress;
     QColor foregroundHover;
     QColor foregroundNormal;
@@ -126,7 +126,7 @@ struct KLASSYCOMMON_EXPORT DecorationButtonPaletteGroup {
 /**
  *  @brief Class to generate the colour palette used in a decoration button
  */
-class KLASSYCOMMON_EXPORT DecorationButtonPalette
+class BIGQTTHEMECOMMON_EXPORT DecorationButtonPalette
 {
 public:
     DecorationButtonPalette(DecorationButtonType buttonType);

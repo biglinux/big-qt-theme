@@ -17,7 +17,7 @@
 
 #include <cmath>
 
-namespace Klassy
+namespace Big
 {
 
 //* temporary widget used to perform smooth transition between one widget state and another

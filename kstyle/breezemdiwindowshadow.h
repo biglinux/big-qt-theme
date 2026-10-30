@@ -16,7 +16,7 @@
 
 #include "breezetileset.h"
 
-namespace Klassy
+namespace Big
 {
 
 class ShadowHelper;

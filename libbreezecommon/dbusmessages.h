@@ -9,7 +9,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 
-namespace Klassy
+namespace Big
 {
 
 class DBusMessages
@@ -25,22 +25,24 @@ public:
     static void kstyleReloadDecorationConfig()
     {
         // needed for klassy application style to reload shadows
-        QDBusMessage message(
-            QDBusMessage::createSignal(QStringLiteral("/KlassyDecoration"), QStringLiteral("org.kde.Klassy.Style"), QStringLiteral("reparseConfiguration")));
+        QDBusMessage message(QDBusMessage::createSignal(QStringLiteral("/BigQtThemeDecoration"),
+                                                        QStringLiteral("org.biglinux.BigQtTheme.Style"),
+                                                        QStringLiteral("reparseConfiguration")));
         QDBusConnection::sessionBus().send(message);
     }
 
     static void kstyleReloadConfig()
     {
-        QDBusMessage message(
-            QDBusMessage::createSignal(QStringLiteral("/KlassyStyle"), QStringLiteral("org.kde.Klassy.Style"), QStringLiteral("reparseConfiguration")));
+        QDBusMessage message(QDBusMessage::createSignal(QStringLiteral("/BigQtThemeStyle"),
+                                                        QStringLiteral("org.biglinux.BigQtTheme.Style"),
+                                                        QStringLiteral("reparseConfiguration")));
         QDBusConnection::sessionBus().send(message);
     }
 
     static void updateDecorationColorCache()
     {
-        QDBusMessage message(QDBusMessage::createSignal(QStringLiteral("/KlassyDecoration"),
-                                                        QStringLiteral("org.kde.Klassy.Style"),
+        QDBusMessage message(QDBusMessage::createSignal(QStringLiteral("/BigQtThemeDecoration"),
+                                                        QStringLiteral("org.biglinux.BigQtTheme.Style"),
                                                         QStringLiteral("updateDecorationColorCache")));
         QDBusConnection::sessionBus().send(message);
     }

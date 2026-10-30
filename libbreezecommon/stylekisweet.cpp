@@ -6,7 +6,7 @@
 
 #include "stylekisweet.h"
 
-namespace Klassy
+namespace Big
 {
 
 void RenderStyleKisweet18By18::renderCloseIcon()

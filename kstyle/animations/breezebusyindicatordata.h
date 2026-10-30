@@ -8,7 +8,7 @@
 
 #include <QObject>
 
-namespace Klassy
+namespace Big
 {
 
 class BusyIndicatorData : public QObject

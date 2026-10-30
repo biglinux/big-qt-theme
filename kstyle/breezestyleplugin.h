@@ -8,7 +8,7 @@
 
 #include <QStylePlugin>
 
-namespace Klassy
+namespace Big
 {
 
 class StylePlugin : public QStylePlugin

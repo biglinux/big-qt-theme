@@ -10,7 +10,7 @@
 
 #include <QPainter>
 
-namespace Klassy
+namespace Big
 {
 
 class RenderStyleKiteDynamic18By18 : public RenderDecorationButtonIcon18By18

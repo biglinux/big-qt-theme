@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Regression checks for mode-gated Klassy surface and scrollbar contracts."""
+"""Regression checks for mode-gated surface and scrollbar contracts."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class KFilePlacesView(QListWidget):
 
 
 class KItemListContainer(QListWidget):
-    """Expose the Dolphin file canvas class recognized by Klassy."""
+    """Expose the Dolphin file canvas class the style recognises."""
 
 
 def rendered_item_view_image(
@@ -81,7 +81,7 @@ def rendered_item_view_center(
 
 
 class AdwaitaSurfaceTest(unittest.TestCase):
-    """Verify that Adwaita changes do not leak into traditional Klassy."""
+    """Verify that Adwaita changes do not leak into the traditional mode."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -89,8 +89,8 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
         cls.current_tint = int(os.environ["EXPECTED_SIDEBAR_CURRENT_TINT"])
         cls.is_compact = os.environ.get("EXPECTED_COMPACT", "0") == "1"
-        if cls.application.style().objectName().lower() != "klassy":
-            raise AssertionError("test requires the Klassy plugin under validation")
+        if cls.application.style().objectName().lower() != "big":
+            raise AssertionError("test requires the style plugin under validation")
 
     def test_compact_menu_density_is_scoped_to_adwaita(self) -> None:
         style = self.application.style()

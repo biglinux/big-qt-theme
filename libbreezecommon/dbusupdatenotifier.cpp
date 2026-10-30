@@ -7,7 +7,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 
-namespace Klassy
+namespace Big
 {
 
 DBusUpdateNotifier g_dBusUpdateNotifier;
@@ -25,8 +25,8 @@ DBusUpdateNotifier::DBusUpdateNotifier()
         SLOT(onSystemSettingUpdate(QString, QString, QDBusVariant)));
 
     dBusConnection.connect(QString(),
-                           QStringLiteral("/KlassyDecoration"),
-                           QStringLiteral("org.kde.Klassy.Style"),
+                           QStringLiteral("/BigQtThemeDecoration"),
+                           QStringLiteral("org.biglinux.BigQtTheme.Style"),
                            QStringLiteral("updateDecorationColorCache"),
                            this,
                            SLOT(onWindowDecorationSettingsUpdate()));

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Run a Qt style contract test with an isolated Klassy configuration."""
+"""Run a Qt style contract test with an isolated style configuration."""
 
 from __future__ import annotations
 
@@ -37,11 +37,10 @@ def main() -> int:
     arguments = parse_arguments()
     is_adwaita, is_compact, has_depth, translucent = MODES[arguments.mode]
 
-    with tempfile.TemporaryDirectory(prefix="klassy-style-test-") as config_home:
+    with tempfile.TemporaryDirectory(prefix="big-qt-theme-test-") as config_home:
         config_root = Path(config_home)
-        klassy_config = config_root / "klassy" / "klassyrc"
-        klassy_config.parent.mkdir(parents=True)
-        klassy_config.write_text(
+        style_config = config_root / "big-qt-themerc"
+        style_config.write_text(
             "[Style]\n"
             f"AdwaitaMode={'true' if is_adwaita else 'false'}\n"
             f"AdwaitaCompactMode={'true' if is_compact else 'false'}\n"
@@ -66,9 +65,9 @@ def main() -> int:
                 "EXPECTED_DEPTH": "1" if has_depth else "0",
                 "EXPECTED_TRANSLUCENT": "1" if translucent else "0",
                 "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
-                "KLASSY_STYLE_CONTRACT_TEST": "1",
+                "BIG_QT_THEME_CONTRACT_TEST": "1",
                 "QT_QPA_PLATFORM": "offscreen",
-                "QT_STYLE_OVERRIDE": "Klassy",
+                "QT_STYLE_OVERRIDE": "Big",
                 "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
                 "XDG_CONFIG_HOME": str(config_root),
             }

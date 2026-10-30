@@ -6,22 +6,22 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
 #include "breezesettings.h"
-#include "klassycommon_export.h"
 
 #include <QPainter>
 #include <QPainterPath>
 #include <memory>
 
-namespace Klassy
+namespace Big
 {
 
 /**
  * @brief Base Class to render decoration button icons in style set by EnumButtonIconStyle.
  *        To be used as common code base across both kdecoration and kstyle.
  */
-class KLASSYCOMMON_EXPORT RenderDecorationButtonIcon
+class BIGQTTHEMECOMMON_EXPORT RenderDecorationButtonIcon
 {
 public:
     /**

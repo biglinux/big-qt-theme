@@ -6,7 +6,7 @@
 
 #include "styleoxygen.h"
 
-namespace Klassy
+namespace Big
 {
 void RenderStyleOxygen18By18::renderCloseIcon()
 {

@@ -23,7 +23,7 @@
 #include <QQuickItem>
 #endif
 
-namespace Klassy
+namespace Big
 {
 class AppEventFilter;
 

@@ -10,7 +10,7 @@
 
 #include <QStyle>
 
-namespace Klassy
+namespace Big
 {
 
 //* handles spinbox arrows hover

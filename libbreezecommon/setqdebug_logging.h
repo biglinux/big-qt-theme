@@ -6,7 +6,7 @@
 #include <QDir>
 #include <QTextStream>
 
-namespace Klassy
+namespace Big
 {
 
 using namespace std;

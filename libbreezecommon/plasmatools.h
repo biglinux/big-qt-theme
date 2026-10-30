@@ -6,17 +6,17 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
-#include "klassycommon_export.h"
 
-namespace Klassy
+namespace Big
 {
 
 /**
  * @brief Functions to interact with Plasma shell within Klassy
  *
  */
-class KLASSYCOMMON_EXPORT PlasmaTools
+class BIGQTTHEMECOMMON_EXPORT PlasmaTools
 {
 public:
     /**

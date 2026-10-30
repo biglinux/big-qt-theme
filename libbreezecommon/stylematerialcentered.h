@@ -10,7 +10,7 @@
 
 #include <QPainter>
 
-namespace Klassy
+namespace Big
 {
 
 class RenderStyleMaterialCentered18By18 : public RenderStyleMaterialDynamic18By18

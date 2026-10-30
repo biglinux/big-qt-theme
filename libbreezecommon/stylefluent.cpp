@@ -6,7 +6,7 @@
 
 #include "stylefluent.h"
 
-namespace Klassy
+namespace Big
 {
 
 void RenderStyleFluent18By18::renderMaximizeIcon()

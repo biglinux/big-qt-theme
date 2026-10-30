@@ -9,7 +9,7 @@
 #include "breezedialdata.h"
 #include "breezewidgetstateengine.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* stores dial hovered action and timeLine

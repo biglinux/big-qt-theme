@@ -12,7 +12,7 @@
 #include <QSet>
 #include <QWidget>
 
-namespace Klassy
+namespace Big
 {
 
 //* print widget's and parent's information on mouse click

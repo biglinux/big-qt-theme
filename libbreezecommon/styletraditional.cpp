@@ -6,7 +6,7 @@
 
 #include "styletraditional.h"
 
-namespace Klassy
+namespace Big
 {
 
 void RenderStyleTraditional18By18::renderCloseIcon()

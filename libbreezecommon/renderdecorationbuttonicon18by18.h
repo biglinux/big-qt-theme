@@ -10,10 +10,10 @@
 #include <QGraphicsScene>
 #include <memory>
 
-namespace Klassy
+namespace Big
 {
 
-class KLASSYCOMMON_EXPORT RenderDecorationButtonIcon18By18 : public RenderDecorationButtonIcon
+class BIGQTTHEMECOMMON_EXPORT RenderDecorationButtonIcon18By18 : public RenderDecorationButtonIcon
 {
 protected:
     RenderDecorationButtonIcon18By18(QPainter *painter);

@@ -6,7 +6,7 @@
 
 #include "stylemetro.h"
 
-namespace Klassy
+namespace Big
 {
 void RenderStyleMetro18By18::renderCloseIcon()
 {

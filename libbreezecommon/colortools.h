@@ -6,20 +6,20 @@
 
 #pragma once
 
-#include "klassycommon_export.h"
+#include "bigqtthemecommon_export.h"
 
 #include <QColor>
 #include <QIcon>
 #include <QImage>
 
-namespace Klassy
+namespace Big
 {
 
 /**
  * @brief Functions to manipulate colours within Klassy
  *        To be used as common code base across both kdecoration and kstyle.
  */
-class KLASSYCOMMON_EXPORT ColorTools
+class BIGQTTHEMECOMMON_EXPORT ColorTools
 {
 public:
     static QColor getDifferentiatedSaturatedColor(const QColor &inputColor, bool noMandatoryDifferentiate = false);

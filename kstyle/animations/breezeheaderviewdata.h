@@ -9,7 +9,7 @@
 #include "breezeanimationdata.h"
 #include <QHeaderView>
 
-namespace Klassy
+namespace Big
 {
 
 //* headerviews

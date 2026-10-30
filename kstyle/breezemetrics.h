@@ -14,7 +14,7 @@
 #include <QCoreApplication>
 #include <QtGlobal>
 
-namespace Klassy
+namespace Big
 {
 
 namespace AdwaitaMetrics

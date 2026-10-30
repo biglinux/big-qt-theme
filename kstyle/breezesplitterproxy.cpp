@@ -34,7 +34,7 @@
 #endif
 #endif
 
-namespace Klassy
+namespace Big
 {
 SplitterFactory::SplitterFactory()
     : QObject()

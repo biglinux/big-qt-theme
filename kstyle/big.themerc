@@ -1,0 +1,5 @@
+[Misc]
+Name=Big
+Comment=The application style of the Big desktop
+[KDE]
+WidgetStyle=Big

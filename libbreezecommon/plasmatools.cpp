@@ -8,7 +8,7 @@
 #include <KConfig>
 #include <map>
 
-namespace Klassy
+namespace Big
 {
 
 void PlasmaTools::taskManagerTypeAndSide(TaskManagerType &taskManagerType, Side &taskManagerSide)

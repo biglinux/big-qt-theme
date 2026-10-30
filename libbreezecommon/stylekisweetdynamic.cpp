@@ -8,7 +8,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace Klassy
+namespace Big
 {
 
 void RenderStyleKisweetDynamic18By18::renderCloseIcon()

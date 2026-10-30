@@ -7,7 +7,7 @@
 
 #include "breezehelper.h"
 
-#if KLASSY_STYLE_DEBUG_MODE
+#if BIG_STYLE_DEBUG_MODE
 #include "setqdebug_logging.h"
 #endif
 
@@ -42,7 +42,7 @@
 #include <QTreeView>
 #include <QWindow>
 
-namespace Klassy
+namespace Big
 {
 
 //* contrast for arrow and treeline rendering
@@ -59,8 +59,8 @@ Helper::Helper(KSharedConfig::Ptr config)
     , _kwinConfig(KSharedConfig::openConfig("kwinrc"))
     , _decorationConfig(DecorationSettingsProvider::self()->internalSettings())
 {
-#if KLASSY_STYLE_DEBUG_MODE
-    setDebugOutput(KLASSY_QDEBUG_OUTPUT_PATH_RELATIVE_HOME);
+#if BIG_STYLE_DEBUG_MODE
+    setDebugOutput(BIG_QDEBUG_OUTPUT_PATH_RELATIVE_HOME);
 #endif
 }
 
@@ -2430,7 +2430,7 @@ void Helper::renderViewItemPosition(QPainter *painter,
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
-    QFlags<Klassy::Side> sides;
+    QFlags<Big::Side> sides;
     const bool reverse = direction == Qt::RightToLeft;
 
     switch (pos) {

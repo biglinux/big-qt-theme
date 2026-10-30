@@ -15,7 +15,7 @@
 #include <QStyleOption>
 #include <QTextStream>
 
-namespace Klassy
+namespace Big
 {
 
 //________________________________________________

@@ -6,9 +6,9 @@
 
 #pragma once
 
+#include "bigqtthemecommon_export.h"
 #include "breeze.h"
 #include "decorationbuttoncolors.h"
-#include "klassycommon_export.h"
 #include <KColorScheme>
 #include <QColor>
 #include <QObject>
@@ -16,12 +16,12 @@
 #include <map>
 #include <memory>
 
-namespace Klassy
+namespace Big
 {
 
 class DecorationButtonPalette;
 
-struct KLASSYCOMMON_EXPORT DecorationPaletteGroup {
+struct BIGQTTHEMECOMMON_EXPORT DecorationPaletteGroup {
     QColor titleBarBase;
     QColor titleBarText;
     QColor windowOutline;
@@ -42,10 +42,10 @@ struct KLASSYCOMMON_EXPORT DecorationPaletteGroup {
     QColor positiveSaturated;
 };
 
-extern qreal KLASSYCOMMON_EXPORT g_translucentButtonBackgroundsOpacityActive;
-extern qreal KLASSYCOMMON_EXPORT g_translucentButtonBackgroundsOpacityInactive;
+extern qreal BIGQTTHEMECOMMON_EXPORT g_translucentButtonBackgroundsOpacityActive;
+extern qreal BIGQTTHEMECOMMON_EXPORT g_translucentButtonBackgroundsOpacityInactive;
 
-class KLASSYCOMMON_EXPORT DecorationColors
+class BIGQTTHEMECOMMON_EXPORT DecorationColors
 {
 public:
     /**

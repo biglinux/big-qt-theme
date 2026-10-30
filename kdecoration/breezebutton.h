@@ -14,7 +14,7 @@
 
 class QVariantAnimation;
 
-namespace Klassy
+namespace Big
 {
 //* A title bar button: the window's icon for the menu, otherwise a symbolic
 //* icon on a faint circle that darkens with hover and press.
@@ -53,4 +53,4 @@ private:
     QSizeF m_preferredSize;
 };
 
-} // namespace Klassy
+} // namespace Big

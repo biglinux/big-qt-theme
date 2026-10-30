@@ -11,7 +11,7 @@
 #include "breezebusyindicatordata.h"
 #include "breezedatamap.h"
 
-namespace Klassy
+namespace Big
 {
 
 //* handles progress bar animations
