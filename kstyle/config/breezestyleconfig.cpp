@@ -15,6 +15,7 @@
 #endif
 
 #include <QDialog>
+#include <QProcess>
 #include <QRegularExpression>
 
 extern "C" {
@@ -35,8 +36,9 @@ StyleConfig::StyleConfig(QWidget *parent)
     // this is a hack to get an Apply button
     QDialog *parentDialog = qobject_cast<QDialog *>(parent);
     if (parentDialog && QCoreApplication::applicationName() == QStringLiteral("systemsettings")) {
-        parentDialog->close();
-        system("kcmshell6 kstyle_config/klassystyleconfig &");
+        if (QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kstyle_config/klassystyleconfig")})) {
+            parentDialog->close();
+        }
     }
 
     setupUi(this);
@@ -73,6 +75,14 @@ StyleConfig::StyleConfig(QWidget *parent)
             Qt::ConnectionType::DirectConnection);
     connect(_frameCornerRadius, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(_frameCustomCornerRadius, &QDoubleSpinBox::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_adwaitaMode, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
+    connect(_adwaitaMode, &QAbstractButton::toggled, _adwaitaCompactMode, &QWidget::setEnabled);
+    connect(_adwaitaMode, &QAbstractButton::toggled, _adwaitaShowIconsOnPushButtons, &QWidget::setEnabled);
+    connect(_adwaitaMode, &QAbstractButton::toggled, _depthMode, &QWidget::setEnabled);
+    connect(_adwaitaMode, &QAbstractButton::toggled, _depthModeLabel, &QWidget::setEnabled);
+    connect(_depthMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &StyleConfig::updateChanged);
+    connect(_adwaitaCompactMode, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
+    connect(_adwaitaShowIconsOnPushButtons, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_tabBarDrawCenteredTabs, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_buttonGradient, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_toolBarDrawItemSeparator, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
@@ -108,6 +118,10 @@ StyleConfig::StyleConfig(QWidget *parent)
 //__________________________________________________________________
 void StyleConfig::save()
 {
+    StyleConfigData::setAdwaitaMode(_adwaitaMode->isChecked());
+    StyleConfigData::setAdwaitaCompactMode(_adwaitaCompactMode->isChecked());
+    StyleConfigData::setAdwaitaShowIconsOnPushButtons(_adwaitaShowIconsOnPushButtons->isChecked());
+    StyleConfigData::setDepthMode(_depthMode->currentIndex());
     StyleConfigData::setFrameCornerRadius(_frameCornerRadius->currentIndex());
     StyleConfigData::setFrameCustomCornerRadius(_frameCustomCornerRadius->value());
     StyleConfigData::setTabBarDrawCenteredTabs(_tabBarDrawCenteredTabs->isChecked());
@@ -185,7 +199,15 @@ void StyleConfig::updateChanged()
     bool modified(false);
 
     // check if any value was modified
-    if (_frameCornerRadius->currentIndex() != StyleConfigData::frameCornerRadius())
+    if (_adwaitaMode->isChecked() != StyleConfigData::adwaitaMode())
+        modified = true;
+    else if (_adwaitaCompactMode->isChecked() != StyleConfigData::adwaitaCompactMode())
+        modified = true;
+    else if (_adwaitaShowIconsOnPushButtons->isChecked() != StyleConfigData::adwaitaShowIconsOnPushButtons())
+        modified = true;
+    else if (_depthMode->currentIndex() != StyleConfigData::depthMode())
+        modified = true;
+    else if (_frameCornerRadius->currentIndex() != StyleConfigData::frameCornerRadius())
         modified = true;
     else if (qAbs(_frameCustomCornerRadius->value() - StyleConfigData::frameCustomCornerRadius()) > 0.001)
         modified = true;
@@ -246,6 +268,14 @@ void StyleConfig::updateChanged()
 //__________________________________________________________________
 void StyleConfig::load()
 {
+    _adwaitaMode->setChecked(StyleConfigData::adwaitaMode());
+    _adwaitaCompactMode->setChecked(StyleConfigData::adwaitaCompactMode());
+    _adwaitaCompactMode->setEnabled(_adwaitaMode->isChecked());
+    _adwaitaShowIconsOnPushButtons->setChecked(StyleConfigData::adwaitaShowIconsOnPushButtons());
+    _adwaitaShowIconsOnPushButtons->setEnabled(_adwaitaMode->isChecked());
+    _depthMode->setCurrentIndex(StyleConfigData::depthMode());
+    _depthMode->setEnabled(_adwaitaMode->isChecked());
+    _depthModeLabel->setEnabled(_adwaitaMode->isChecked());
     _frameCornerRadius->setCurrentIndex(StyleConfigData::frameCornerRadius());
     _frameCustomCornerRadius->setValue(StyleConfigData::frameCustomCornerRadius());
     setFrameCustomCornerRadiusVisible();

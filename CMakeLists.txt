@@ -153,6 +153,10 @@ function(build_Qt6)
     add_subdirectory(kstyle kstyle6)
     add_subdirectory(libbreezecommon libbreezecommon6)
 
+    if(BUILD_TESTING)
+        add_subdirectory(tests tests6)
+    endif()
+
     if(WITH_DECORATIONS)
         find_package(KDecoration3 REQUIRED)
 

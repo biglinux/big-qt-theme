@@ -27,7 +27,7 @@ public:
     }
 
     //* register tabbar
-    bool registerWidget(QObject *target);
+    bool registerWidget(QObject *target, bool registerPressed = false);
 
     //* true if widget hover state is changed
     bool updateState(const QObject *object, const QPoint &, AnimationMode, bool);
@@ -41,12 +41,16 @@ public:
         return isAnimated(object, point, mode) ? data(object, mode).data()->opacity(point) : AnimationData::OpacityInvalid;
     }
 
+    //* duration for one widget state
+    void setWidgetDuration(const QObject *, AnimationMode, int);
+
     //* enability
     void setEnabled(bool value) override
     {
         BaseEngine::setEnabled(value);
         _hoverData.setEnabled(value);
         _focusData.setEnabled(value);
+        _pressedData.setEnabled(value);
     }
 
     //* duration
@@ -55,6 +59,7 @@ public:
         BaseEngine::setDuration(value);
         _hoverData.setDuration(value);
         _focusData.setDuration(value);
+        _pressedData.setDuration(value);
     }
 
 public Q_SLOTS:
@@ -72,6 +77,9 @@ public Q_SLOTS:
         if (_focusData.unregisterWidget(object)) {
             found = true;
         }
+        if (_pressedData.unregisterWidget(object)) {
+            found = true;
+        }
         return found;
     }
 
@@ -82,5 +90,6 @@ private:
     //* data map
     DataMap<TabBarData> _hoverData;
     DataMap<TabBarData> _focusData;
+    DataMap<TabBarData> _pressedData;
 };
 }

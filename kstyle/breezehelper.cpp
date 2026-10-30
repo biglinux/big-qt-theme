@@ -20,6 +20,7 @@
 
 #include <KColorScheme>
 #include <KColorUtils>
+#include <KIconColors>
 #include <KIconLoader>
 #include <KWindowSystem>
 #if __has_include(<KX11Extras>)
@@ -83,10 +84,15 @@ KSharedConfigPtr Helper::colorSchemeConfig() const
 //____________________________________________________________________
 void Helper::loadConfig()
 {
+    // Take a copy of the configuration flags the metrics header exposes, so
+    // nothing on a paint or event path has to reach the config singleton.
+    AdwaitaMetrics::refreshConfigurationCache();
+
     _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor);
     _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor);
     _buttonFocusBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::FocusColor);
     _buttonHoverBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::HoverColor);
+    _windowNegativeTextBrush = KStatefulBrush(KColorScheme::Window, KColorScheme::NegativeText);
     _viewNegativeTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NegativeText);
     _viewNeutralTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NeutralText);
 
@@ -169,9 +175,14 @@ void Helper::loadConfig()
         _generateDecorationColorsOnDecorationColorSettingsUpdateUuid = "";
     }
 
-    Metrics::Frame_FrameRadius =
-        StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : qMin(5.0, _decorationConfig->windowCornerRadius());
-    Metrics::CheckBox_Radius = qMax(0.0, Metrics::Frame_FrameRadius - 1);
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        Metrics::Frame_FrameRadius = AdwaitaMetrics::frameRadius();
+        Metrics::CheckBox_Radius = AdwaitaMetrics::checkBoxRadius();
+    } else {
+        Metrics::Frame_FrameRadius =
+            StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : qMin(5.0, _decorationConfig->windowCornerRadius());
+        Metrics::CheckBox_Radius = qMax(0.0, Metrics::Frame_FrameRadius - 1);
+    }
 }
 
 QColor transparentize(const QColor &color, qreal amount)
@@ -383,6 +394,11 @@ QColor Helper::checkBoxIndicatorColor(const QPalette &palette, bool mouseOver, b
 //______________________________________________________________________________
 QColor Helper::separatorColor(const QPalette &palette) const
 {
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        const qreal opacity = palette.color(QPalette::Window).lightnessF() < 0.5 ? 0.36 : 0.07;
+        return shadowColor(palette, opacity);
+    }
+
     return KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::WindowText), frameIntensityBias());
 }
 
@@ -421,7 +437,7 @@ void Helper::renderDebugFrame(QPainter *painter, const QRectF &rect) const
 }
 
 //______________________________________________________________________________
-void Helper::renderFocusRect(QPainter *painter, const QRectF &rect, const QBrush &brush, const QColor &outline, Sides sides) const
+void Helper::renderFocusRect(QPainter *painter, const QRectF &rect, const QBrush &brush, const QColor &outline, Sides sides, qreal radiusOverride) const
 {
     painter->save();
     painter->setRenderHints(QPainter::Antialiasing);
@@ -429,14 +445,19 @@ void Helper::renderFocusRect(QPainter *painter, const QRectF &rect, const QBrush
 
     if (!(outline.isValid() && sides)) {
         painter->setPen(Qt::NoPen);
-        painter->drawRect(rect);
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            const qreal radius = radiusOverride >= 0 ? radiusOverride : AdwaitaMetrics::selectionRadius();
+            painter->drawRoundedRect(rect, radius, radius);
+        } else {
+            painter->drawRect(rect);
+        }
 
     } else {
         painter->setClipRect(rect);
 
         QRectF copy(strokedRect(rect));
 
-        const qreal radius(frameRadius(PenWidth::Frame));
+        const qreal radius(radiusOverride >= 0 ? radiusOverride : frameRadius(PenWidth::Frame));
         if (!(sides & SideTop)) {
             copy.adjust(0, -radius, 0, 0);
         }
@@ -527,12 +548,14 @@ void Helper::renderFrameWithSides(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline) const
+void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, qreal radius) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
 
     QRectF frameRect(rect);
-    qreal radius(frameRadius(PenWidth::NoPen));
+    if (radius < 0) {
+        radius = frameRadius(PenWidth::NoPen);
+    }
 
     // set pen
     if (outline.isValid()) {
@@ -598,8 +621,13 @@ void Helper::renderSidePanelFrame(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, bool roundCorners, Qt::Edges seamlessEdges)
-    const
+void Helper::renderMenuFrame(QPainter *painter,
+                             const QRectF &rect,
+                             const QColor &color,
+                             const QColor &outline,
+                             bool roundCorners,
+                             Qt::Edges seamlessEdges,
+                             qreal radiusOverride) const
 {
     painter->save();
 
@@ -619,7 +647,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
     if (roundCorners) {
         painter->setRenderHint(QPainter::Antialiasing);
         QRectF frameRect(rect);
-        qreal radius(frameRadius(PenWidth::NoPen));
+        qreal radius(radiusOverride >= 0 ? radiusOverride : frameRadius(PenWidth::NoPen));
 
         frameRect.adjust( //
             seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
@@ -677,7 +705,9 @@ QRegion Helper::menuFrameRegion(const QMenu *widget)
     if (roundCorners) {
         QRectF frameRect(widget->rect());
 
-        qreal radius(Metrics::Frame_FrameRadius);
+        qreal radius(AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactMenuPopoverRadius
+                         : AdwaitaMetrics::isAdwaitaMode()  ? AdwaitaMetrics::popoverRadius()
+                                                            : Metrics::Frame_FrameRadius);
 
         frameRect.adjust( //
             seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
@@ -703,7 +733,8 @@ void Helper::renderButtonFrame(QPainter *painter,
                                const QPalette &palette,
                                const QHash<QByteArray, bool> &stateProperties,
                                qreal bgAnimation,
-                               qreal penAnimation) const
+                               qreal penAnimation,
+                               qreal focusAnimation) const
 {
     bool enabled = stateProperties.value("enabled", true);
     bool visualFocus = stateProperties.value("visualFocus");
@@ -715,9 +746,27 @@ void Helper::renderButtonFrame(QPainter *painter,
     bool hasNeutralHighlight = stateProperties.value("hasNeutralHighlight");
     bool isActiveWindow = stateProperties.value("isActiveWindow");
     const bool roundButton = stateProperties.value("roundButton");
+    const bool squareButton = stateProperties.value("squareButton");
+    const bool linkedLeft = stateProperties.value("linkedLeft");
+    const bool linkedRight = stateProperties.value("linkedRight");
+    const bool compactToolBarButton = stateProperties.value("compactToolBarButton");
+
+    if (AdwaitaMetrics::isAdwaitaMode() && !enabled) {
+        visualFocus = false;
+        hovered = false;
+        down = false;
+    }
+
+    const auto animationProgress = [](qreal opacity, bool isActive) {
+        return opacity == AnimationData::OpacityInvalid ? (isActive ? 1.0 : 0.0) : qBound(0.0, opacity, 1.0);
+    };
+    const qreal hoverProgress = visualFocus && !hovered && !down ? 0.0 : animationProgress(penAnimation, hovered || down);
+    const qreal pressedProgress = animationProgress(bgAnimation, down);
+    const qreal focusProgress = animationProgress(focusAnimation, visualFocus);
 
     // don't render background if flat and not hovered, down, checked, or given visual focus
-    if (flat && !(hovered || down || checked || visualFocus) && bgAnimation == AnimationData::OpacityInvalid && penAnimation == AnimationData::OpacityInvalid) {
+    if (flat && !(hovered || down || checked || visualFocus) && bgAnimation == AnimationData::OpacityInvalid && penAnimation == AnimationData::OpacityInvalid
+        && focusProgress <= 0 && !AdwaitaMetrics::functionalDepthEnabled()) {
         return;
     }
 
@@ -727,6 +776,119 @@ void Helper::renderButtonFrame(QPainter *painter,
     const QColor &highlightColor = palette.color(!enabled ? QPalette::Disabled : QPalette::Active, QPalette::Highlight);
     QBrush bgBrush;
     QBrush penBrush;
+
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        if (AdwaitaMetrics::functionalDepthEnabled()) {
+            shadowedRect = rect.adjusted(AdwaitaMetrics::DepthShadowHorizontalInset,
+                                         AdwaitaMetrics::DepthShadowTopInset,
+                                         -AdwaitaMetrics::DepthShadowHorizontalInset,
+                                         -AdwaitaMetrics::DepthShadowBottomInset);
+        }
+        if (linkedLeft) {
+            shadowedRect.setLeft(rect.left());
+        }
+        if (linkedRight) {
+            shadowedRect.setRight(rect.right());
+        }
+        QPalette activePalette(palette);
+        activePalette.setCurrentColorGroup(QPalette::Active);
+        const QColor parentSurface = activePalette.window().color();
+        const QColor parentTextColor = activePalette.windowText().color();
+        const QColor buttonColor = activePalette.button().color();
+        const QColor buttonTextColor = activePalette.buttonText().color();
+        const QColor adwaitaHighlightColor = activePalette.highlight().color();
+        const auto colorDifference = [](const QColor &left, const QColor &right) {
+            return qAbs(left.red() - right.red()) + qAbs(left.green() - right.green()) + qAbs(left.blue() - right.blue());
+        };
+        // Explicit semantic palettes replace both roles, like GTK's opaque
+        // suggested/destructive buttons. Neutral palettes keep their parent
+        // plane and receive only the translucent Adwaita state tint.
+        // The default button carries the accent pair (Style::drawPanelButtonCommandPrimitive),
+        // whose label can equal the window's text.
+        const bool opaqueSemanticButton =
+            !flat && (defaultButton || (colorDifference(buttonColor, parentSurface) > 48 && colorDifference(buttonTextColor, parentTextColor) > 48));
+        // Under depth a plain button is an object above its plane and wears the
+        // palette's button colour, which BigStyle sets lighter than the plane.
+        const bool raisedFace = !flat && AdwaitaMetrics::functionalDepthEnabled();
+        painter->save();
+        if (!enabled) {
+            const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
+            painter->setOpacity(painter->opacity() * disabledOpacity);
+        }
+        if (flat) {
+            qreal overlayAlpha;
+            if (checked) {
+                overlayAlpha =
+                    AdwaitaMetrics::SelectedOverlayAlpha + (AdwaitaMetrics::SelectedHoverOverlayAlpha - AdwaitaMetrics::SelectedOverlayAlpha) * hoverProgress;
+                overlayAlpha += (AdwaitaMetrics::SelectedPressedOverlayAlpha - overlayAlpha) * pressedProgress;
+            } else {
+                overlayAlpha = AdwaitaMetrics::HoverOverlayAlpha * hoverProgress;
+                overlayAlpha += (AdwaitaMetrics::PressedOverlayAlpha - overlayAlpha) * pressedProgress;
+            }
+            bgBrush = alphaColor(buttonTextColor, overlayAlpha);
+            penBrush = alphaColor(adwaitaHighlightColor, AdwaitaMetrics::FocusOutlineAlpha * focusProgress);
+        } else {
+            qreal overlayMix;
+            // Under depth the relief shapes the raised face; hover and pressed
+            // keep their overlays as state.
+            const qreal restingMix = AdwaitaMetrics::functionalDepthEnabled() ? 0.0 : AdwaitaMetrics::ButtonFillMix;
+            if (checked) {
+                overlayMix = AdwaitaMetrics::ButtonCheckedMix + (AdwaitaMetrics::ButtonCheckedHoverMix - AdwaitaMetrics::ButtonCheckedMix) * hoverProgress;
+                overlayMix += (AdwaitaMetrics::ButtonCheckedPressedMix - overlayMix) * pressedProgress;
+            } else {
+                overlayMix = restingMix + (AdwaitaMetrics::ButtonHoverMix - restingMix) * hoverProgress;
+                overlayMix += (AdwaitaMetrics::ButtonPressedMix - overlayMix) * pressedProgress;
+            }
+            if (opaqueSemanticButton || raisedFace) {
+                bgBrush = KColorUtils::mix(buttonColor, buttonTextColor, overlayMix);
+            } else {
+                bgBrush = alphaColor(buttonTextColor, overlayMix);
+            }
+            penBrush = alphaColor(adwaitaHighlightColor, AdwaitaMetrics::FocusOutlineAlpha * focusProgress);
+        }
+
+        const bool depth = AdwaitaMetrics::functionalDepthEnabled();
+        if (!flat && focusProgress <= 0) {
+            // Under depth the ring is part of the relief.
+            penBrush = depth ? QBrush(Qt::NoBrush) : QBrush(alphaColor(buttonTextColor, AdwaitaMetrics::ButtonBorderAlpha));
+        }
+
+        const qreal roundRadius = std::max(rect.width(), rect.height()) / 2;
+        const int outlineWidth = focusProgress > 0 ? AdwaitaMetrics::FocusOutlineWidth : PenWidth::Frame;
+        frameRect = strokedRect(shadowedRect, outlineWidth);
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setBrush(bgBrush);
+        painter->setPen(QPen(penBrush, outlineWidth));
+        const qreal radius = squareButton ? 0
+            : roundButton                 ? roundRadius
+            : compactToolBarButton        ? AdwaitaMetrics::CompactToolButtonRadius
+                                          : frameRadius(outlineWidth);
+        Corners corners = AllCorners;
+        if (linkedLeft) {
+            corners &= ~CornersLeft;
+        }
+        if (linkedRight) {
+            corners &= ~CornersRight;
+        }
+        const bool inset = down || checked;
+        const qreal strength = enabled && isActiveWindow ? 1.0 : 0.5;
+        // A flat button stands on a toolbar shelf, which is too shallow to cast onto.
+        if (depth && !inset && !flat && enabled && !linkedLeft && !linkedRight) {
+            renderDepthCast(painter, frameRect, corners, radius, strength);
+        }
+        painter->drawPath(roundedPath(frameRect, corners, radius));
+        if (depth && inset) {
+            renderDepthInset(painter, frameRect, corners, radius, true, strength);
+        } else if (depth) {
+            renderDepthRaised(painter, frameRect, corners, radius, focusProgress <= 0, strength);
+        }
+        if (linkedRight) {
+            painter->setPen(QPen(alphaColor(buttonTextColor, AdwaitaMetrics::ButtonBorderAlpha), PenWidth::Frame));
+            painter->drawLine(QPointF(frameRect.right(), frameRect.top() + 4), QPointF(frameRect.right(), frameRect.bottom() - 4));
+        }
+        painter->restore();
+        return;
+    }
 
     // Colors
     if (flat) {
@@ -795,7 +957,7 @@ void Helper::renderButtonFrame(QPainter *painter,
 
     // Shadow
     if (isActiveWindow && !(flat || down || checked) && enabled) {
-        const qreal shadowRadius = roundButton ? roundRadius : Metrics::Frame_FrameRadius - PenWidth::Shadow / 2;
+        const qreal shadowRadius = squareButton ? 0 : roundButton ? roundRadius : Metrics::Frame_FrameRadius - PenWidth::Shadow / 2;
         renderRoundedRectShadow(painter, shadowedRect, shadowColor(palette), shadowRadius);
     }
 
@@ -803,8 +965,219 @@ void Helper::renderButtonFrame(QPainter *painter,
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setBrush(bgBrush);
     painter->setPen(QPen(penBrush, PenWidth::Frame));
-    const qreal radius = roundButton ? roundRadius : frameRadius(PenWidth::Frame);
+    const qreal radius = squareButton ? 0 : roundButton ? roundRadius : frameRadius(PenWidth::Frame);
     painter->drawRoundedRect(frameRect, radius, radius);
+}
+
+//______________________________________________________________________________
+namespace
+{
+QColor lightTone(qreal alpha)
+{
+    return QColor(255, 255, 255, qRound(255 * qBound(0.0, alpha, 1.0)));
+}
+
+QColor shadeTone(qreal alpha)
+{
+    return QColor(0, 0, 0, qRound(255 * qBound(0.0, alpha, 1.0)));
+}
+
+QColor castTone(qreal alpha)
+{
+    QColor tone = AdwaitaMetrics::depthRecipe().castTone;
+    tone.setAlphaF(qBound(0.0, alpha, 1.0));
+    return tone;
+}
+
+QColor edgeTone(qreal alpha)
+{
+    return AdwaitaMetrics::depthRecipe().edgeLit ? lightTone(alpha) : shadeTone(alpha);
+}
+}
+
+//______________________________________________________________________________
+void Helper::paintInsetShadow(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, QPointF offset, int blur, const QColor &color) const
+{
+    // CSS `inset <x> <y> <blur>` under a clip to the face: the strip the face
+    // loses when shifted, softened by one strip per pixel of blur.
+    if (color.alpha() == 0) {
+        return;
+    }
+    const qreal length = qAbs(offset.x()) + qAbs(offset.y());
+    const QPointF unit = offset / length;
+    const int count = blur + 1;
+    QColor layer(color);
+    layer.setAlphaF(color.alphaF() / count);
+    painter->setBrush(layer);
+    const qreal margin = length + blur + 1;
+    const QRectF outer = rect.adjusted(-margin, -margin, margin, margin);
+    for (int index = 0; index < count; ++index) {
+        const qreal shift = length - blur / 2.0 + index;
+        if (shift <= 0) {
+            continue;
+        }
+        QPainterPath band;
+        band.setFillRule(Qt::OddEvenFill);
+        band.addRect(outer);
+        band.addPath(roundedPath(rect.translated(unit * shift), corners, radius));
+        painter->drawPath(band);
+    }
+}
+
+//______________________________________________________________________________
+void Helper::paintCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, int offset, int blur, int spread, const QColor &color) const
+{
+    // CSS `0 <offset> <blur> <spread>`: one rounded rectangle per pixel of blur.
+    const int first = spread - blur / 2;
+    const int last = spread + blur / 2;
+    QColor layer(color);
+    layer.setAlphaF(color.alphaF() / (last - first + 1));
+    painter->setBrush(layer);
+    for (int grow = first; grow <= last; ++grow) {
+        painter->drawPath(roundedPath(rect.adjusted(-grow, -grow, grow, grow).translated(0, offset), corners, qMax(0.0, radius + grow)));
+    }
+}
+
+//______________________________________________________________________________
+void Helper::renderDepthCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal strength) const
+{
+    const auto &recipe = AdwaitaMetrics::depthRecipe();
+    const qreal contact = recipe.castAlpha * strength;
+    if (contact <= 0) {
+        return;
+    }
+
+    // Behind the face only: the face itself is translucent.
+    QPainterPath outside;
+    outside.setFillRule(Qt::OddEvenFill);
+    outside.addRect(rect.adjusted(-16, -16, 16, 16));
+    outside.addPath(roundedPath(rect, corners, radius));
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setClipPath(outside, Qt::IntersectClip);
+    // A tight contact shadow and a wide ambient one with negative spread.
+    paintCast(painter, rect, corners, radius, recipe.castOffset, qMax(1, recipe.castOffset), 0, castTone(qMax(0.02, contact / 3)));
+    paintCast(painter, rect, corners, radius, recipe.castOffset + 1, recipe.castBlur + 4, -1, castTone(contact));
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Helper::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool ring, qreal strength) const
+{
+    const auto &recipe = AdwaitaMetrics::depthRecipe();
+    if (recipe.recessed) {
+        renderDepthInset(painter, rect, corners, radius, false, strength, recipe.rim - 2);
+        return;
+    }
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setClipPath(roundedPath(rect, corners, radius), Qt::IntersectClip);
+
+    if (recipe.faceLit > 0 || recipe.faceShade > 0) {
+        QLinearGradient face(rect.topLeft(), rect.bottomLeft());
+        face.setColorAt(0, lightTone(recipe.faceLit * strength));
+        if (recipe.glossStop > 0) {
+            // Two stops at one position: the gloss ends on a line, and the lower
+            // half brightens toward the foot with light thrown back from below.
+            face.setColorAt(recipe.glossStop, lightTone(qMax(0.01, recipe.faceLit / 3) * strength));
+            face.setColorAt(qMin(1.0, recipe.glossStop + 0.001), shadeTone(recipe.faceShade * strength));
+            face.setColorAt(1, shadeTone(qMax(0.01, recipe.faceShade / 2) * strength));
+        } else {
+            face.setColorAt(0.55, lightTone(0));
+            face.setColorAt(0.551, shadeTone(0));
+            face.setColorAt(1, shadeTone(recipe.faceShade * strength));
+        }
+        painter->setBrush(face);
+        painter->drawRect(rect);
+    }
+
+    // Light from above: a lit band along the top, shade along the foot.
+    const qreal highlight = recipe.highlightAlpha * strength;
+    const qreal shade = recipe.shadeAlpha * strength;
+    paintInsetShadow(painter, rect, corners, radius, QPointF(0, 1), 0, lightTone(highlight));
+    paintInsetShadow(painter, rect, corners, radius, QPointF(0, -1), 0, shadeTone(shade));
+    if (recipe.rim > 0) {
+        // A chamfer: the cut carries a little way in and down the sides.
+        const int inner = recipe.rim + 1;
+        paintInsetShadow(painter, rect, corners, radius, QPointF(0, inner), 0, lightTone(qMax(0.01, highlight / 3)));
+        paintInsetShadow(painter, rect, corners, radius, QPointF(recipe.rim, 0), 0, lightTone(qMax(0.01, highlight / 4)));
+        paintInsetShadow(painter, rect, corners, radius, QPointF(0, -inner), 0, shadeTone(qMax(0.01, shade / 3)));
+        paintInsetShadow(painter, rect, corners, radius, QPointF(-recipe.rim, 0), 0, shadeTone(qMax(0.01, shade / 4)));
+    }
+    painter->restore();
+
+    if (ring) {
+        renderDepthRing(painter, rect, corners, radius, recipe.ringAlpha * strength);
+    }
+}
+
+//______________________________________________________________________________
+void Helper::renderDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
+{
+    const auto &recipe = AdwaitaMetrics::depthRecipe();
+    const int wall = (pressed ? 3 : 2) + deeper;
+    const int wallReach = (pressed ? 5 : 4) + deeper;
+    const int lip = 2;
+    const int lipReach = pressed ? 4 : 3;
+    // The identifying 3:1 edge is the shaded wall on a light palette and the
+    // lit lip on a dark one. A muted field identifies nothing and keeps a ring.
+    const bool muted = strength < 1.0;
+    const qreal wallWeight = !muted && !recipe.edgeLit ? recipe.edgeAlpha : recipe.insetShadeAlpha * strength;
+    const qreal lipWeight = !muted && recipe.edgeLit ? recipe.edgeAlpha : recipe.insetHighlightAlpha * strength;
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setClipPath(roundedPath(rect, corners, radius), Qt::IntersectClip);
+    paintInsetShadow(painter, rect, corners, radius, QPointF(0, wall), 0, shadeTone(wallWeight));
+    paintInsetShadow(painter, rect, corners, radius, QPointF(0, wall + 1), wallReach, shadeTone(wallWeight / 2));
+    paintInsetShadow(painter, rect, corners, radius, QPointF(0, -lip), 0, lightTone(lipWeight));
+    paintInsetShadow(painter, rect, corners, radius, QPointF(0, -(lip + 1)), lipReach, lightTone(lipWeight / 2));
+    painter->restore();
+
+    if (muted) {
+        renderDepthRing(painter, rect, corners, radius, recipe.ringAlpha * strength);
+    }
+}
+
+//______________________________________________________________________________
+void Helper::renderDepthRing(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal alpha) const
+{
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setBrush(Qt::NoBrush);
+    // The face rect already sits on pixel centres: a one pixel pen along it
+    // covers exactly the boundary row. Insetting it again splits the line
+    // over two half-lit rows and halves its contrast.
+    painter->setPen(QPen(edgeTone(alpha), PenWidth::Frame));
+    painter->drawPath(roundedPath(rect, corners, radius));
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Helper::renderDepthShelf(QPainter *painter, const QRectF &rect) const
+{
+    // The light falls across the top of the bar over a fixed distance, so a
+    // tall toolbar is the ramp and then its plane. A style primitive cannot
+    // paint outside its widget, so the fold sits on the bar's last row.
+    const auto &recipe = AdwaitaMetrics::depthRecipe();
+    painter->save();
+    // A translucent window is painted with CompositionMode_Source, which would
+    // replace the bar's fill with the sweep's faint tones.
+    painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+    painter->setPen(Qt::NoPen);
+    QLinearGradient sweep(rect.topLeft(), rect.topLeft() + QPointF(0, AdwaitaMetrics::DepthSweepReach));
+    sweep.setColorAt(0, lightTone(recipe.sweepLit));
+    sweep.setColorAt(1, shadeTone(recipe.sweepShade));
+    painter->setBrush(sweep);
+    painter->drawRect(rect);
+    painter->setBrush(edgeTone(recipe.foldAlpha));
+    painter->drawRect(QRectF(rect.left(), rect.bottom() - 1, rect.width(), 1));
+    painter->restore();
 }
 
 //______________________________________________________________________________
@@ -879,6 +1252,20 @@ void Helper::renderTabWidgetFrame(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
+void Helper::renderSelection(QPainter *painter, const QRectF &rect, const QColor &color, qreal radiusOverride) const
+{
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(color);
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        const qreal radius = radiusOverride >= 0 ? radiusOverride : AdwaitaMetrics::selectionRadius();
+        painter->drawRoundedRect(rect, radius, radius);
+    } else {
+        painter->drawRect(rect);
+    }
+}
+
+//______________________________________________________________________________
 void Helper::renderSeparator(QPainter *painter, const QRectF &rect, const QColor &color, bool vertical) const
 {
     painter->setRenderHint(QPainter::Antialiasing, false);
@@ -900,16 +1287,21 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
                                       const QRectF &rect,
                                       const QPalette &palette,
                                       CheckBoxState state,
+                                      bool mouseOver,
                                       bool neutalHighlight,
                                       bool sunken,
                                       qreal animation) const
 {
+    painter->save();
+
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     // copy rect
     QRectF frameRect(rect);
-    frameRect.adjust(2, 2, -2, -2);
+    if (!AdwaitaMetrics::isAdwaitaMode()) {
+        frameRect.adjust(2, 2, -2, -2);
+    }
     frameRect = strokedRect(frameRect);
 
     auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
@@ -920,25 +1312,75 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
         penBrush = neutralText(palette);
     } else if (state == CheckOn || state == CheckPartial) {
         penBrush = palette.highlight().color();
+    } else if (AdwaitaMetrics::isAdwaitaMode()) {
+        auto trough = palette.color(QPalette::WindowText);
+        trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
+                             : mouseOver ? AdwaitaMetrics::TroughHoverOverlayAlpha
+                                         : AdwaitaMetrics::TroughOverlayAlpha);
+        penBrush = trough;
     } else {
         penBrush = separatorColor(palette);
     }
-    painter->setPen(QPen(penBrush, PenWidth::Frame));
+    painter->setPen(sunken && AdwaitaMetrics::isAdwaitaMode() && state == CheckOff ? Qt::NoPen
+                                                                                   : QPen(penBrush, AdwaitaMetrics::isAdwaitaMode() ? 2 : PenWidth::Frame));
 
     const auto radius = Metrics::CheckBox_Radius;
-
-    painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
-    painter->drawRoundedRect(frameRect, radius, radius);
-
-    if (state == CheckOff) {
-        return;
+    QColor adwaitaAccent = palette.color(QPalette::Active, QPalette::Highlight);
+    if (palette.currentColorGroup() == QPalette::Disabled) {
+        adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
 
-    painter->setBrush(transparent);
-    if (state == CheckAnimated) {
-        painter->setOpacity(animation);
+    switch (state) {
+    case CheckOff:
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            auto surface = palette.color(QPalette::Base);
+            if (mouseOver || sunken) {
+                auto overlay = palette.color(QPalette::WindowText);
+                overlay.setAlphaF(sunken ? AdwaitaMetrics::PressedOverlayAlpha : AdwaitaMetrics::HoverOverlayAlpha);
+                surface = KColorUtils::overlayColors(surface, overlay);
+            }
+            painter->setBrush(surface);
+        } else {
+            painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
+        }
+        painter->drawRoundedRect(frameRect, radius, radius);
+        break;
+
+    case CheckPartial:
+    case CheckOn:
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            if (sunken) {
+                adwaitaAccent = KColorUtils::overlayColors(adwaitaAccent, shadowColor(palette, AdwaitaMetrics::SliderShadowAlpha));
+            } else if (mouseOver) {
+                auto overlay = palette.color(QPalette::HighlightedText);
+                overlay.setAlphaF(AdwaitaMetrics::SelectedOverlayAlpha);
+                adwaitaAccent = KColorUtils::overlayColors(adwaitaAccent, overlay);
+            }
+            painter->setBrush(adwaitaAccent);
+        } else {
+            painter->setBrush(transparent.darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
+        }
+        painter->drawRoundedRect(frameRect, radius, radius);
+        break;
+
+    case CheckAnimated:
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            auto animatedOutline = palette.color(QPalette::WindowText);
+            animatedOutline.setAlphaF(AdwaitaMetrics::TroughOverlayAlpha * (1 - animation));
+            painter->setPen(QPen(animatedOutline, 2));
+            adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
+            painter->setBrush(adwaitaAccent);
+        } else {
+            painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
+            painter->drawRoundedRect(frameRect, radius, radius);
+            painter->setBrush(transparent);
+            painter->setOpacity(animation);
+        }
+        painter->drawRoundedRect(frameRect, radius, radius);
+        break;
     }
-    painter->drawRoundedRect(frameRect, radius, radius);
+
+    painter->restore();
 }
 
 //______________________________________________________________________________
@@ -955,14 +1397,18 @@ void Helper::renderCheckBox(QPainter *painter,
 {
     Q_UNUSED(sunken)
 
+    painter->save();
+
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     // copy rect and radius
     QRectF frameRect(rect);
-    frameRect.adjust(2, 2, -2, -2);
+    if (!AdwaitaMetrics::isAdwaitaMode()) {
+        frameRect.adjust(2, 2, -2, -2);
+    }
 
-    if (mouseOver) {
+    if (mouseOver && !AdwaitaMetrics::isAdwaitaMode()) {
         painter->save();
 
         if (hoverAnimation != AnimationData::OpacityInvalid) {
@@ -979,15 +1425,15 @@ void Helper::renderCheckBox(QPainter *painter,
 
     // check
     auto leftPoint = frameRect.center();
-    leftPoint.setX(frameRect.left() + 4);
+    leftPoint.setX(frameRect.left() + (AdwaitaMetrics::isAdwaitaMode() ? 3.5 : 4));
 
     auto bottomPoint = frameRect.center();
-    bottomPoint.setX(bottomPoint.x() - 1);
-    bottomPoint.setY(frameRect.bottom() - 5);
+    bottomPoint.setX(bottomPoint.x() - (AdwaitaMetrics::isAdwaitaMode() ? 1.5 : 1));
+    bottomPoint.setY(frameRect.bottom() - (AdwaitaMetrics::isAdwaitaMode() ? 4 : 5));
 
     auto rightPoint = frameRect.center();
-    rightPoint.setX(rightPoint.x() + 4.5);
-    rightPoint.setY(frameRect.top() + 5.5);
+    rightPoint.setX(rightPoint.x() + (AdwaitaMetrics::isAdwaitaMode() ? 5.5 : 4.5));
+    rightPoint.setY(frameRect.top() + (AdwaitaMetrics::isAdwaitaMode() ? 4.5 : 5.5));
 
     QPainterPath path;
     path.moveTo(leftPoint);
@@ -1003,7 +1449,11 @@ void Helper::renderCheckBox(QPainter *painter,
     painter->setPen(Qt::transparent);
     painter->setBrush(Qt::transparent);
 
-    auto checkPen = QPen(palette.text(), PenWidth::Frame * 2);
+    QColor adwaitaMark = palette.color(QPalette::Active, QPalette::HighlightedText);
+    if (palette.currentColorGroup() == QPalette::Disabled) {
+        adwaitaMark.setAlphaF(0.5);
+    }
+    auto checkPen = QPen(AdwaitaMetrics::isAdwaitaMode() ? QBrush(adwaitaMark) : palette.text(), PenWidth::Frame * 2);
     checkPen.setJoinStyle(Qt::MiterJoin);
 
     switch (state) {
@@ -1014,10 +1464,15 @@ void Helper::renderCheckBox(QPainter *painter,
         painter->drawPath(path);
         break;
     case CheckPartial:
-        painter->setBrush(palette.text());
-        painter->drawRect(leftDot);
-        painter->drawRect(centerDot);
-        painter->drawRect(rightDot);
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            painter->setBrush(adwaitaMark);
+            painter->drawRoundedRect(frameRect.adjusted(4, frameRect.height() / 2 - 2, -4, -(frameRect.height() / 2 - 2)), 2, 2);
+        } else {
+            painter->setBrush(palette.text());
+            painter->drawRect(leftDot);
+            painter->drawRect(centerDot);
+            painter->drawRect(rightDot);
+        }
         break;
     case CheckAnimated:
         checkPen.setDashPattern({path.length() * animation, path.length()});
@@ -1045,6 +1500,8 @@ void Helper::renderCheckBox(QPainter *painter,
         }
         break;
     }
+
+    painter->restore();
 }
 
 //______________________________________________________________________________
@@ -1052,43 +1509,95 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
                                          const QRectF &rect,
                                          const QPalette &palette,
                                          RadioButtonState state,
+                                         bool mouseOver,
                                          bool neutalHighlight,
                                          bool sunken,
                                          qreal animation) const
 {
+    painter->save();
+
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     // copy rect
     QRectF frameRect(rect);
-    frameRect.adjust(2, 2, -2, -2);
+    if (!AdwaitaMetrics::isAdwaitaMode()) {
+        frameRect.adjust(2, 2, -2, -2);
+    }
     frameRect.adjust(0.5, 0.5, -0.5, -0.5);
 
     auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
     transparent.setAlphaF(highlightBackgroundAlpha);
+    QColor adwaitaAccent = palette.color(QPalette::Active, QPalette::Highlight);
+    if (palette.currentColorGroup() == QPalette::Disabled) {
+        adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
+    }
 
     QBrush penBrush;
     if (neutalHighlight) {
         penBrush = neutralText(palette);
     } else if (state == RadioOn) {
         penBrush = palette.highlight().color();
+    } else if (AdwaitaMetrics::isAdwaitaMode()) {
+        auto trough = palette.color(QPalette::WindowText);
+        trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
+                             : mouseOver ? AdwaitaMetrics::TroughHoverOverlayAlpha
+                                         : AdwaitaMetrics::TroughOverlayAlpha);
+        penBrush = trough;
     } else {
         penBrush = separatorColor(palette);
     }
-    painter->setPen(QPen(penBrush, PenWidth::Frame));
+    painter->setPen(sunken && AdwaitaMetrics::isAdwaitaMode() && state == RadioOff ? Qt::NoPen
+                                                                                   : QPen(penBrush, AdwaitaMetrics::isAdwaitaMode() ? 2 : PenWidth::Frame));
 
-    painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
-    painter->drawEllipse(frameRect);
-
-    if (state == RadioOff) {
-        return;
+    switch (state) {
+    case RadioOff:
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            auto surface = palette.color(QPalette::Base);
+            if (mouseOver || sunken) {
+                auto overlay = palette.color(QPalette::WindowText);
+                overlay.setAlphaF(sunken ? AdwaitaMetrics::PressedOverlayAlpha : AdwaitaMetrics::HoverOverlayAlpha);
+                surface = KColorUtils::overlayColors(surface, overlay);
+            }
+            painter->setBrush(surface);
+        } else {
+            painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
+        }
+        painter->drawEllipse(frameRect);
+        break;
+    case RadioOn:
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            if (sunken) {
+                adwaitaAccent = KColorUtils::overlayColors(adwaitaAccent, shadowColor(palette, AdwaitaMetrics::SliderShadowAlpha));
+            } else if (mouseOver) {
+                auto overlay = palette.color(QPalette::HighlightedText);
+                overlay.setAlphaF(AdwaitaMetrics::SelectedOverlayAlpha);
+                adwaitaAccent = KColorUtils::overlayColors(adwaitaAccent, overlay);
+            }
+            painter->setBrush(adwaitaAccent);
+        } else {
+            painter->setBrush(transparent.darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
+        }
+        painter->drawEllipse(frameRect);
+        break;
+    case RadioAnimated:
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            auto animatedOutline = palette.color(QPalette::WindowText);
+            animatedOutline.setAlphaF(AdwaitaMetrics::TroughOverlayAlpha * (1 - animation));
+            painter->setPen(QPen(animatedOutline, 2));
+            adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
+            painter->setBrush(adwaitaAccent);
+        } else {
+            painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
+            painter->drawEllipse(frameRect);
+            painter->setBrush(transparent);
+            painter->setOpacity(animation);
+        }
+        painter->drawEllipse(frameRect);
+        break;
     }
 
-    painter->setBrush(transparent);
-    if (state == RadioAnimated) {
-        painter->setOpacity(animation);
-    }
-    painter->drawEllipse(frameRect);
+    painter->restore();
 }
 
 //______________________________________________________________________________
@@ -1104,11 +1613,14 @@ void Helper::renderRadioButton(QPainter *painter,
 {
     Q_UNUSED(sunken)
 
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
     // copy rect
     QRectF frameRect(rect);
     frameRect.adjust(1, 1, -1, -1);
 
-    if (mouseOver) {
+    if (mouseOver && !AdwaitaMetrics::isAdwaitaMode()) {
         painter->save();
 
         if (animationHover != AnimationData::OpacityInvalid) {
@@ -1124,10 +1636,14 @@ void Helper::renderRadioButton(QPainter *painter,
         painter->restore();
     }
 
-    painter->setBrush(palette.text());
+    QColor adwaitaMark = palette.color(QPalette::Active, QPalette::HighlightedText);
+    if (palette.currentColorGroup() == QPalette::Disabled) {
+        adwaitaMark.setAlphaF(0.5);
+    }
+    painter->setBrush(AdwaitaMetrics::isAdwaitaMode() ? QBrush(adwaitaMark) : palette.text());
     painter->setPen(Qt::NoPen);
 
-    const int radius = (std::min(frameRect.width(), frameRect.height()) - 12) / 2;
+    const int radius = AdwaitaMetrics::isAdwaitaMode() ? 4 : (std::min(frameRect.width(), frameRect.height()) - 12) / 2;
     const QPointF center = frameRect.center();
 
     // mark
@@ -1143,6 +1659,8 @@ void Helper::renderRadioButton(QPainter *painter,
     default:
         break;
     }
+
+    painter->restore();
 }
 
 //______________________________________________________________________________
@@ -1157,11 +1675,18 @@ void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QCo
     if (Metrics::Frame_FrameRadius < 0.4) {
         radius = 0;
     } else {
-        radius = 0.5 * Metrics::Slider_GrooveThickness;
+        radius = 0.5 * (AdwaitaMetrics::isAdwaitaMode() ? AdwaitaMetrics::SliderGrooveThickness : Metrics::Slider_GrooveThickness);
     }
 
-    // content
-    // content
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        if (fg.isValid()) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(fg);
+            painter->drawRoundedRect(baseRect, radius, radius);
+        }
+        return;
+    }
+
     if (fg.isValid()) {
         painter->setPen(QPen(transparentize(fg, frameIntensityBias()), PenWidth::Frame));
         painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
@@ -1179,12 +1704,18 @@ void Helper::renderDialGroove(QPainter *painter, const QRectF &rect, const QColo
 
     // content
     if (fg.isValid()) {
-        const qreal penWidth(Metrics::Slider_GrooveThickness);
+        const qreal penWidth(AdwaitaMetrics::isAdwaitaMode() ? AdwaitaMetrics::SliderGrooveThickness : Metrics::Slider_GrooveThickness);
         const QRectF grooveRect(rect.adjusted(penWidth / 2, penWidth / 2, -penWidth / 2, -penWidth / 2));
 
         // setup angles
         const int angleStart(first * 180 * 16 / M_PI);
         const int angleSpan((last - first) * 180 * 16 / M_PI);
+        if (AdwaitaMetrics::isAdwaitaMode()) {
+            painter->setPen(QPen(fg, penWidth, Qt::SolidLine, Qt::RoundCap));
+            painter->setBrush(Qt::NoBrush);
+            painter->drawArc(grooveRect, angleStart, angleSpan);
+            return;
+        }
         const QPen bgPen(fg, penWidth, Qt::SolidLine, Qt::RoundCap);
         const QPen fgPen(transparentize(KColorUtils::overlayColors(bg, alphaColor(fg, 0.5)), frameIntensityBias()), penWidth - 2, Qt::SolidLine, Qt::RoundCap);
 
@@ -1265,7 +1796,7 @@ void Helper::renderSliderHandle(QPainter *painter, const QRectF &rect, const QCo
 
     // copy rect
     QRectF frameRect(rect);
-    if (Metrics::Frame_FrameRadius >= 0.4) {
+    if (!AdwaitaMetrics::isAdwaitaMode() && Metrics::Frame_FrameRadius >= 0.4) {
         frameRect.adjust(1, 1, -1, -1);
     }
     // shadow
@@ -1389,6 +1920,15 @@ void Helper::renderScrollBarHandle(QPainter *painter, const QRectF &rect, const 
         radius = 0.5 * std::min({baseRect.width(), baseRect.height()});
     }
 
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        if (fg.isValid()) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(fg);
+            painter->drawRoundedRect(baseRect, radius, radius);
+        }
+        return;
+    }
+
     painter->setPen(Qt::NoPen);
     painter->setPen(QPen(fg, 1.001));
     painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.5)));
@@ -1412,6 +1952,15 @@ void Helper::renderScrollBarGroove(QPainter *painter, const QRectF &rect, const 
         radius = 0;
     } else {
         radius = 0.5 * std::min({baseRect.width(), baseRect.height()});
+    }
+
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        if (color.isValid()) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(color);
+            painter->drawRoundedRect(baseRect, radius, radius);
+        }
+        return;
     }
 
     // content
@@ -1442,17 +1991,25 @@ void Helper::renderTabBarTab(QPainter *painter,
                              const QPalette &palette,
                              const QHash<QByteArray, bool> &stateProperties,
                              Corners corners,
-                             qreal animation) const
+                             qreal hoverAnimation,
+                             qreal pressedAnimation,
+                             qreal focusAnimation) const
 {
     bool enabled = stateProperties.value("enabled", true);
+    bool visualFocus = stateProperties.value("visualFocus");
     bool hovered = stateProperties.value("hovered");
+    bool down = stateProperties.value("down");
     bool selected = stateProperties.value("selected");
     bool documentMode = stateProperties.value("documentMode");
     bool north = stateProperties.value("north");
     bool south = stateProperties.value("south");
     bool west = stateProperties.value("west");
     bool east = stateProperties.value("east");
-    bool animated = animation != AnimationData::OpacityInvalid;
+    bool isFirst = stateProperties.value("isFirst");
+    bool isRightOfSelected = stateProperties.value("isRightOfSelected");
+    bool reverseLayout = stateProperties.value("reverseLayout");
+    const bool hoverAnimated = hoverAnimation != AnimationData::OpacityInvalid;
+    const bool pressedAnimated = pressedAnimation != AnimationData::OpacityInvalid;
     bool isQtQuickControl = stateProperties.value("isQtQuickControl");
     bool hasAlteredBackground = stateProperties.value("hasAlteredBackground");
 
@@ -1460,6 +2017,81 @@ void Helper::renderTabBarTab(QPainter *painter,
     painter->setRenderHint(QPainter::Antialiasing, true);
     QRectF frameRect = rect;
     QColor bgBrush;
+
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        painter->save();
+        const QColor textColor = palette.color(QPalette::WindowText);
+        const qreal hoverOpacity = hoverAnimated ? hoverAnimation : (enabled && hovered ? 1.0 : 0.0);
+        const qreal pressedOpacity = pressedAnimated ? pressedAnimation : (enabled && down ? 1.0 : 0.0);
+        if (!enabled) {
+            painter->setOpacity(painter->opacity() * AdwaitaMetrics::DisabledOpacity);
+        }
+
+        if (AdwaitaMetrics::functionalDepthEnabled()) {
+            // Under depth the current tab is a raised face, as a resting button
+            // is, and the others lie in the strip with only their state overlays.
+            if (selected) {
+                const qreal hoverMix = AdwaitaMetrics::ButtonHoverMix * hoverOpacity;
+                const qreal selectedMix = hoverMix + (AdwaitaMetrics::ButtonPressedMix - hoverMix) * pressedOpacity;
+                painter->setBrush(KColorUtils::mix(palette.color(QPalette::Button), textColor, selectedMix));
+            } else {
+                const qreal hoverAlpha = AdwaitaMetrics::HoverOverlayAlpha * hoverOpacity;
+                painter->setBrush(alphaColor(textColor, hoverAlpha + (AdwaitaMetrics::PressedOverlayAlpha - hoverAlpha) * pressedOpacity));
+            }
+        } else if (documentMode) {
+            if (selected) {
+                const qreal hoverMix = AdwaitaMetrics::DocumentTabSelectedMix
+                    + (AdwaitaMetrics::SelectedHoverOverlayAlpha - AdwaitaMetrics::DocumentTabSelectedMix) * hoverOpacity;
+                const qreal selectedMix = hoverMix + (AdwaitaMetrics::SelectedPressedOverlayAlpha - hoverMix) * pressedOpacity;
+                painter->setBrush(KColorUtils::mix(palette.color(QPalette::Window), textColor, selectedMix));
+            } else {
+                const qreal hoverAlpha = AdwaitaMetrics::HoverOverlayAlpha * hoverOpacity;
+                const qreal backgroundAlpha = hoverAlpha + (AdwaitaMetrics::PressedOverlayAlpha - hoverAlpha) * pressedOpacity;
+                painter->setBrush(alphaColor(textColor, backgroundAlpha));
+            }
+        } else {
+            if (selected) {
+                const qreal hoverMix = AdwaitaMetrics::TabSelectedMix + (AdwaitaMetrics::ButtonHoverMix - AdwaitaMetrics::TabSelectedMix) * hoverOpacity;
+                const qreal selectedMix = hoverMix + (AdwaitaMetrics::ButtonPressedMix - hoverMix) * pressedOpacity;
+                painter->setBrush(KColorUtils::mix(palette.color(QPalette::Window), textColor, selectedMix));
+            } else {
+                const qreal hoverMix = AdwaitaMetrics::HoverOverlayAlpha * hoverOpacity;
+                const qreal fillMix = hoverMix + (AdwaitaMetrics::PressedOverlayAlpha - hoverMix) * pressedOpacity;
+                painter->setBrush(alphaColor(textColor, fillMix));
+            }
+        }
+
+        const qreal focusOpacity = focusAnimation != AnimationData::OpacityInvalid ? focusAnimation : (visualFocus ? 1.0 : 0.0);
+        const bool hasSubtleOutline = selected && !AdwaitaMetrics::functionalDepthEnabled();
+        const int outlineWidth = focusOpacity > 0 ? AdwaitaMetrics::FocusOutlineWidth : PenWidth::Frame;
+        painter->setPen(focusOpacity > 0 ? QPen(alphaColor(palette.color(QPalette::Highlight), AdwaitaMetrics::FocusOutlineAlpha * focusOpacity), outlineWidth)
+                            : hasSubtleOutline ? QPen(alphaColor(textColor, AdwaitaMetrics::ButtonBorderAlpha), outlineWidth)
+                                               : Qt::NoPen);
+        if (focusOpacity > 0 || hasSubtleOutline) {
+            frameRect = strokedRect(frameRect, outlineWidth);
+        }
+        const Corners tabCorners = documentMode ? AllCorners : corners;
+        painter->drawPath(roundedPath(frameRect, tabCorners, AdwaitaMetrics::tabRadius()));
+        // The current tab stands up from the strip and the others lie in it.
+        const bool tabDepth = AdwaitaMetrics::functionalDepthEnabled();
+        if (tabDepth && down) {
+            renderDepthInset(painter, frameRect, tabCorners, AdwaitaMetrics::tabRadius(), true);
+        } else if (tabDepth && selected) {
+            renderDepthRaised(painter, frameRect, tabCorners, AdwaitaMetrics::tabRadius(), focusOpacity <= 0, enabled ? 1.0 : 0.5);
+        }
+        if (documentMode && !AdwaitaMetrics::functionalDepthEnabled() && !selected && !isFirst && !isRightOfSelected && !(hovered || down)) {
+            const QColor separator = alphaColor(textColor, AdwaitaMetrics::BorderAlpha);
+            painter->setPen(QPen(separator, PenWidth::Frame));
+            if (north || south) {
+                const qreal x = reverseLayout ? frameRect.right() : frameRect.left();
+                painter->drawLine(QPointF(x, frameRect.top() + 6), QPointF(x, frameRect.bottom() - 6));
+            } else {
+                painter->drawLine(QPointF(frameRect.left() + 6, frameRect.top()), QPointF(frameRect.right() - 6, frameRect.top()));
+            }
+        }
+        painter->restore();
+        return;
+    }
 
     if (selected) {
         // overlap border
@@ -1508,8 +2140,8 @@ void Helper::renderTabBarTab(QPainter *painter,
         const auto windowColor = palette.color(QPalette::Window);
         bgBrush = windowColor.darker(120);
         const auto hover = alphaColor(hoverColor(palette), 0.2);
-        if (animated) {
-            bgBrush = KColorUtils::mix(bgBrush, hover, animation);
+        if (hoverAnimated) {
+            bgBrush = KColorUtils::mix(bgBrush, hover, hoverAnimation);
         } else if (enabled && hovered && !selected) {
             bgBrush = hover;
         }
@@ -1523,6 +2155,11 @@ void Helper::renderTabBarTab(QPainter *painter,
 //______________________________________________________________________________
 void Helper::renderArrow(QPainter *painter, const QRectF &rect, const QColor &color, ArrowOrientation orientation) const
 {
+    if (AdwaitaMetrics::isAdwaitaMode()) {
+        renderDisclosureArrow(painter, rect, color, orientation);
+        return;
+    }
+
     int size = std::min({rect.toRect().width(), rect.toRect().height(), Metrics::ArrowSize});
     // No point in trying to draw if it's too small
     if (size <= 0) {
@@ -1587,6 +2224,45 @@ void Helper::renderArrow(QPainter *painter, const QRectF &rect, const QColor &co
     pen.setJoinStyle(Qt::MiterJoin);
     painter->setPen(pen);
     painter->drawPolyline(arrow);
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Helper::renderDisclosureArrow(QPainter *painter, const QRectF &rect, const QColor &color, ArrowOrientation orientation) const
+{
+    const auto center = rect.center();
+    const qreal halfWidth = qMin(4.0, qMin(rect.width(), rect.height()) / 2.0);
+    const qreal halfHeight = halfWidth / 2.0;
+    QPainterPath path;
+    switch (orientation) {
+    case ArrowDown:
+        path.moveTo(center.x() - halfWidth, center.y() - halfHeight);
+        path.lineTo(center.x(), center.y() + halfHeight);
+        path.lineTo(center.x() + halfWidth, center.y() - halfHeight);
+        break;
+    case ArrowLeft:
+        path.moveTo(center.x() + halfHeight, center.y() - halfWidth);
+        path.lineTo(center.x() - halfHeight, center.y());
+        path.lineTo(center.x() + halfHeight, center.y() + halfWidth);
+        break;
+    case ArrowRight:
+        path.moveTo(center.x() - halfHeight, center.y() - halfWidth);
+        path.lineTo(center.x() + halfHeight, center.y());
+        path.lineTo(center.x() - halfHeight, center.y() + halfWidth);
+        break;
+    case ArrowUp:
+        path.moveTo(center.x() - halfWidth, center.y() + halfHeight);
+        path.lineTo(center.x(), center.y() - halfHeight);
+        path.lineTo(center.x() + halfWidth, center.y() + halfHeight);
+        break;
+    case ArrowNone:
+        return;
+    }
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(color, qMin(2.0, qMax(1.0, halfWidth / 2.0)), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->drawPath(path);
     painter->restore();
 }
 
@@ -1934,16 +2610,22 @@ bool Helper::hasAlphaChannel(const QWidget *widget) const
 
 QPixmap Helper::coloredIcon(const QIcon &icon, const QPalette &palette, const QSize &size, qreal devicePixelRatio, QIcon::Mode mode, QIcon::State state)
 {
+    QIcon renderedIcon = icon;
+    if (AdwaitaMetrics::isAdwaitaMode() && icon.name().endsWith(QLatin1String("-symbolic"))) {
+        const QPalette::ColorGroup colorGroup = mode == QIcon::Disabled ? QPalette::Disabled : palette.currentColorGroup();
+        renderedIcon = KDE::icon(icon.name(), KIconColors(palette.color(colorGroup, QPalette::WindowText)));
+    }
+
     const QPalette activePalette = KIconLoader::global()->customPalette();
     const bool changePalette = activePalette != palette;
     if (changePalette) {
         KIconLoader::global()->setCustomPalette(palette);
     }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    const QPixmap pixmap = icon.pixmap(size, devicePixelRatio, mode, state);
+    const QPixmap pixmap = renderedIcon.pixmap(size, devicePixelRatio, mode, state);
 #else
     Q_UNUSED(devicePixelRatio);
-    const QPixmap pixmap = icon.pixmap(size, mode, state);
+    const QPixmap pixmap = renderedIcon.pixmap(size, mode, state);
 #endif
     if (changePalette) {
         if (activePalette == QPalette()) {

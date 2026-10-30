@@ -29,8 +29,14 @@ public:
     //* register widget
     bool registerWidget(QObject *target, AnimationModes modes);
 
+    //* register keyboard-visible focus animation
+    bool registerVisualFocus(QObject *target);
+
     //* true if widget hover state is changed
     bool updateState(const QObject *, AnimationMode, bool);
+
+    //* update keyboard-visible focus state
+    bool updateVisualFocus(const QObject *, bool);
 
     //* true if widget is animated
     // void* because object is just used as key for lookup
@@ -41,6 +47,13 @@ public:
     qreal opacity(const void *object, AnimationMode mode)
     {
         return isAnimated(object, mode) ? data(object, mode).data()->opacity() : AnimationData::OpacityInvalid;
+    }
+
+    //* keyboard-visible focus opacity
+    qreal visualFocusOpacity(const void *object)
+    {
+        const auto value = _visualFocusData.find(object).data();
+        return value ? value->opacity() : AnimationData::OpacityInvalid;
     }
 
     //* animation mode
@@ -111,6 +124,7 @@ public:
         _focusData.setEnabled(value);
         _enableData.setEnabled(value);
         _pressedData.setEnabled(value);
+        _visualFocusData.setEnabled(value);
     }
 
     //* duration
@@ -121,6 +135,7 @@ public:
         _focusData.setDuration(value);
         _enableData.setDuration(value);
         _pressedData.setDuration(value / 2);
+        _visualFocusData.setDuration(value);
     }
 
 public Q_SLOTS:
@@ -144,6 +159,9 @@ public Q_SLOTS:
         if (_pressedData.unregisterWidget(object)) {
             found = true;
         }
+        if (_visualFocusData.unregisterWidget(object)) {
+            found = true;
+        }
         return found;
     }
 
@@ -161,5 +179,6 @@ private:
     DataMap<WidgetStateData> _focusData;
     DataMap<WidgetStateData> _enableData;
     DataMap<WidgetStateData> _pressedData;
+    DataMap<WidgetStateData> _visualFocusData;
 };
 }

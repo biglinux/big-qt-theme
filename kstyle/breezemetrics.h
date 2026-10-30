@@ -9,10 +9,297 @@
 #pragma once
 
 #include "breezestyleconfigdata.h"
+
+#include <QColor>
+#include <QCoreApplication>
 #include <QtGlobal>
 
 namespace Klassy
 {
+
+namespace AdwaitaMetrics
+{
+static constexpr qreal HoverOverlayAlpha = 0.07;
+static constexpr qreal PressedOverlayAlpha = 0.16;
+static constexpr qreal SelectedOverlayAlpha = 0.10;
+static constexpr qreal SelectedHoverOverlayAlpha = 0.13;
+static constexpr qreal SelectedPressedOverlayAlpha = 0.19;
+static constexpr qreal ViewHoverOverlayAlpha = 0.04;
+static constexpr qreal ViewPressedOverlayAlpha = 0.08;
+static constexpr qreal BoxedRowHoverOverlayAlpha = 0.03;
+static constexpr qreal ViewSelectedOverlayAlpha = 0.25;
+static constexpr qreal ViewSelectedHoverOverlayAlpha = 0.32;
+static constexpr qreal ViewSelectedPressedOverlayAlpha = 0.39;
+static constexpr qreal DimmedOpacity = 0.55;
+static constexpr qreal DimmerOpacity = 0.30;
+static constexpr qreal SubtitleFontScale = 5.0 / 6.0;
+static constexpr int AnimationDuration = 200;
+static constexpr int ToolButtonPopupDelay = 250;
+static constexpr int ToolTipWakeUpDelay = 350;
+static constexpr int ToolTipFallAsleepDelay = 0;
+static constexpr qreal DocumentTabAnimationDurationRatio = 0.75;
+static constexpr qreal TroughOverlayAlpha = 0.15;
+static constexpr qreal TroughHoverOverlayAlpha = 0.20;
+static constexpr qreal TroughPressedOverlayAlpha = 0.25;
+static constexpr qreal SliderSurfaceMix = 0.80;
+static constexpr qreal SliderOutlineAlpha = 0.10;
+static constexpr qreal SliderShadowAlpha = 0.20;
+static constexpr qreal FocusOutlineAlpha = 0.50;
+static constexpr qreal DisabledOpacity = 0.50;
+static constexpr qreal StrongDisabledOpacity = 0.30;
+static constexpr qreal ToolTipBackgroundAlpha = 0.80;
+static constexpr qreal ToolTipBorderAlpha = 0.10;
+static constexpr qreal PopoverBorderAlpha = 0.14;
+static constexpr qreal BorderAlpha = 0.15;
+static constexpr qreal SplitterSeparatorAlpha = 0.06;
+static constexpr qreal HeaderTextAlpha = 0.40;
+static constexpr qreal HeaderTextHoverAlpha = 0.70;
+static constexpr qreal TreeExpanderOpacity = 0.70;
+static constexpr qreal TextSelectionAlpha = 0.30;
+static constexpr qreal TextSelectionInactiveAlpha = 0.10;
+static constexpr qreal CalendarOtherMonthTextAlpha = 0.30;
+static constexpr qreal EntryIconOpacity = 0.70;
+static constexpr qreal EntryIconPressedOpacity = 0.80;
+static constexpr qreal EntryFillMix = 0.10;
+static constexpr qreal SpinButtonSeparatorAlpha = 0.10;
+static constexpr int FocusOutlineWidth = 2;
+static constexpr qreal ButtonFillMix = 0.10;
+static constexpr qreal ButtonBorderAlpha = 0.08;
+static constexpr qreal CardBorderAlpha = 0.08;
+static constexpr qreal ButtonHoverMix = 0.15;
+static constexpr qreal ButtonPressedMix = 0.30;
+static constexpr qreal ButtonCheckedMix = 0.30;
+static constexpr qreal ButtonCheckedHoverMix = 0.35;
+static constexpr qreal ButtonCheckedPressedMix = 0.40;
+static constexpr qreal TabSelectedMix = ButtonFillMix;
+// A QStyle cannot paint outside the rectangle it is given, so a raised face
+// shrinks inside its widget to leave room for the cast below it.
+static constexpr qreal DepthShadowHorizontalInset = 2.0;
+static constexpr qreal DepthShadowTopInset = 2.0;
+static constexpr qreal DepthShadowBottomInset = 5.0;
+// How far a toolbar's light falls before it is just its plane.
+static constexpr int DepthSweepReach = 44;
+static constexpr int DepthContentVerticalOffset = -1;
+static constexpr int DepthButtonHeight = 38;
+static constexpr qreal DocumentTabSelectedMix = SelectedOverlayAlpha;
+static constexpr qreal ScrollBarGrooveAlpha = 0.10;
+static constexpr qreal ScrollBarHandleAlpha = 0.12;
+static constexpr qreal ScrollBarHandleHoverAlpha = 0.40;
+static constexpr qreal ScrollBarHandlePressedAlpha = 0.60;
+static constexpr int ScrollBarHandleWidth = 8;
+static constexpr int ScrollBarHandleNarrowWidth = 3;
+static constexpr int ControlHeight = 34;
+static constexpr int SpinButtonExtent = 34;
+static constexpr int SpinButtonDiameter = 30;
+static constexpr int ToolButtonExtent = 34;
+static constexpr int CompactToolButtonExtent = 36;
+static constexpr qreal CompactToolButtonRadius = 6;
+static constexpr int ToolButtonInlineArrowSize = 4;
+static constexpr int CompactToolButtonInlineArrowEndPadding = 6;
+static constexpr qreal ToolButtonInlineArrowOpacity = 0.55;
+static constexpr int UrlNavigatorToggleArrowSize = 6;
+static constexpr int DockTitleButtonMargin = 14;
+static constexpr int MenuItemHeight = 32;
+static constexpr int CompactMenuItemHeight = 28;
+static constexpr int MenuMargin = 6;
+static constexpr int CompactMenuMargin = 2;
+static constexpr int CompactMenuVerticalMargin = 12;
+static constexpr int MenuPadding = 12;
+static constexpr int CompactMenuPadding = 12;
+static constexpr int CompactMenuSeparatorHeight = 8;
+static constexpr int CompactMenuSelectionHorizontalInset = 6;
+static constexpr int CompactMenuPopoverRadius = 10;
+static constexpr int MenuIndicatorSize = 14;
+static constexpr int MenuArrowSize = 16;
+static constexpr int MenuAcceleratorSpacing = 12;
+static constexpr int PopoverMinimumWidth = 120;
+static constexpr int ToolTipFrameWidth = 5;
+static constexpr int TabHeight = 36;
+static constexpr int TabPadding = 4;
+static constexpr int TabHorizontalPadding = 12;
+static constexpr int TabIconTextSpacing = 2;
+static constexpr int TabCloseButtonExtent = 24;
+static constexpr int TabIconOpticalOffset = 1;
+static constexpr int ItemViewHeight = 34;
+static constexpr int NavigationSidebarItemHeight = 38;
+static constexpr int CompactNavigationSidebarItemHeight = 30;
+static constexpr int SliderGrooveThickness = 4;
+static constexpr int SelectionHorizontalInset = 4;
+static constexpr int SelectionVerticalInset = 2;
+static constexpr int NavigationSidebarHorizontalInset = 0;
+//* The accent bar on a sidebar's current row, as BigStyle draws it in GTK.
+static constexpr int SidebarCurrentBarWidth = 4;
+static constexpr int NavigationSidebarVerticalInset = 1;
+static constexpr int CompactNavigationSidebarVerticalInset = 0;
+static constexpr qreal CompactNavigationSidebarSelectionRadius = 4;
+static constexpr qreal CompactNavigationSidebarSelectedOverlayAlpha = 0.12;
+static constexpr int CalendarDayInset = 3;
+static constexpr int CalendarTodayMarkerHeight = 2;
+static constexpr int TreeExpanderSize = 16;
+static constexpr int DisclosureArrowSize = 16;
+static constexpr int DisclosureRadius = 6;
+// Room for the cast beside each toolbar control.
+static constexpr int ToolBarSpacing = 12;
+static constexpr int CompactToolBarMargin = 0;
+static constexpr int CompactToolBarSpacing = 0;
+static constexpr int CompactMenuBarItemVerticalPadding = 1;
+static constexpr int ActionRowHorizontalPadding = 12;
+static constexpr int ActionRowItemSpacing = 6;
+
+//* Copies of the configuration this header exposes, refreshed whenever the
+//* style loads its configuration. Plain values stay readable during static
+//* destruction, when Qt still delivers events and StyleConfigData may be gone.
+inline bool &adwaitaModeCache()
+{
+    static bool value = false;
+    return value;
+}
+
+inline bool &adwaitaCompactModeCache()
+{
+    static bool value = false;
+    return value;
+}
+
+inline bool &depthCache()
+{
+    static bool value = false;
+    return value;
+}
+
+//* The elevated relief, opacities in 0-1.
+struct DepthRecipe {
+    bool edgeLit = false;
+    qreal edgeAlpha = 0.42;
+    qreal ringAlpha = 0.42;
+    qreal highlightAlpha = 0.70;
+    qreal shadeAlpha = 0.10;
+    qreal castAlpha = 0.14;
+    int castOffset = 1;
+    int castBlur = 2;
+    QColor castTone = Qt::black;
+    QColor wellTone = Qt::transparent;
+    qreal faceLit = 0.12;
+    qreal faceShade = 0.19;
+    qreal glossStop = 0;
+    int rim = 0;
+    bool recessed = false;
+    qreal insetHighlightAlpha = 0.55;
+    qreal insetShadeAlpha = 0.10;
+    qreal sweepLit = 0.21;
+    qreal sweepShade = 0.03;
+    qreal foldAlpha = 0.29;
+};
+
+inline DepthRecipe &depthRecipeCache()
+{
+    static DepthRecipe value;
+    return value;
+}
+
+inline qreal &frameRadiusCache()
+{
+    static qreal value = 9.0;
+    return value;
+}
+
+inline qreal &windowOpacityCache()
+{
+    static qreal value = 1.0;
+    return value;
+}
+
+inline void refreshConfigurationCache()
+{
+    adwaitaModeCache() = StyleConfigData::adwaitaMode();
+    adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
+    depthCache() = StyleConfigData::depthMode() != 0;
+    depthRecipeCache() = {
+        .edgeLit = StyleConfigData::depthEdgeLit(),
+        .edgeAlpha = StyleConfigData::depthEdgeAlpha() / 100.0,
+        .ringAlpha = StyleConfigData::depthRingAlpha() / 100.0,
+        .highlightAlpha = StyleConfigData::depthHighlightAlpha() / 100.0,
+        .shadeAlpha = StyleConfigData::depthShadeAlpha() / 100.0,
+        .castAlpha = StyleConfigData::depthCastAlpha() / 100.0,
+        .castOffset = StyleConfigData::depthCastOffset(),
+        .castBlur = StyleConfigData::depthCastBlur(),
+        .castTone = StyleConfigData::depthCastTone(),
+        .wellTone = StyleConfigData::depthWellTone(),
+        .faceLit = StyleConfigData::depthFaceLit() / 100.0,
+        .faceShade = StyleConfigData::depthFaceShade() / 100.0,
+        .glossStop = StyleConfigData::depthGlossStop() / 100.0,
+        .rim = StyleConfigData::depthRim(),
+        .recessed = StyleConfigData::depthRecessed(),
+        .insetHighlightAlpha = StyleConfigData::depthInsetHighlightAlpha() / 100.0,
+        .insetShadeAlpha = StyleConfigData::depthInsetShadeAlpha() / 100.0,
+        .sweepLit = StyleConfigData::depthSweepLit() / 100.0,
+        .sweepShade = StyleConfigData::depthSweepShade() / 100.0,
+        .foldAlpha = StyleConfigData::depthFoldAlpha() / 100.0,
+    };
+    frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
+    windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
+}
+
+inline bool isAdwaitaMode()
+{
+    return adwaitaModeCache();
+}
+
+inline bool isAdwaitaCompactMode()
+{
+    return isAdwaitaMode() && adwaitaCompactModeCache();
+}
+
+inline bool functionalDepthEnabled()
+{
+    return isAdwaitaMode() && depthCache();
+}
+
+inline const DepthRecipe &depthRecipe()
+{
+    return depthRecipeCache();
+}
+
+inline qreal frameRadius()
+{
+    return frameRadiusCache();
+}
+
+inline qreal windowOpacity()
+{
+    return windowOpacityCache();
+}
+
+inline qreal checkBoxRadius()
+{
+    return qMin(6.0, frameRadius());
+}
+
+inline qreal cardRadius()
+{
+    return frameRadius() > 0 ? frameRadius() + 3.0 : 0;
+}
+
+inline qreal dialogRadius()
+{
+    return frameRadius() > 0 ? frameRadius() + 6.0 : 0;
+}
+
+inline qreal popoverRadius()
+{
+    return dialogRadius();
+}
+
+inline qreal selectionRadius()
+{
+    return frameRadius();
+}
+
+inline qreal tabRadius()
+{
+    return frameRadius();
+}
+}
 
 //* metrics
 namespace Metrics

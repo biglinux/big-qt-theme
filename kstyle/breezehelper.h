@@ -69,6 +69,9 @@ public:
     //* add alpha channel multiplier to color
     QColor alphaColor(QColor color, qreal alpha) const;
 
+    //* light sweep and fold of a toolbar that spans its window
+    void renderDepthShelf(QPainter *painter, const QRectF &rect) const;
+
     //* mouse over color
     QColor hoverColor(const QPalette &palette) const
     {
@@ -106,9 +109,26 @@ public:
     }
 
     //* shadow
-    QColor shadowColor([[maybe_unused]] const QPalette &palette, qreal opacity = 0.125) const
+    QColor shadowColor(const QPalette &palette, qreal opacity = 0.125) const
     {
-        return QColor::fromRgbF(0, 0, 0, opacity);
+        if (!AdwaitaMetrics::isAdwaitaMode()) {
+            return QColor::fromRgbF(0, 0, 0, opacity);
+        }
+
+        const QColor paletteColors[] = {
+            palette.color(QPalette::Shadow),
+            palette.color(QPalette::Dark),
+            palette.color(QPalette::WindowText),
+            palette.color(QPalette::Text),
+            palette.color(QPalette::ButtonText),
+        };
+        QColor darkestColor = paletteColors[0];
+        for (const QColor &color : paletteColors) {
+            if (color.lightnessF() < darkestColor.lightnessF()) {
+                darkestColor = color;
+            }
+        }
+        return alphaColor(darkestColor, opacity);
     }
 
     //* titlebar color
@@ -205,13 +225,13 @@ public:
     void renderDebugFrame(QPainter *, const QRectF &) const;
 
     //* focus rect
-    void renderFocusRect(QPainter *, const QRectF &, const QBrush &, const QColor &outline = QColor(), Sides = {}) const;
+    void renderFocusRect(QPainter *, const QRectF &, const QBrush &, const QColor &outline = QColor(), Sides = {}, qreal radiusOverride = -1) const;
 
     //* focus line
     void renderFocusLine(QPainter *, const QRectF &, const QColor &) const;
 
     //* generic frame
-    void renderFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline = QColor()) const;
+    void renderFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline = QColor(), qreal radius = -1) const;
 
     //* generic frame, with separators only on the side
     void renderFrameWithSides(QPainter *, const QRectF &, const QColor &color, Qt::Edges edges, const QColor &outline = QColor()) const;
@@ -225,7 +245,8 @@ public:
                          const QColor &color,
                          const QColor &outline,
                          bool roundCorners = true,
-                         Qt::Edges seamlessEdges = Qt::Edges()) const;
+                         Qt::Edges seamlessEdges = Qt::Edges(),
+                         qreal radiusOverride = -1) const;
 
     QRegion menuFrameRegion(const QMenu *widget);
 
@@ -235,13 +256,24 @@ public:
                            const QPalette &palette,
                            const QHash<QByteArray, bool> &stateProperties,
                            qreal bgAnimation = AnimationData::OpacityInvalid,
-                           qreal penAnimation = AnimationData::OpacityInvalid) const;
+                           qreal penAnimation = AnimationData::OpacityInvalid,
+                           qreal focusAnimation = AnimationData::OpacityInvalid) const;
+
+    //* elevated relief, as AdwaitaMetrics::depthRecipe() describes it; strength
+    //* below 1 mutes it for disabled and inactive controls
+    void renderDepthCast(QPainter *, const QRectF &, Corners, qreal radius, qreal strength = 1.0) const;
+    void renderDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength = 1.0) const;
+    void renderDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength = 1.0, int deeper = 0) const;
+    void renderDepthRing(QPainter *, const QRectF &, Corners, qreal radius, qreal alpha) const;
 
     //* toolbutton frame
     void renderToolBoxFrame(QPainter *, const QRectF &, int tabWidth, const QColor &color) const;
 
     //* tab widget frame
     void renderTabWidgetFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline, Corners) const;
+
+    //* selection frame
+    void renderSelection(QPainter *, const QRectF &, const QColor &, qreal radiusOverride = -1) const;
 
     //* separator
     void renderSeparator(QPainter *, const QRectF &, const QColor &, bool vertical = false) const;
@@ -251,6 +283,7 @@ public:
                                   const QRectF &,
                                   const QPalette &palette,
                                   CheckBoxState state,
+                                  bool mouseOver,
                                   bool neutalHighlight,
                                   bool sunken,
                                   qreal animation = AnimationData::OpacityInvalid) const;
@@ -272,6 +305,7 @@ public:
                                      const QRectF &,
                                      const QPalette &palette,
                                      RadioButtonState state,
+                                     bool mouseOver,
                                      bool neutalHighlight,
                                      bool sunken,
                                      qreal animation = AnimationData::OpacityInvalid) const;
@@ -325,8 +359,14 @@ public:
     void renderScrollBarBorder(QPainter *, const QRectF &, const QColor &) const;
 
     //* tabbar tab
-    void renderTabBarTab(QPainter *, const QRectF &, const QPalette &palette, const QHash<QByteArray, bool> &stateProperties, Corners corners, qreal animation)
-        const;
+    void renderTabBarTab(QPainter *,
+                         const QRectF &,
+                         const QPalette &palette,
+                         const QHash<QByteArray, bool> &stateProperties,
+                         Corners corners,
+                         qreal hoverAnimation,
+                         qreal pressedAnimation,
+                         qreal focusAnimation) const;
     // TODO(janet): document should be set based on whether or not we consider the
     // tab user-editable, but Qt apps often misuse or don't use documentMode property
     // so we're currently just always setting it to true for now
@@ -334,6 +374,7 @@ public:
 
     //* generic arrow
     void renderArrow(QPainter *, const QRectF &, const QColor &, ArrowOrientation) const;
+    void renderDisclosureArrow(QPainter *, const QRectF &, const QColor &, ArrowOrientation) const;
 
     //* generic button (for mdi decorations, tabs and dock widgets)
     void renderDecorationButton(QPainter *painter,
@@ -418,6 +459,9 @@ protected:
     //* return rounded path in a given rect, with only selected corners rounded, and for a given radius
     QPainterPath roundedPath(const QRectF &, Corners, qreal) const;
 
+    void paintInsetShadow(QPainter *, const QRectF &, Corners, qreal radius, QPointF offset, int blur, const QColor &) const;
+    void paintCast(QPainter *, const QRectF &, Corners, qreal radius, int offset, int blur, int spread, const QColor &) const;
+
 private:
     //* configuration
     KSharedConfig::Ptr _config;
@@ -435,6 +479,7 @@ private:
     KStatefulBrush _viewHoverBrush;
     KStatefulBrush _buttonFocusBrush;
     KStatefulBrush _buttonHoverBrush;
+    KStatefulBrush _windowNegativeTextBrush;
     KStatefulBrush _viewNegativeTextBrush;
     KStatefulBrush _viewNeutralTextBrush;
     //@}

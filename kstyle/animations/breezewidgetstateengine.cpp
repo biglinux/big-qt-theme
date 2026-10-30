@@ -37,10 +37,28 @@ bool WidgetStateEngine::registerWidget(QObject *target, AnimationModes modes)
 }
 
 //____________________________________________________________
+bool WidgetStateEngine::registerVisualFocus(QObject *target)
+{
+    if (!target || _visualFocusData.contains(target)) {
+        return false;
+    }
+    _visualFocusData.insert(target, new WidgetStateData(this, target, duration()), enabled());
+    connect(target, &QObject::destroyed, this, &WidgetStateEngine::unregisterWidget, Qt::UniqueConnection);
+    return true;
+}
+
+//____________________________________________________________
 bool WidgetStateEngine::updateState(const QObject *object, AnimationMode mode, bool value)
 {
     DataMap<WidgetStateData>::Value data(WidgetStateEngine::data(object, mode));
     return (data && data.data()->updateState(value));
+}
+
+//____________________________________________________________
+bool WidgetStateEngine::updateVisualFocus(const QObject *object, bool value)
+{
+    const auto data = _visualFocusData.find(object).data();
+    return data && data->updateState(value);
 }
 
 //____________________________________________________________

@@ -12,7 +12,7 @@ namespace Klassy
 {
 
 //____________________________________________________________
-bool TabBarEngine::registerWidget(QObject *target)
+bool TabBarEngine::registerWidget(QObject *target, bool registerPressed)
 {
     if (!target) {
         return false;
@@ -24,6 +24,9 @@ bool TabBarEngine::registerWidget(QObject *target)
     }
     if (!_focusData.contains(target)) {
         _focusData.insert(target, new TabBarData(this, target, duration()), enabled());
+    }
+    if (registerPressed && !_pressedData.contains(target)) {
+        _pressedData.insert(target, new TabBarData(this, target, duration()), enabled());
     }
 
     // connect destruction signal
@@ -46,6 +49,15 @@ bool TabBarEngine::isAnimated(const QObject *object, const QPoint &position, Ani
 }
 
 //____________________________________________________________
+void TabBarEngine::setWidgetDuration(const QObject *object, AnimationMode mode, int value)
+{
+    const DataMap<TabBarData>::Value stateData(data(object, mode));
+    if (stateData) {
+        stateData.data()->setDuration(value);
+    }
+}
+
+//____________________________________________________________
 DataMap<TabBarData>::Value TabBarEngine::data(const QObject *object, AnimationMode mode)
 {
     switch (mode) {
@@ -53,6 +65,8 @@ DataMap<TabBarData>::Value TabBarEngine::data(const QObject *object, AnimationMo
         return _hoverData.find(object).data();
     case AnimationFocus:
         return _focusData.find(object).data();
+    case AnimationPressed:
+        return _pressedData.find(object).data();
     default:
         return DataMap<TabBarData>::Value();
     }

@@ -1,6 +1,7 @@
 #include "breezetoolsareamanager.h"
 #include "breezepropertynames.h"
 
+#include <QCoreApplication>
 #include <QMainWindow>
 #include <QMdiArea>
 #include <QMenuBar>
@@ -63,6 +64,10 @@ void ToolsAreaManager::doTranslucency(QMainWindow *win, bool on)
 
     if (on) {
         if (wasTranslucent.isValid()) // if translucency has already been set here then don't set it again
+            return;
+        // A window already shown cannot take an alpha channel: it would paint
+        // its tools area black until reopened.
+        if (win->testAttribute(Qt::WA_WState_Created))
             return;
 
         win->setProperty("_klassy_was_translucent", win->testAttribute(Qt::WA_TranslucentBackground));
@@ -185,12 +190,15 @@ void ToolsAreaManager::configUpdated()
             if (!toolbar.isNull()) {
                 toolbar->setProperty("breeze_has_toolsarea_palette", true);
                 toolbar->setPalette(_palette);
+                toolbar->update();
             }
         }
         if (QMenuBar *menuBar = windowToolBars.window->menuBar()) {
             menuBar->setProperty("breeze_has_toolsarea_palette", true);
             menuBar->setPalette(_palette);
+            menuBar->update();
         }
+        const_cast<QMainWindow *>(windowToolBars.window)->update();
     }
 }
 
@@ -212,6 +220,11 @@ bool ToolsAreaManager::eventFilter(QObject *watched, QEvent *event)
 {
     Q_ASSERT(watched);
     Q_ASSERT(event);
+
+    // As in Style::eventFilter: configuration may be gone during teardown.
+    if (!qApp || QCoreApplication::closingDown()) {
+        return false;
+    }
 
     QPointer<QObject> parent = watched;
     QPointer<const QMainWindow> mainWindow = nullptr;

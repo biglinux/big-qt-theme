@@ -93,6 +93,80 @@
          </property>
         </widget>
        </item>
+       <item row="2" column="0" colspan="5">
+        <widget class="QCheckBox" name="_adwaitaMode">
+         <property name="toolTip">
+          <string>Use Adwaita-inspired shapes, spacing, colors, and control states in applications styled by Klassy.</string>
+         </property>
+         <property name="text">
+          <string>Use Adwaita-inspired application style</string>
+         </property>
+        </widget>
+       </item>
+       <item row="3" column="0" colspan="5">
+        <widget class="QCheckBox" name="_adwaitaCompactMode">
+         <property name="toolTip">
+          <string>Reduce vertical spacing in menus, menu bars, and toolbars while keeping other Adwaita controls unchanged.</string>
+         </property>
+         <property name="text">
+          <string>Use compact menus and toolbars</string>
+         </property>
+        </widget>
+       </item>
+       <item row="5" column="0" colspan="5">
+        <layout class="QHBoxLayout" name="_depthModeLayout">
+         <item>
+          <widget class="QLabel" name="_depthModeLabel">
+           <property name="text">
+            <string>&amp;Depth:</string>
+           </property>
+           <property name="buddy">
+            <cstring>_depthMode</cstring>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QComboBox" name="_depthMode">
+           <property name="toolTip">
+            <string>Whether applications paint flat surfaces or raised material with soft shadows.</string>
+           </property>
+           <item>
+            <property name="text">
+             <string>Flat</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>Elevated</string>
+            </property>
+           </item>
+          </widget>
+         </item>
+         <item>
+          <spacer name="_depthModeSpacer">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </item>
+       <item row="4" column="0" colspan="5">
+        <widget class="QCheckBox" name="_adwaitaShowIconsOnPushButtons">
+         <property name="toolTip">
+          <string>Show application-provided icons next to button labels. Buttons that contain only an icon remain unchanged.</string>
+         </property>
+         <property name="text">
+          <string>Show icons on buttons with text</string>
+         </property>
+        </widget>
+       </item>
        <item row="21" column="2" colspan="3">
         <widget class="QComboBox" name="_windowDragMode">
          <property name="sizePolicy">
@@ -865,6 +939,9 @@
            <property name="text">
             <string>Menu:</string>
            </property>
+           <property name="buddy">
+            <cstring>_menuOpacity</cstring>
+           </property>
           </widget>
          </item>
          <item>
@@ -946,6 +1023,10 @@
   <tabstop>_frameCornerRadius</tabstop>
   <tabstop>_frameCustomCornerRadius</tabstop>
   <tabstop>_tabBarDrawCenteredTabs</tabstop>
+  <tabstop>_adwaitaMode</tabstop>
+  <tabstop>_adwaitaCompactMode</tabstop>
+  <tabstop>_depthMode</tabstop>
+  <tabstop>_adwaitaShowIconsOnPushButtons</tabstop>
   <tabstop>_buttonGradient</tabstop>
   <tabstop>_toolBarDrawItemSeparator</tabstop>
   <tabstop>_viewDrawFocusIndicator</tabstop>

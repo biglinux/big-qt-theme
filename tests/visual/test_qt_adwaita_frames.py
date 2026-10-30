@@ -1,0 +1,277 @@
+# SPDX-FileCopyrightText: 2026 BigLinux Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Regression checks for Adwaita fields, frames, and scrollbars."""
+
+from __future__ import annotations
+
+import os
+import unittest
+
+from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QGroupBox,
+    QLineEdit,
+    QListView,
+    QMainWindow,
+    QScrollBar,
+    QSplitter,
+    QStyle,
+    QStyleOption,
+    QStyleOptionSlider,
+    QWidget,
+)
+
+
+def contrast_ratio(foreground: QColor, background: QColor) -> float:
+    def luminance(color: QColor) -> float:
+        channels = (color.redF(), color.greenF(), color.blueF())
+        linear = tuple(
+            channel / 12.92
+            if channel <= 0.04045
+            else ((channel + 0.055) / 1.055) ** 2.4
+            for channel in channels
+        )
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    lighter, darker = sorted(
+        (luminance(foreground), luminance(background)), reverse=True
+    )
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def scrollbar_option(
+    scrollbar: QScrollBar, orientation: Qt.Orientation
+) -> QStyleOptionSlider:
+    option = QStyleOptionSlider()
+    option.initFrom(scrollbar)
+    option.rect = QRect(scrollbar.rect())
+    option.orientation = orientation
+    option.minimum = scrollbar.minimum()
+    option.maximum = scrollbar.maximum()
+    option.pageStep = scrollbar.pageStep()
+    option.sliderPosition = scrollbar.sliderPosition()
+    option.sliderValue = scrollbar.value()
+    if orientation == Qt.Orientation.Horizontal:
+        option.state |= QStyle.StateFlag.State_Horizontal
+    return option
+
+
+def scrollbar_geometry(
+    scrollbar: QScrollBar, option: QStyleOptionSlider
+) -> tuple[QRect, QRect, QRect, QStyle.SubControl]:
+    style = scrollbar.style()
+    controls = (
+        QStyle.SubControl.SC_ScrollBarSubLine,
+        QStyle.SubControl.SC_ScrollBarAddLine,
+        QStyle.SubControl.SC_ScrollBarGroove,
+    )
+    sub_line, add_line, groove = (
+        style.subControlRect(
+            QStyle.ComplexControl.CC_ScrollBar, option, control, scrollbar
+        )
+        for control in controls
+    )
+    edge_control = style.hitTestComplexControl(
+        QStyle.ComplexControl.CC_ScrollBar,
+        option,
+        scrollbar.rect().topLeft(),
+        scrollbar,
+    )
+    return sub_line, add_line, groove, edge_control
+
+
+class AdwaitaFrameTest(unittest.TestCase):
+    """Verify mode-gated frame, entry, and scrollbar behavior."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.application = QApplication.instance() or QApplication([])
+        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
+        if cls.application.style().objectName().lower() != "klassy":
+            raise AssertionError("test requires the Klassy plugin under validation")
+
+    def test_group_box_uses_window_surface_only_in_adwaita_mode(self) -> None:
+        palette = QPalette(self.application.palette())
+        palette.setColor(QPalette.ColorRole.Window, QColor("#e9e7e5"))
+        palette.setColor(QPalette.ColorRole.Button, QColor("#d4d0cc"))
+
+        window = QWidget()
+        window.setPalette(palette)
+        window.setAutoFillBackground(True)
+        window.resize(220, 140)
+        group = QGroupBox("Format", window)
+        group.setGeometry(10, 10, 200, 120)
+        window.ensurePolished()
+        group.ensurePolished()
+
+        image = QImage(window.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(Qt.GlobalColor.transparent)
+        window.render(image)
+        interior = image.pixelColor(110, 90)
+
+        window_surface = palette.color(QPalette.ColorRole.Window)
+        if self.is_adwaita:
+            self.assertEqual(interior, window_surface)
+        else:
+            self.assertNotEqual(interior, window_surface)
+
+    def test_scrollbar_arrow_rectangles_follow_mode_contract(self) -> None:
+        for orientation in (Qt.Orientation.Horizontal, Qt.Orientation.Vertical):
+            with self.subTest(orientation=orientation):
+                scrollbar = QScrollBar(orientation)
+                scrollbar.resize(
+                    180, 20
+                ) if orientation == Qt.Orientation.Horizontal else scrollbar.resize(
+                    20, 180
+                )
+                scrollbar.setRange(0, 100)
+                scrollbar.setPageStep(20)
+                scrollbar.setValue(50)
+                scrollbar.ensurePolished()
+
+                option = scrollbar_option(scrollbar, orientation)
+                sub_line, add_line, groove, edge_control = scrollbar_geometry(
+                    scrollbar, option
+                )
+
+                self.assertEqual(sub_line.isEmpty(), self.is_adwaita)
+                self.assertEqual(add_line.isEmpty(), self.is_adwaita)
+                if self.is_adwaita:
+                    self.assertNotIn(
+                        edge_control,
+                        (
+                            QStyle.SubControl.SC_ScrollBarSubLine,
+                            QStyle.SubControl.SC_ScrollBarAddLine,
+                        ),
+                    )
+                major_length = (
+                    groove.width()
+                    if orientation == Qt.Orientation.Horizontal
+                    else groove.height()
+                )
+                if self.is_adwaita:
+                    self.assertGreaterEqual(major_length, 170)
+                else:
+                    self.assertLess(major_length, 170)
+
+    def test_adwaita_dock_resize_handle_is_visually_seamless(self) -> None:
+        style = self.application.style()
+
+        def render_control(widget: QWidget, is_dock_handle: bool) -> QImage:
+            widget.resize(1, 40)
+            widget.ensurePolished()
+            option = QStyleOption()
+            option.initFrom(widget)
+            option.rect = QRect(widget.rect())
+            option.palette.setColor(QPalette.ColorRole.Window, QColor("#2e2e32"))
+            option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#ffffff"))
+            image = QImage(widget.size(), QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(QColor("#2e2e32"))
+            painter = QPainter(image)
+            if is_dock_handle:
+                style.drawPrimitive(
+                    QStyle.PrimitiveElement.PE_IndicatorDockWidgetResizeHandle,
+                    option,
+                    painter,
+                    widget,
+                )
+            else:
+                style.drawControl(
+                    QStyle.ControlElement.CE_Splitter, option, painter, widget
+                )
+            painter.end()
+            return image
+
+        dock_resize_handle = render_control(QMainWindow(), True)
+        splitter = QSplitter()
+        splitter.addWidget(QWidget())
+        splitter.addWidget(QWidget())
+        regular_separator = render_control(splitter.handle(1), False)
+        background = QColor("#2e2e32")
+
+        self.assertEqual(
+            dock_resize_handle.pixelColor(0, 20) == background,
+            self.is_adwaita,
+        )
+        separator = regular_separator.pixelColor(0, 20)
+        self.assertNotEqual(separator, background)
+        if self.is_adwaita:
+            self.assertLessEqual(abs(separator.value() - background.value()), 30)
+
+    def assert_placeholder_contrast(self, is_enabled: bool) -> None:
+        surface = QWidget()
+        surface_palette = surface.palette()
+        surface_palette.setColor(QPalette.ColorRole.Window, QColor("#2e2e32"))
+        surface.setPalette(surface_palette)
+
+        entry = QLineEdit(surface)
+        entry_palette = entry.palette()
+        entry_palette.setColor(QPalette.ColorRole.Window, QColor("#2e2e32"))
+        entry_palette.setColor(QPalette.ColorRole.Base, QColor("#1d1d20"))
+        entry_palette.setColor(QPalette.ColorRole.Text, QColor("#ffffff"))
+        entry_palette.setColor(QPalette.ColorRole.PlaceholderText, QColor("#666666"))
+        entry.setPalette(entry_palette)
+        entry.setPlaceholderText("Search")
+        entry.setEnabled(is_enabled)
+        entry.ensurePolished()
+
+        group = (
+            QPalette.ColorGroup.Active if is_enabled else QPalette.ColorGroup.Disabled
+        )
+        palette = entry.palette()
+        self.assertGreaterEqual(
+            contrast_ratio(
+                palette.color(group, QPalette.ColorRole.PlaceholderText),
+                palette.color(group, QPalette.ColorRole.Base),
+            ),
+            3.0,
+        )
+
+    def test_adwaita_entry_placeholder_stays_legible_on_raised_surface(self) -> None:
+        if self.is_adwaita:
+            self.assert_placeholder_contrast(is_enabled=True)
+
+    def test_adwaita_disabled_entry_placeholder_stays_legible(self) -> None:
+        if self.is_adwaita:
+            self.assert_placeholder_contrast(is_enabled=False)
+
+    def test_adwaita_side_panel_does_not_add_a_redundant_frame(self) -> None:
+        frame = QListView()
+        frame.setProperty("_kde_side_panel_view", True)
+        frame.resize(40, 40)
+        frame.ensurePolished()
+        self.assertEqual(frame.frameShape() == QFrame.Shape.NoFrame, self.is_adwaita)
+
+    def test_adwaita_idle_scrollbar_handle_is_subtle(self) -> None:
+        if not self.is_adwaita:
+            return
+
+        scrollbar = QScrollBar(Qt.Orientation.Vertical)
+        scrollbar.resize(20, 100)
+        scrollbar.ensurePolished()
+        option = scrollbar_option(scrollbar, Qt.Orientation.Vertical)
+        option.rect = QRect(scrollbar.rect())
+        option.state = QStyle.StateFlag.State_Enabled
+        option.activeSubControls = QStyle.SubControl.SC_None
+        option.palette.setColor(QPalette.ColorRole.Window, QColor("#2e2e32"))
+        option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#ffffff"))
+        image = QImage(scrollbar.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#2e2e32"))
+        painter = QPainter(image)
+        scrollbar.style().drawControl(
+            QStyle.ControlElement.CE_ScrollBarSlider,
+            option,
+            painter,
+            scrollbar,
+        )
+        painter.end()
+
+        self.assertLessEqual(image.pixelColor(image.rect().center()).value(), 75)
+
+
+if __name__ == "__main__":
+    unittest.main()

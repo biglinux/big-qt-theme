@@ -8,6 +8,178 @@
   <!-- widget style -->
   <group name="Style">
 
+    <entry name="AdwaitaMode" type="Bool">
+      <default>false</default>
+    </entry>
+
+    <entry name="AdwaitaCompactMode" type="Bool">
+      <default>false</default>
+    </entry>
+
+    <entry name="AdwaitaShowIconsOnPushButtons" type="Bool">
+      <default>true</default>
+    </entry>
+
+    <!-- 0 flat, 1 elevated; Adwaita mode only -->
+    <entry name="DepthMode" type="Int">
+      <default>0</default>
+      <min>0</min>
+      <max>1</max>
+    </entry>
+
+    <!-- Elevated relief, as BigStyle derives it for the palette. Light is pure
+         white and shade pure black, at these opacities in percent. -->
+    <entry name="DepthEdgeLit" type="Bool">
+      <label>Whether the identifying edge is light rather than dark</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="DepthEdgeAlpha" type="Int">
+      <label>Opacity of the edge that identifies a control</label>
+      <default>42</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthRingAlpha" type="Int">
+      <label>Opacity of the ring around a raised control</label>
+      <default>42</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthHighlightAlpha" type="Int">
+      <label>Opacity of the light band along a raised control's top</label>
+      <default>70</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthShadeAlpha" type="Int">
+      <label>Opacity of the shade band along a raised control's foot</label>
+      <default>10</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthCastAlpha" type="Int">
+      <label>Opacity of the shadow a raised control casts</label>
+      <default>14</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthCastOffset" type="Int">
+      <label>Distance of that shadow below the control, in pixels</label>
+      <default>1</default>
+      <min>0</min>
+      <max>8</max>
+    </entry>
+
+    <entry name="DepthCastBlur" type="Int">
+      <label>Softness of that shadow, in pixels</label>
+      <default>2</default>
+      <min>0</min>
+      <max>16</max>
+    </entry>
+
+    <entry name="DepthCastTone" type="Color">
+      <label>Colour a raised control's shadow is cast in, the hue of its window</label>
+      <default>0,0,0</default>
+    </entry>
+
+    <entry name="DepthWellTone" type="Color">
+      <label>Fill of a text field under depth, darker than its window</label>
+      <default>0,0,0,0</default>
+    </entry>
+
+    <entry name="DepthFaceLit" type="Int">
+      <label>Light at the top of a raised face</label>
+      <default>12</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthFaceShade" type="Int">
+      <label>Shade at the foot of a raised face</label>
+      <default>19</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthGlossStop" type="Int">
+      <label>Where a glazed face's light ends, in percent of its height; 0 is a smooth face</label>
+      <default>0</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthRim" type="Int">
+      <label>Width of a chamfered edge in pixels; 0 is a one pixel band</label>
+      <default>0</default>
+      <min>0</min>
+      <max>8</max>
+    </entry>
+
+    <entry name="DepthRecessed" type="Bool">
+      <label>Whether raised controls are set into their plane instead</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="DepthInsetHighlightAlpha" type="Int">
+      <label>Opacity of the lit lip of a field</label>
+      <default>55</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthInsetShadeAlpha" type="Int">
+      <label>Opacity of the shaded wall of a field</label>
+      <default>10</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthSweepLit" type="Int">
+      <label>Light at the top of a toolbar</label>
+      <default>21</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthSweepShade" type="Int">
+      <label>Shade where a toolbar's light ends</label>
+      <default>3</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DepthFoldAlpha" type="Int">
+      <label>Opacity of the edge between a toolbar and the content</label>
+      <default>29</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="SidebarBackground" type="Color">
+      <label>Fill of a navigation sidebar in Adwaita mode, its alpha the sidebar's opacity; a transparent colour keeps the window's</label>
+      <default>0,0,0,0</default>
+    </entry>
+
+    <entry name="SidebarCurrentTint" type="Int">
+      <label>Accent tint, in percent, of a navigation sidebar's current row in Adwaita mode, which then also wears an accent bar and bold text; zero keeps the neutral selection</label>
+      <default>0</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="WindowOpacity" type="Int">
+      <label>Opacity of main windows and dialogs, in percent, for windows opened afterwards</label>
+      <default>100</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
     <entry name="FrameCornerRadius" type="Enum">
       <choices>
           <choice name="FCR_DerivedFromWindow" />

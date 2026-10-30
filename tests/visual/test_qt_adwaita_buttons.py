@@ -1,0 +1,446 @@
+# SPDX-FileCopyrightText: 2026 BigLinux Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Regression checks for semantic default dialog actions."""
+
+from __future__ import annotations
+
+import math
+import os
+import unittest
+
+from PyQt6.QtCore import QRect, QSize, Qt
+from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialogButtonBox,
+    QPushButton,
+    QStyle,
+    QStyleOptionButton,
+    QStyleOptionComboBox,
+    QStyleOptionToolButton,
+    QToolButton,
+)
+
+
+WINDOW = QColor("#f4f3f2")
+BUTTON = QColor("#deddda")
+TEXT = QColor("#202020")
+HIGHLIGHT = QColor("#3584e4")
+HIGHLIGHTED_TEXT = QColor("#ffffff")
+ALIGNMENT_MARKER = QColor("#ff00ff")
+
+
+def color_distance(left: QColor, right: QColor) -> float:
+    return math.sqrt(
+        (left.red() - right.red()) ** 2
+        + (left.green() - right.green()) ** 2
+        + (left.blue() - right.blue()) ** 2
+    )
+
+
+def image_distance(left: QImage, right: QImage) -> float:
+    total = 0.0
+    for y in range(left.height()):
+        for x in range(left.width()):
+            total += color_distance(left.pixelColor(x, y), right.pixelColor(x, y))
+    return total / (left.width() * left.height())
+
+
+def interior_image_distance(left: QImage, right: QImage) -> float:
+    total = 0.0
+    count = 0
+    for y in range(10, left.height() - 10):
+        for x in range(12, left.width() - 12):
+            total += color_distance(left.pixelColor(x, y), right.pixelColor(x, y))
+            count += 1
+    return total / count
+
+
+class AdwaitaButtonTest(unittest.TestCase):
+    """Verify mode-gated default, destructive, focus, and content states."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.application = QApplication.instance() or QApplication([])
+        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
+        cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
+        if cls.application.style().objectName().lower() != "klassy":
+            raise AssertionError("test requires the Klassy plugin under validation")
+
+    def render_button(
+        self,
+        *,
+        default: bool,
+        role: QDialogButtonBox.ButtonRole = QDialogButtonBox.ButtonRole.AcceptRole,
+        enabled: bool = True,
+        flat: bool = False,
+        focused: bool = False,
+        text: str = "",
+        button_color: QColor = BUTTON,
+        button_text_color: QColor = TEXT,
+        height: int = 40,
+    ) -> QImage:
+        button_box = QDialogButtonBox()
+        button = QPushButton(text)
+        button.setProperty("_kde_no_animations", True)
+        button_box.addButton(button, role)
+        button.resize(120, height)
+        button.setEnabled(enabled)
+        button.setFlat(flat)
+        button.setDefault(default)
+
+        palette = QPalette(button.palette())
+        for group in (
+            QPalette.ColorGroup.Active,
+            QPalette.ColorGroup.Inactive,
+            QPalette.ColorGroup.Disabled,
+        ):
+            palette.setColor(group, QPalette.ColorRole.Window, WINDOW)
+            palette.setColor(group, QPalette.ColorRole.Button, button_color)
+            palette.setColor(group, QPalette.ColorRole.WindowText, TEXT)
+            palette.setColor(group, QPalette.ColorRole.ButtonText, button_text_color)
+            palette.setColor(group, QPalette.ColorRole.Highlight, HIGHLIGHT)
+            palette.setColor(
+                group, QPalette.ColorRole.HighlightedText, HIGHLIGHTED_TEXT
+            )
+        button_box.setPalette(palette)
+        button.setPalette(palette)
+        button.ensurePolished()
+        button.setProperty("_klassyAdwaitaButtonVisualFocus", focused)
+
+        option = QStyleOptionButton()
+        option.initFrom(button)
+        option.rect = QRect(button.rect())
+        option.text = text
+        option.features = QStyleOptionButton.ButtonFeature.None_
+        if default:
+            option.features |= QStyleOptionButton.ButtonFeature.DefaultButton
+        if flat:
+            option.features |= QStyleOptionButton.ButtonFeature.Flat
+        if focused:
+            option.state |= QStyle.StateFlag.State_HasFocus
+            option.state |= QStyle.StateFlag.State_KeyboardFocusChange
+
+        def paint() -> QImage:
+            image = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(WINDOW)
+            painter = QPainter(image)
+            button.style().drawPrimitive(
+                QStyle.PrimitiveElement.PE_PanelButtonCommand,
+                option,
+                painter,
+                button,
+            )
+            if text:
+                button.style().drawControl(
+                    QStyle.ControlElement.CE_PushButtonLabel,
+                    option,
+                    painter,
+                    button,
+                )
+            painter.end()
+            return image
+
+        return paint()
+
+    def render_text_tool_button(self, *, height: int = 42) -> QImage:
+        button = QToolButton()
+        button.setText("Center")
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        button.setAutoRaise(True)
+        button.setProperty("_kde_no_animations", True)
+        button.resize(120, height)
+
+        palette = QPalette(button.palette())
+        for group in (
+            QPalette.ColorGroup.Active,
+            QPalette.ColorGroup.Inactive,
+            QPalette.ColorGroup.Disabled,
+        ):
+            palette.setColor(group, QPalette.ColorRole.Window, WINDOW)
+            palette.setColor(group, QPalette.ColorRole.Button, BUTTON)
+            palette.setColor(group, QPalette.ColorRole.WindowText, ALIGNMENT_MARKER)
+            palette.setColor(group, QPalette.ColorRole.ButtonText, ALIGNMENT_MARKER)
+        button.setPalette(palette)
+        button.ensurePolished()
+
+        option = QStyleOptionToolButton()
+        option.initFrom(button)
+        option.rect = QRect(button.rect())
+        option.text = button.text()
+        option.toolButtonStyle = Qt.ToolButtonStyle.ToolButtonTextOnly
+
+        image = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(WINDOW)
+        painter = QPainter(image)
+        button.style().drawPrimitive(
+            QStyle.PrimitiveElement.PE_PanelButtonTool,
+            option,
+            painter,
+            button,
+        )
+        button.style().drawControl(
+            QStyle.ControlElement.CE_ToolButtonLabel,
+            option,
+            painter,
+            button,
+        )
+        painter.end()
+        return image
+
+    def render_combo_box(self, *, height: int = 29) -> QImage:
+        combo = QComboBox()
+        combo.addItem("Pode ver e modificar o conteúdo")
+        combo.setProperty("_kde_no_animations", True)
+        combo.resize(180, height)
+
+        palette = QPalette(combo.palette())
+        for group in (
+            QPalette.ColorGroup.Active,
+            QPalette.ColorGroup.Inactive,
+            QPalette.ColorGroup.Disabled,
+        ):
+            palette.setColor(group, QPalette.ColorRole.Window, WINDOW)
+            palette.setColor(group, QPalette.ColorRole.Button, BUTTON)
+            palette.setColor(group, QPalette.ColorRole.WindowText, ALIGNMENT_MARKER)
+            palette.setColor(group, QPalette.ColorRole.ButtonText, ALIGNMENT_MARKER)
+        combo.setPalette(palette)
+        combo.ensurePolished()
+
+        option = QStyleOptionComboBox()
+        option.initFrom(combo)
+        option.rect = QRect(combo.rect())
+        option.currentText = combo.currentText()
+        option.editable = False
+        option.frame = True
+        option.subControls = QStyle.SubControl.SC_All
+
+        image = QImage(combo.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(WINDOW)
+        painter = QPainter(image)
+        combo.style().drawComplexControl(
+            QStyle.ComplexControl.CC_ComboBox,
+            option,
+            painter,
+            combo,
+        )
+        combo.style().drawControl(
+            QStyle.ControlElement.CE_ComboBoxLabel,
+            option,
+            painter,
+            combo,
+        )
+        painter.end()
+        return image
+
+    @staticmethod
+    def marker_vertical_center(image: QImage) -> float:
+        rows = [
+            y
+            for y in range(image.height())
+            for x in range(image.width())
+            if image.pixelColor(x, y).red() > 180
+            and image.pixelColor(x, y).blue() > 180
+            and image.pixelColor(x, y).green() < 100
+        ]
+        if not rows:
+            raise AssertionError("alignment marker text was not rendered")
+        return (min(rows) + max(rows)) / 2
+
+    @staticmethod
+    def center_color(image: QImage) -> QColor:
+        return image.pixelColor(image.width() // 2, image.height() // 2)
+
+    @staticmethod
+    def edge_difference(left: QImage, right: QImage) -> float:
+        samples = []
+        for y in range(2, left.height() - 2):
+            for x in range(2, left.width() - 2):
+                if x < 7 or x >= left.width() - 7 or y < 7 or y >= left.height() - 7:
+                    samples.append(
+                        color_distance(left.pixelColor(x, y), right.pixelColor(x, y))
+                    )
+        return max(samples, default=0.0)
+
+    def test_default_button_fills_with_the_accent(self) -> None:
+        """Adwaita mode paints the primary action as GTK paints suggested-action."""
+        neutral = self.render_button(default=False)
+        default = self.render_button(default=True)
+        default_fill = self.center_color(default)
+
+        if self.is_adwaita:
+            self.assertLess(color_distance(default_fill, HIGHLIGHT), 24)
+            self.assertGreater(color_distance(default_fill, self.center_color(neutral)), 60)
+        else:
+            self.assertLess(image_distance(neutral, default), 4)
+
+    def test_button_role_does_not_infer_suggested_appearance(self) -> None:
+        neutral = self.render_button(default=False)
+        destructive_role_only = self.render_button(
+            default=False, role=QDialogButtonBox.ButtonRole.DestructiveRole
+        )
+        self.assertLess(image_distance(neutral, destructive_role_only), 4)
+
+    def test_focus_rings_a_default_button(self) -> None:
+        default = self.render_button(default=True)
+        default_focused = self.render_button(default=True, focused=True)
+
+        if self.is_adwaita:
+            self.assertGreater(self.edge_difference(default, default_focused), 12)
+            self.assertLess(
+                color_distance(self.center_color(default), self.center_color(default_focused)), 4
+            )
+
+    def test_disabled_default_keeps_its_accent_dimmed(self) -> None:
+        neutral = self.render_button(default=False, enabled=False)
+        default = self.render_button(default=True, enabled=False)
+        distance = color_distance(self.center_color(neutral), self.center_color(default))
+        if self.is_adwaita:
+            self.assertGreater(distance, 12)
+        else:
+            self.assertLess(distance, 4)
+        if self.is_adwaita:
+            self.assertGreater(self.edge_difference(neutral, default), 4)
+
+    def test_flat_default_stays_neutral_while_idle(self) -> None:
+        neutral = self.render_button(default=False, flat=True)
+        default = self.render_button(default=True, flat=True)
+        self.assertLess(image_distance(neutral, default), 4)
+
+    def test_default_button_label_takes_the_accent_label(self) -> None:
+        neutral = self.render_button(default=False, text="Enter")
+        default = self.render_button(default=True, text="Enter")
+        if not self.is_adwaita:
+            self.assertLess(interior_image_distance(neutral, default), 4)
+            return
+        # The label is drawn in the accent's own text colour, never the window's.
+        interior = [
+            default.pixelColor(x, y)
+            for y in range(10, default.height() - 10)
+            for x in range(12, default.width() - 12)
+        ]
+        self.assertLess(min(color_distance(pixel, HIGHLIGHTED_TEXT) for pixel in interior), 40)
+        self.assertGreater(min(color_distance(pixel, TEXT) for pixel in interior), 60)
+
+    def test_neutral_button_face_follows_the_mode(self) -> None:
+        if not self.is_adwaita:
+            return
+
+        raised = self.render_button(default=False)
+        flat = self.render_button(default=False, flat=True)
+        # Under depth a resting face is the palette's button colour, which
+        # BigStyle sets lighter than the plane; otherwise a tint of the plane.
+        expected_raised = BUTTON if self.has_depth else QColor(
+            round(WINDOW.red() * 0.90 + TEXT.red() * 0.10),
+            round(WINDOW.green() * 0.90 + TEXT.green() * 0.10),
+            round(WINDOW.blue() * 0.90 + TEXT.blue() * 0.10),
+        )
+
+        self.assertLess(color_distance(self.center_color(raised), expected_raised), 4)
+        self.assertLess(color_distance(self.center_color(flat), WINDOW), 4)
+
+    def test_explicit_semantic_button_surface_remains_opaque(self) -> None:
+        if not self.is_adwaita:
+            return
+
+        semantic = self.render_button(
+            default=False,
+            button_color=HIGHLIGHT,
+            button_text_color=HIGHLIGHTED_TEXT,
+        )
+        fill = self.center_color(semantic)
+        self.assertLess(color_distance(fill, HIGHLIGHT), 45)
+        self.assertGreater(color_distance(fill, WINDOW), 100)
+
+    def test_elevated_button_uses_balanced_depth_height(self) -> None:
+        if not (self.is_adwaita and self.has_depth):
+            return
+
+        button = QPushButton("Action")
+        button.ensurePolished()
+        option = QStyleOptionButton()
+        option.initFrom(button)
+        option.text = button.text()
+        size = button.style().sizeFromContents(
+            QStyle.ContentsType.CT_PushButton,
+            option,
+            QSize(40, 16),
+            button,
+        )
+
+        self.assertEqual(size.height(), 38)
+
+    def test_elevated_button_text_is_centered_on_the_visible_face(self) -> None:
+        if not (self.is_adwaita and self.has_depth):
+            return
+
+        image = self.render_button(
+            default=False,
+            text="Center",
+            button_text_color=ALIGNMENT_MARKER,
+            height=38,
+        )
+
+        self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
+
+    def test_elevated_tool_button_text_is_centered_on_the_visible_face(self) -> None:
+        if not (self.is_adwaita and self.has_depth):
+            return
+
+        image = self.render_text_tool_button(height=38)
+
+        self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
+
+    def test_elevated_combo_text_is_centered_on_the_visible_face(self) -> None:
+        if not (self.is_adwaita and self.has_depth):
+            return
+
+        image = self.render_combo_box()
+
+        self.assertAlmostEqual(self.marker_vertical_center(image), 12.5, delta=0.25)
+
+    def test_elevated_combo_arrow_is_centered_on_the_visible_face(self) -> None:
+        if not (self.is_adwaita and self.has_depth):
+            return
+
+        combo = QComboBox()
+        combo.addItem("Value")
+        combo.resize(180, 29)
+        combo.ensurePolished()
+        option = QStyleOptionComboBox()
+        option.initFrom(combo)
+        option.rect = QRect(combo.rect())
+        option.currentText = combo.currentText()
+        option.editable = False
+        option.frame = True
+
+        arrow_rect = combo.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox,
+            option,
+            QStyle.SubControl.SC_ComboBoxArrow,
+            combo,
+        )
+
+        self.assertEqual(arrow_rect.center().y(), 13)
+
+    def test_elevated_cast_fades_downward(self) -> None:
+        if not (self.is_adwaita and self.has_depth):
+            return
+
+        image = self.render_button(default=False)
+        x = image.width() // 2
+        # The rows under the face, inside the margin the style reserves for it.
+        profile = [
+            color_distance(image.pixelColor(x, y), WINDOW)
+            for y in range(image.height() - 4, image.height())
+        ]
+        self.assertGreater(profile[0], 2)
+        for upper, lower in zip(profile, profile[1:]):
+            self.assertGreaterEqual(upper + 0.5, lower)
+        self.assertLess(profile[-1], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

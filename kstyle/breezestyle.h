@@ -26,12 +26,14 @@
 #include <QHash>
 #include <QIcon>
 #include <QMdiSubWindow>
+#include <QPalette>
 #include <QStyleOption>
 #include <QWidget>
 
 #include <functional>
 
 class QDialogButtonBox;
+class QAbstractSpinBox;
 
 namespace KlassyPrivate
 {
@@ -172,6 +174,8 @@ protected:
 private:
     //* load configuration
     void loadConfiguration();
+    void scheduleConfigurationReload();
+    void updateSpinBoxEditorPalette(QAbstractSpinBox *) const;
 
     //*@name subelementRect specialized functions
     //@{
@@ -187,6 +191,7 @@ private:
     QRect headerLabelRect(const QStyleOption *, const QWidget *) const;
     QRect tabBarTabLeftButtonRect(const QStyleOption *, const QWidget *) const;
     QRect tabBarTabRightButtonRect(const QStyleOption *, const QWidget *) const;
+    void tabLayout(const QStyleOptionTab *, const QWidget *, QRect *textRect, QRect *iconRect, bool isExpanding) const;
     QRect tabWidgetTabBarRect(const QStyleOption *, const QWidget *) const;
     QRect tabWidgetTabContentsRect(const QStyleOption *, const QWidget *) const;
     QRect tabWidgetTabPaneRect(const QStyleOption *, const QWidget *) const;
@@ -299,6 +304,7 @@ private:
     bool drawIndicatorTabTearPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawIndicatorToolBarHandlePrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
+
     bool drawIndicatorBranchPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawDockWidgetResizeHandlePrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawPanelStatusBarPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
@@ -319,6 +325,7 @@ private:
     bool drawToolButtonLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawCheckBoxLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawComboBoxLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
+    bool drawMenuBarEmptyAreaControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawMenuBarItemControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawMenuItemControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawProgressBarControl(const QStyleOption *, QPainter *, const QWidget *) const;
@@ -399,6 +406,7 @@ private:
 
     void drawMainWindow(QPainter *painter, const QMainWindow *mw, const bool drawWindowBackground) const;
     void drawDialog(QPainter *painter, const QDialog *dialog, const bool drawDialogBackground) const;
+    void blurBehindTranslucentWindow(const QWidget *window) const;
     void drawToolsAreaSeparator(QPainter *painter, const QWidget *w) const;
     void drawToolsAreaBackgroundAndSeparator(QPainter *painter, const QWidget *w, const QRect &rect, const bool faintSeparator) const;
 
@@ -507,6 +515,11 @@ private:
 
     //* focus frame
     QPointer<QFocusFrame> _focusFrame;
+    bool _configurationReloadPending = false;
+    bool _adwaitaModeWasEnabled = false;
+
+    //* the Adwaita, compact and depth modes the widgets were last sized for
+    int _sizingModes = -1;
 
     std::shared_ptr<Helper> _helper;
 

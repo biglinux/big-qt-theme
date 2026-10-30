@@ -1,0 +1,379 @@
+# SPDX-FileCopyrightText: 2026 BigLinux Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Regression checks for Dolphin navigation controls and completion popups."""
+
+from __future__ import annotations
+
+import os
+import unittest
+
+from PyQt6.QtCore import QRect, QSize, Qt
+from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QLineEdit,
+    QListWidget,
+    QMenu,
+    QStyle,
+    QStyleOptionFrame,
+    QStyleOptionToolButton,
+    QStyleOptionViewItem,
+    QToolBar,
+    QToolButton,
+    QWidget,
+)
+
+
+class KUrlNavigator(QWidget):
+    """Expose the KDE runtime class name used by the style contract."""
+
+
+class KCompletionBox(QListWidget):
+    """Expose the KDE runtime class name used by the style contract."""
+
+
+class KUrlNavigatorToggleButton(QToolButton):
+    """Expose the KDE runtime class suffix used by the toggle-arrow contract."""
+
+
+class StatusBarSpaceInfo(QWidget):
+    """Expose Dolphin's free-space container class used by the style contract."""
+
+
+def darkest_pixel_value(image: QImage, rect: QRect) -> int:
+    return min(
+        (
+            image.pixelColor(x, y).value()
+            for y in range(rect.top(), rect.bottom() + 1)
+            for x in range(rect.left(), rect.right() + 1)
+        ),
+        default=255,
+    )
+
+
+def dark_pixel_bounds(image: QImage) -> QRect:
+    points = [
+        (x, y)
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixelColor(x, y).value() < 100
+    ]
+    if not points:
+        return QRect()
+    xs, ys = zip(*points, strict=True)
+    return QRect(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
+
+
+def rendered_down_arrow_bounds(button: QToolButton) -> QRect:
+    button.resize(34, 34)
+    button.ensurePolished()
+    option = QStyleOptionToolButton()
+    option.initFrom(button)
+    option.rect = QRect(button.rect())
+    option.features = QStyleOptionToolButton.ToolButtonFeature.Arrow
+    option.arrowType = Qt.ArrowType.DownArrow
+    option.palette.setColor(QPalette.ColorRole.ButtonText, QColor("#000000"))
+    image = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor("#ffffff"))
+    painter = QPainter(image)
+    button.style().drawPrimitive(
+        QStyle.PrimitiveElement.PE_IndicatorArrowDown, option, painter, button
+    )
+    painter.end()
+    return dark_pixel_bounds(image)
+
+
+class AdwaitaNavigationTest(unittest.TestCase):
+    """Verify Adwaita navigation changes and their traditional-mode boundary."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.application = QApplication.instance() or QApplication([])
+        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
+        cls.is_compact = os.environ["EXPECTED_COMPACT"] == "1"
+        cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
+        if cls.application.style().objectName().lower() != "klassy":
+            raise AssertionError("test requires the Klassy plugin under validation")
+
+    def test_dolphin_space_menu_stays_flat_and_fits_the_status_bar(self) -> None:
+        space_info = StatusBarSpaceInfo()
+        self.assertTrue(space_info.inherits("StatusBarSpaceInfo"))
+        button = QToolButton(space_info)
+        button.setAutoRaise(True)
+        button.setText("38.9 GiB Free")
+        button.setMenu(QMenu(button))
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        button.resize(120, 24)
+        button.ensurePolished()
+
+        option = QStyleOptionToolButton()
+        option.initFrom(button)
+        option.rect = QRect(button.rect())
+        option.state |= QStyle.StateFlag.State_AutoRaise
+        option.state &= ~QStyle.StateFlag.State_MouseOver
+        option.features = QStyleOptionToolButton.ToolButtonFeature.HasMenu
+        option.toolButtonStyle = Qt.ToolButtonStyle.ToolButtonTextOnly
+        option.text = button.text()
+
+        untouched = QColor("#ff00ff")
+        idle_image = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        idle_image.fill(untouched)
+        painter = QPainter(idle_image)
+        button.style().drawPrimitive(
+            QStyle.PrimitiveElement.PE_PanelButtonTool, option, painter, button
+        )
+        painter.end()
+        self.assertTrue(
+            all(
+                idle_image.pixelColor(x, y) == untouched
+                for y in range(idle_image.height())
+                for x in range(idle_image.width())
+            )
+        )
+
+        size = button.style().sizeFromContents(
+            QStyle.ContentsType.CT_ToolButton,
+            option,
+            QSize(option.fontMetrics.horizontalAdvance(option.text), 16),
+            button,
+        )
+        if self.is_adwaita and self.has_depth:
+            self.assertLess(size.height(), 38)
+        self.assertGreater(
+            size.width(), option.fontMetrics.horizontalAdvance(option.text)
+        )
+
+    def test_delayed_tool_button_arrow_uses_horizontal_layout_in_adwaita(self) -> None:
+        toolbar = QToolBar()
+        button = QToolButton(toolbar)
+        extent = 36 if self.is_compact else 34
+        button.resize(extent, extent)
+        button.setIcon(button.style().standardIcon(QStyle.StandardPixmap.SP_ArrowBack))
+        button.setIconSize(button.iconSize())
+        button.setMenu(QMenu(button))
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.DelayedPopup)
+        button.ensurePolished()
+
+        option = QStyleOptionToolButton()
+        option.initFrom(button)
+        option.rect = QRect(button.rect())
+        option.features = (
+            QStyleOptionToolButton.ToolButtonFeature.HasMenu
+            | QStyleOptionToolButton.ToolButtonFeature.PopupDelay
+        )
+        option.icon = button.icon()
+        option.iconSize = button.iconSize()
+        option.toolButtonStyle = Qt.ToolButtonStyle.ToolButtonIconOnly
+
+        menu_rect = button.style().subControlRect(
+            QStyle.ComplexControl.CC_ToolButton,
+            option,
+            QStyle.SubControl.SC_ToolButtonMenu,
+            button,
+        )
+        button_rect = button.style().subControlRect(
+            QStyle.ComplexControl.CC_ToolButton,
+            option,
+            QStyle.SubControl.SC_ToolButton,
+            button,
+        )
+        if self.is_adwaita:
+            self.assertLessEqual(
+                abs(menu_rect.center().y() - button.rect().center().y()), 1
+            )
+            self.assertGreater(menu_rect.center().x(), button.rect().center().x())
+            self.assertLess(button_rect.right(), menu_rect.left())
+            expected_end_padding = 6 if self.is_compact else 4
+            self.assertEqual(
+                button.rect().right() - menu_rect.right(), expected_end_padding
+            )
+            self.assertEqual(menu_rect.width(), 4)
+
+            option.palette.setColor(QPalette.ColorRole.ButtonText, QColor("#000000"))
+            image = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(QColor("#ffffff"))
+            painter = QPainter(image)
+            button.style().drawComplexControl(
+                QStyle.ComplexControl.CC_ToolButton, option, painter, button
+            )
+            painter.end()
+            darkest_arrow_pixel = darkest_pixel_value(image, menu_rect)
+            self.assertGreater(darkest_arrow_pixel, 70)
+            self.assertLess(darkest_arrow_pixel, 220)
+        else:
+            self.assertGreater(menu_rect.center().y(), button.rect().center().y())
+
+    def test_compact_toolbar_button_has_comfortable_extent(self) -> None:
+        if not self.is_compact:
+            return
+
+        toolbar = QToolBar()
+        button = QToolButton(toolbar)
+        button.setIcon(button.style().standardIcon(QStyle.StandardPixmap.SP_ArrowBack))
+        button.ensurePolished()
+
+        option = QStyleOptionToolButton()
+        option.initFrom(button)
+        option.icon = button.icon()
+        option.iconSize = button.iconSize()
+        option.toolButtonStyle = Qt.ToolButtonStyle.ToolButtonIconOnly
+
+        size = button.style().sizeFromContents(
+            QStyle.ContentsType.CT_ToolButton,
+            option,
+            QSize(16, 16),
+            button,
+        )
+
+        self.assertGreaterEqual(size.width(), 36)
+        self.assertEqual(size.height(), 36)
+
+    def test_url_navigator_entry_surface_is_flat_only_in_adwaita(self) -> None:
+        navigator = KUrlNavigator()
+        self.assertTrue(navigator.inherits("KUrlNavigator"))
+        navigator.resize(180, 34)
+        navigator.ensurePolished()
+
+        option = QStyleOptionFrame()
+        option.initFrom(navigator)
+        option.rect = QRect(navigator.rect())
+        option.lineWidth = 1
+        option.state |= QStyle.StateFlag.State_Sunken
+
+        untouched = QColor("#ff00ff")
+        image = QImage(navigator.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(untouched)
+        painter = QPainter(image)
+        navigator.style().drawPrimitive(
+            QStyle.PrimitiveElement.PE_FrameLineEdit,
+            option,
+            painter,
+            navigator,
+        )
+        painter.end()
+
+        self.assertEqual(
+            image.pixelColor(image.rect().center()) == untouched, self.is_adwaita
+        )
+
+        editor = QLineEdit(navigator)
+        editor.show()
+        image.fill(untouched)
+        painter.begin(image)
+        navigator.style().drawPrimitive(
+            QStyle.PrimitiveElement.PE_FrameLineEdit,
+            option,
+            painter,
+            navigator,
+        )
+        painter.end()
+        self.assertNotEqual(image.pixelColor(image.rect().center()), untouched)
+
+    def test_completion_popup_selection_is_neutral_only_in_adwaita(self) -> None:
+        completion = KCompletionBox()
+        self.assertTrue(completion.inherits("KCompletionBox"))
+        completion.addItems(["/home/bruno/agents/", "/home/bruno/arch/"])
+        completion.resize(320, 80)
+        completion.ensurePolished()
+
+        option = QStyleOptionViewItem()
+        option.initFrom(completion)
+        option.rect = QRect(0, 0, 300, 34)
+        option.state |= QStyle.StateFlag.State_Selected
+        option.palette.setColor(QPalette.ColorRole.Base, QColor("#ffffff"))
+        option.palette.setColor(QPalette.ColorRole.Text, QColor("#202020"))
+        option.palette.setColor(QPalette.ColorRole.Highlight, QColor("#3584e4"))
+        option.palette.setColor(QPalette.ColorRole.Accent, QColor("#3584e4"))
+
+        image = QImage(option.rect.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#ffffff"))
+        painter = QPainter(image)
+        completion.style().drawPrimitive(
+            QStyle.PrimitiveElement.PE_PanelItemViewItem,
+            option,
+            painter,
+            completion,
+        )
+        painter.end()
+
+        selection = image.pixelColor(option.rect.center())
+        is_neutral = (
+            max(selection.red(), selection.green(), selection.blue())
+            - min(selection.red(), selection.green(), selection.blue())
+            < 5
+        )
+        self.assertEqual(is_neutral, self.is_adwaita)
+
+    def test_completion_popup_text_has_padding_in_adwaita(self) -> None:
+        completion = KCompletionBox()
+        completion.resize(320, 40)
+        completion.ensurePolished()
+        option = QStyleOptionViewItem()
+        option.initFrom(completion)
+        option.rect = QRect(0, 0, 300, 34)
+        option.text = "/home/bruno/agents/"
+        option.state |= QStyle.StateFlag.State_Selected
+        option.palette.setColor(QPalette.ColorRole.Base, QColor("#ffffff"))
+        option.palette.setColor(QPalette.ColorRole.Text, QColor("#202020"))
+        option.palette.setColor(QPalette.ColorRole.Highlight, QColor("#d0d0d0"))
+        option.palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#202020"))
+        image = QImage(option.rect.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#ffffff"))
+        painter = QPainter(image)
+        completion.style().drawControl(
+            QStyle.ControlElement.CE_ItemViewItem, option, painter, completion
+        )
+        painter.end()
+        text_bounds = dark_pixel_bounds(image)
+        self.assertFalse(text_bounds.isEmpty())
+        if self.is_adwaita:
+            self.assertGreaterEqual(text_bounds.left(), 16)
+
+    def test_url_navigator_toggle_arrow_is_smaller_only_in_adwaita(self) -> None:
+        toggle_bounds = rendered_down_arrow_bounds(KUrlNavigatorToggleButton())
+        generic_bounds = rendered_down_arrow_bounds(QToolButton())
+        self.assertFalse(toggle_bounds.isEmpty())
+        self.assertEqual(
+            toggle_bounds.width() < generic_bounds.width(), self.is_adwaita
+        )
+
+    def test_completion_popup_border_is_light_in_adwaita(self) -> None:
+        completion = KCompletionBox()
+        completion.resize(320, 80)
+        completion.ensurePolished()
+
+        option = QStyleOptionFrame()
+        option.initFrom(completion)
+        option.rect = QRect(completion.rect())
+        option.frameShape = QFrame.Shape.StyledPanel
+        option.palette.setColor(QPalette.ColorRole.Base, QColor("#ffffff"))
+        option.palette.setColor(QPalette.ColorRole.Text, QColor("#202020"))
+
+        image = QImage(completion.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#ffffff"))
+        painter = QPainter(image)
+        completion.style().drawControl(
+            QStyle.ControlElement.CE_ShapedFrame,
+            option,
+            painter,
+            completion,
+        )
+        painter.end()
+
+        if self.is_adwaita:
+            border = min(
+                (image.pixelColor(image.width() // 2, y) for y in range(2)),
+                key=lambda color: color.value(),
+            )
+            self.assertGreater(border.value(), 180)
+            self.assertLess(
+                max(border.red(), border.green(), border.blue())
+                - min(border.red(), border.green(), border.blue()),
+                5,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
