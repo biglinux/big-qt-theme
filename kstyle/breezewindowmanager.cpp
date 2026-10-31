@@ -131,14 +131,15 @@ private:
 WindowManager::WindowManager()
     : QObject()
 {
-    // install application wise event filter
     _appEventFilter = new AppEventFilter(this);
-    qApp->installEventFilter(_appEventFilter);
 }
 
 //_____________________________________________________________
 void WindowManager::initialize()
 {
+    // Watches the whole application; initialize() runs once one exists.
+    qApp->removeEventFilter(_appEventFilter);
+    qApp->installEventFilter(_appEventFilter);
     setEnabled(StyleConfigData::windowDragMode() != StyleConfigData::WD_NONE);
     setDragMode(StyleConfigData::windowDragMode());
     setDragDistance(QApplication::startDragDistance());

@@ -704,17 +704,11 @@ Style::Style()
                  SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
 #endif
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    qApp->installEventFilter(this);
-#else
-    connect(qApp, &QApplication::paletteChanged, this, [this]() {
-        scheduleConfigurationReload();
-    });
-#endif
-
-    // call the slot directly; this initial call will set up things that also
-    // need to be reset when the system palette changes
-    loadConfiguration();
+    // The configuration reaches into the application, which a style made
+    // before it waits for (polish(QApplication *)).
+    if (qApp) {
+        loadConfiguration();
+    }
 }
 
 #if HAVE_QTDBUS
@@ -735,6 +729,34 @@ Style::~Style()
         qApp->removeEventFilter(this);
     }
 #endif
+}
+
+//______________________________________________________________
+void Style::polish(QApplication *application)
+{
+    ParentStyleClass::polish(application);
+    if (!_configurationLoaded) {
+        loadConfiguration();
+    }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    // Under Qt 6 the style watches every object through the application, so
+    // a widget needs no filter of its own (see addEventFilter).
+    application->removeEventFilter(this);
+    application->installEventFilter(this);
+#else
+    connect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload, Qt::UniqueConnection);
+#endif
+}
+
+//______________________________________________________________
+void Style::unpolish(QApplication *application)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    application->removeEventFilter(this);
+#else
+    disconnect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload);
+#endif
+    ParentStyleClass::unpolish(application);
 }
 
 //______________________________________________________________
@@ -2453,6 +2475,28 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         return false;
     }
 
+    // Every event of every object passes here; only these are handled.
+    switch (event->type()) {
+    case QEvent::Paint:
+    case QEvent::Show:
+    case QEvent::FocusIn:
+    case QEvent::FocusOut:
+    case QEvent::Enter:
+    case QEvent::Leave:
+    case QEvent::HoverEnter:
+    case QEvent::HoverLeave:
+    case QEvent::HoverMove:
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonRelease:
+    case QEvent::MouseMove:
+    case QEvent::EnabledChange:
+    case QEvent::ApplicationPaletteChange:
+    case QEvent::DynamicPropertyChange:
+        break;
+    default:
+        return ParentStyleClass::eventFilter(object, event);
+    }
+
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     // QApplication::setPalette() finishes propagating inherited palettes after
     // sending this event. Refresh our explicit Adwaita palettes on the next
@@ -2542,7 +2586,8 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                     break;
                 }
             }
-            if (opacity >= 0) {
+            // Only a change repaints: a repaint is itself an event here.
+            if (opacity >= 0 && !qFuzzyCompare(entryActionEffect->opacity(), opacity)) {
                 entryActionEffect->setOpacity(opacity);
                 widget->update();
             }
@@ -3267,7 +3312,7 @@ void Style::scheduleConfigurationReload()
 //_____________________________________________________________________
 void Style::loadConfiguration()
 {
-    // load helper configuration
+    _configurationLoaded = true;
     _helper->loadConfig();
 
     for (QWidget *widget : qApp->allWidgets()) {

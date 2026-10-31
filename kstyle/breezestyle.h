@@ -86,9 +86,11 @@ public:
 
     //* widget polishing
     void polish(QWidget *) override;
+    void polish(QApplication *) override;
 
     //* widget unpolishing
     void unpolish(QWidget *) override;
+    void unpolish(QApplication *) override;
 
     //* polish scrollarea
     void polishScrollArea(QAbstractScrollArea *);
@@ -139,11 +141,16 @@ public:
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
 
-    //* install event filter to object, in a unique way
+    //* install event filter to object, in a unique way; under Qt 6 the
+    //* application's filter already sees its events
     void addEventFilter(QObject *object)
     {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        Q_UNUSED(object)
+#else
         object->removeEventFilter(this);
         object->installEventFilter(this);
+#endif
     }
 
     //@}
@@ -460,6 +467,7 @@ private:
     //* focus frame
     QPointer<QFocusFrame> _focusFrame;
     bool _configurationReloadPending = false;
+    bool _configurationLoaded = false;
 
     //* the Adwaita, compact and depth modes the widgets were last sized for
     int _sizingModes = -1;
