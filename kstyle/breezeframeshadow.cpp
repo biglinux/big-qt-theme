@@ -285,17 +285,10 @@ void FrameShadow::updateState(bool focus, bool hover, qreal opacity, AnimationMo
         _opacity = opacity;
         changed |= (_mode != AnimationNone);
     }
+    // Only the shadow: turning the viewport's updates back on would repaint
+    // all of it, on every frame of the hover and focus animations.
     if (changed) {
-        if (QWidget *viewport = this->viewport()) {
-            // need to disable viewport updates to avoid some redundant painting
-            // besides it fixes one visual glitch (from Qt) in QTableViews
-            viewport->setUpdatesEnabled(false);
-            update();
-            viewport->setUpdatesEnabled(true);
-
-        } else {
-            update();
-        }
+        update();
     }
 }
 
