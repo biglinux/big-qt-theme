@@ -114,6 +114,7 @@ constexpr auto DockTranslucentBackgroundProperty = "_bigAdwaitaDockTranslucentBa
 constexpr auto DockMaskProperty = "_bigAdwaitaDockMask";
 constexpr auto WindowTranslucentBackgroundProperty = "_bigWindowTranslucentBackground";
 constexpr auto WindowBlurRegionProperty = "_bigWindowBlurRegion";
+constexpr auto ToolsAreaBlurRegionProperty = "_bigToolsAreaBlurRegion";
 #ifdef Q_OS_WIN
 constexpr auto DockWindowFlagsProperty = "_bigAdwaitaDockWindowFlags";
 #endif
@@ -2999,11 +3000,15 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
         } else if (_helper->decorationConfig()->blurTransparentTitleBars()
                    && !(_helper->hasAlphaChannel(w) && AdwaitaMetrics::windowOpacity() < 1.0)) { // apply blur to tools area; a translucent window blurs whole
             if (w->testAttribute(Qt::WA_WState_Created) || w->internalWinId()) {
-                // The blur helper blurs whole windows; the tools area needs a region.
+                // The blur helper blurs whole windows; the tools area needs a
+                // region. Painting happens far more often than it changes.
                 w->winId(); // force creation of the window handle
-                KWindowEffects::enableBlurBehind(w->windowHandle(), true, rect);
-
-                // no force update at this point like in breezeblurhelper.cpp, as already drawing next and creates an infinite loop
+                const QString shape =
+                    QStringLiteral("%1 %2,%3 %4x%5").arg(quintptr(w->windowHandle())).arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height());
+                if (w->property(ToolsAreaBlurRegionProperty).toString() != shape) {
+                    const_cast<QWidget *>(w)->setProperty(ToolsAreaBlurRegionProperty, shape);
+                    KWindowEffects::enableBlurBehind(w->windowHandle(), true, rect);
+                }
             }
         }
     }
@@ -3356,6 +3361,7 @@ void Style::loadConfiguration()
     // Windows already open follow the blur switch: the next paint asks for
     // blur again where it is on.
     for (QWidget *window : qApp->topLevelWidgets()) {
+        window->setProperty(ToolsAreaBlurRegionProperty, QVariant());
         if (!window->windowHandle() || !_helper->hasAlphaChannel(window)) {
             continue;
         }
@@ -8757,13 +8763,17 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         const bool upsideDown(sliderOption->upsideDown);
         const int tickPosition(sliderOption->tickPosition);
         const int available(pixelMetric(PM_SliderSpaceAvailable, option, widget));
-        int interval = sliderOption->tickInterval;
+        qint64 interval = sliderOption->tickInterval;
         if (interval < 1) {
             interval = sliderOption->pageStep;
         }
         if (interval >= 1) {
+            // A range wider than the groove in pixels would draw ticks on top
+            // of each other, and an application's range can be any int.
+            const qint64 range = qint64(sliderOption->maximum) - sliderOption->minimum;
+            interval = std::max(interval, range / std::max(available, 1) + 1);
             const int fudge(pixelMetric(PM_SliderLength, option, widget) / 2);
-            int current(sliderOption->minimum);
+            qint64 current(sliderOption->minimum);
 
             // store tick lines
             QList<QLine> tickLines;
@@ -8807,7 +8817,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
                 painter->setPen(color);
 
                 // calculate positions and draw lines
-                const int position(sliderPositionFromValue(sliderOption->minimum, sliderOption->maximum, current, available, upsideDown) + fudge);
+                const int position(sliderPositionFromValue(sliderOption->minimum, sliderOption->maximum, int(current), available, upsideDown) + fudge);
                 for (const QLine &tickLine : std::as_const(tickLines)) {
                     if (horizontal) {
                         painter->drawLine(tickLine.translated(reverse ? (rect.width() - position) : position, 0));

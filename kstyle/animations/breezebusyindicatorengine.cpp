@@ -117,7 +117,9 @@ DataMap<BusyIndicatorData>::Value BusyIndicatorEngine::data(const QObject *objec
 //_______________________________________________
 void BusyIndicatorEngine::setValue(int value)
 {
-    // update
+    if (value == _value) {
+        return;
+    }
     _value = value;
 
     bool animated(false);
@@ -125,17 +127,22 @@ void BusyIndicatorEngine::setValue(int value)
     // loop over objects in map
     for (DataMap<BusyIndicatorData>::iterator iter = _data.begin(); iter != _data.end(); ++iter) {
         if (iter.value().data()->isAnimated()) {
-            // update animation flag
-            animated = true;
-
             const void *key = iter.key();
             QObject *obj = const_cast<QObject *>(static_cast<const QObject *>(key));
 #if BREEZE_HAVE_QTQUICK
             if (QQuickItem *item = qobject_cast<QQuickItem *>(obj)) {
+                animated = true;
                 item->polish();
             } else
 #endif
                 if (QWidget *widget = qobject_cast<QWidget *>(obj)) {
+                // Only a paint turns the flag on again; a hidden bar gets none
+                // and would otherwise keep the animation running for good.
+                if (!widget->isVisible()) {
+                    iter.value().data()->setAnimated(false);
+                    continue;
+                }
+                animated = true;
                 widget->update();
             }
         }
