@@ -96,12 +96,6 @@ public:
         return _buttonFocusBrush.brush(palette).color();
     }
 
-    //* negative text color (used for close button)
-    QColor negativeText(const QPalette &palette) const
-    {
-        return _viewNegativeTextBrush.brush(palette).color();
-    }
-
     //* neutral text color
     QColor neutralText(const QPalette &palette) const
     {
@@ -135,13 +129,6 @@ public:
                       : (systemColor ? _systemInactiveTitleBarColor : _decorationColors->inactive()->titleBarBase);
     }
 
-    //* titlebar text color
-    const QColor &titleBarTextColor(bool active, bool systemColor = false) const
-    {
-        return active ? (systemColor ? _systemActiveTitleBarTextColor : _decorationColors->active()->titleBarText)
-                      : (systemColor ? _systemInactiveTitleBarTextColor : _decorationColors->inactive()->titleBarText);
-    }
-
     DecorationColors *decorationColors() const
     {
         return _decorationColors.get();
@@ -158,21 +145,6 @@ public:
                              bool hasFocus = false,
                              qreal opacity = AnimationData::OpacityInvalid,
                              AnimationMode = AnimationNone) const;
-
-    //* focus outline color, using animations
-    QColor focusOutlineColor(const QPalette &) const;
-
-    //* hover outline color, using animations
-    QColor hoverOutlineColor(const QPalette &) const;
-
-    //* focus outline color, using animations
-    QColor buttonFocusOutlineColor(const QPalette &) const;
-
-    //* hover outline color, using animations
-    QColor buttonHoverOutlineColor(const QPalette &) const;
-
-    //* side panel outline color, using animations
-    QColor sidePanelOutlineColor(const QPalette &, bool hasFocus = false, qreal opacity = AnimationData::OpacityInvalid, AnimationMode = AnimationNone) const;
 
     //* frame background color
     QColor frameBackgroundColor(const QPalette &palette) const
@@ -218,9 +190,6 @@ public:
     //*@name rendering utilities
     //@{
 
-    //* debug frame
-    void renderDebugFrame(QPainter *, const QRectF &) const;
-
     //* focus rect
     void renderFocusRect(QPainter *, const QRectF &, const QBrush &, const QColor &outline = QColor(), Sides = {}, qreal radiusOverride = -1) const;
 
@@ -263,9 +232,6 @@ public:
     void renderDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength = 1.0, int deeper = 0) const;
     void renderDepthRing(QPainter *, const QRectF &, Corners, qreal radius, qreal alpha) const;
 
-    //* toolbutton frame
-    void renderToolBoxFrame(QPainter *, const QRectF &, int tabWidth, const QColor &color) const;
-
     //* tab widget frame
     void renderTabWidgetFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline, Corners) const;
 
@@ -289,13 +255,9 @@ public:
     void renderCheckBox(QPainter *,
                         const QRectF &,
                         const QPalette &palette,
-                        bool mouseOver,
                         CheckBoxState state,
                         CheckBoxState target,
-                        bool neutalHighlight,
-                        bool sunken,
-                        qreal animation = AnimationData::OpacityInvalid,
-                        qreal hoverAnimation = AnimationData::OpacityInvalid) const;
+                        qreal animation = AnimationData::OpacityInvalid) const;
 
     //* radio button
     void renderRadioButtonBackground(QPainter *,
@@ -308,18 +270,10 @@ public:
                                      qreal animation = AnimationData::OpacityInvalid) const;
 
     //* radio button
-    void renderRadioButton(QPainter *,
-                           const QRectF &,
-                           const QPalette &palette,
-                           bool mouseOver,
-                           RadioButtonState state,
-                           bool neutalHighlight,
-                           bool sunken,
-                           qreal animation = AnimationData::OpacityInvalid,
-                           qreal hoverAnimation = AnimationData::OpacityInvalid) const;
+    void renderRadioButton(QPainter *, const QRectF &, const QPalette &palette, RadioButtonState state, qreal animation = AnimationData::OpacityInvalid) const;
 
     //* slider groove
-    void renderSliderGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
+    void renderSliderGroove(QPainter *, const QRectF &, const QColor &fg) const;
 
     //* reimplementation of protected method
     void initSliderStyleOption(const QSlider *, QStyleOptionSlider *) const;
@@ -332,7 +286,7 @@ public:
     void renderSliderHandle(QPainter *, const QRectF &, const QColor &, const QColor &outline, const QColor &shadow, bool sunken) const;
 
     //* dial groove
-    void renderDialGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg, qreal first, qreal last) const;
+    void renderDialGroove(QPainter *, const QRectF &, const QColor &fg, qreal first, qreal last) const;
 
     //* progress bar groove
     void renderProgressBarGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
@@ -350,7 +304,7 @@ public:
     void renderScrollBarGroove(QPainter *painter, const QRectF &rect, const QColor &color) const;
 
     //* scrollbar handle
-    void renderScrollBarHandle(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
+    void renderScrollBarHandle(QPainter *, const QRectF &, const QColor &fg) const;
 
     //* separator between scrollbar and contents
     void renderScrollBarBorder(QPainter *, const QRectF &, const QColor &) const;
@@ -384,9 +338,6 @@ public:
                                 const QColor &outlineColor,
                                 const QPalette &palette,
                                 const bool rightToLeftDirection) const;
-
-    //* generic shadow for rounded rectangles
-    void renderRoundedRectShadow(QPainter *, const QRectF &, const QColor &, qreal radius) const;
 
     //* generic shadow for ellipses
     void renderEllipseShadow(QPainter *, const QRectF &, const QColor &) const;

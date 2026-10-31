@@ -138,7 +138,6 @@ public:
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
     bool eventFilterScrollBar(QScrollBar *scrollBar, QEvent *event);
     int scrollBarPixelPosToRangeValue(QScrollBar *scrollBar, int pos) const;
-    bool eventFilterDialogButtonBox(QDialogButtonBox *, QEvent *);
 
     //* install event filter to object, in a unique way
     void addEventFilter(QObject *object)
@@ -154,8 +153,6 @@ protected Q_SLOTS:
     //* update configuration
     void configurationChanged();
 
-    //* global configuration changed
-    void globalConfigurationChanged(int type, int arg);
     void loadGlobalAnimationSettings();
 
     //* standard icons
@@ -196,8 +193,7 @@ private:
     QRect tabWidgetTabContentsRect(const QStyleOption *, const QWidget *) const;
     QRect tabWidgetTabPaneRect(const QStyleOption *, const QWidget *) const;
     QRect tabWidgetCornerRect(SubElement, const QStyleOption *, const QWidget *widget) const;
-    QRect toolBoxTabContentsRect(const QStyleOption *, const QWidget *) const;
-    QRect genericLayoutItemRect(const QStyleOption *, const QWidget *) const;
+    QRect toolBoxTabContentsRect(const QStyleOption *) const;
 
     //@}
 
@@ -220,8 +216,7 @@ private:
                                   const QWidget *,
                                   OverrideAutoHideArrows overrideHideSubLine = OverrideAutoHideArrows::NoOverride,
                                   OverrideAutoHideArrows overrideHideAddLine = OverrideAutoHideArrows::NoOverride) const;
-    bool scrollBarAutoHideArrowsException(const QWidget *widget) const;
-    bool shouldAutoHideArrows(const QWidget *widget) const;
+    bool shouldAutoHideArrows() const;
     QRect dialSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
     QRect sliderSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
 
@@ -264,8 +259,6 @@ private:
     bool drawFrameFocusRectPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameMenuPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameGroupBoxPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
-    bool drawFrameTabWidgetPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
-    bool drawFrameTabBarBasePrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameWindowPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
 
     bool drawIndicatorArrowUpPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
@@ -306,8 +299,6 @@ private:
     bool drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
 
     bool drawIndicatorBranchPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
-    bool drawDockWidgetResizeHandlePrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
-    bool drawPanelStatusBarPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawWidgetPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
 
     //@}
@@ -325,7 +316,6 @@ private:
     bool drawToolButtonLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawCheckBoxLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawComboBoxLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
-    bool drawMenuBarEmptyAreaControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawMenuBarItemControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawMenuItemControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawProgressBarControl(const QStyleOption *, QPainter *, const QWidget *) const;
@@ -333,8 +323,6 @@ private:
     bool drawProgressBarGrooveControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawProgressBarLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawScrollBarSliderControl(const QStyleOption *, QPainter *, const QWidget *) const;
-    bool drawScrollBarAddLineControl(const QStyleOption *, QPainter *, const QWidget *) const;
-    bool drawScrollBarSubLineControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawShapedFrameControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFocusFrame(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawRubberBandControl(const QStyleOption *, QPainter *, const QWidget *) const;
@@ -374,9 +362,6 @@ private:
     /** needed to detect parent focus */
     const QWidget *scrollBarParent(const QWidget *) const;
 
-    //* returns true if given scrollbar arrow is animated
-    QColor scrollBarArrowColor(const QStyleOptionSlider *, const SubControl &, const QWidget *) const;
-
     //* scrollbar buttons
     enum ScrollBarButtonType {
         NoButton,
@@ -407,8 +392,7 @@ private:
     void drawMainWindow(QPainter *painter, const QMainWindow *mw, const bool drawWindowBackground) const;
     void drawDialog(QPainter *painter, const QDialog *dialog, const bool drawDialogBackground) const;
     void blurBehindTranslucentWindow(const QWidget *window) const;
-    void drawToolsAreaSeparator(QPainter *painter, const QWidget *w) const;
-    void drawToolsAreaBackgroundAndSeparator(QPainter *painter, const QWidget *w, const QRect &rect, const bool faintSeparator) const;
+    void drawToolsAreaBackground(QPainter *painter, const QWidget *w, const QRect &rect) const;
 
     //* create toolbar extension icon
     QIcon toolBarExtensionIcon(StandardPixmap, const QStyleOption *, const QWidget *) const;
@@ -417,7 +401,7 @@ private:
     QIcon titleBarButtonIcon(StandardPixmap, const QStyleOption *, const QWidget *) const;
 
     //* return true if option corresponds to QtQuick control
-    bool isQtQuickControl(const QStyleOption *, const QWidget *) const;
+    bool isQtQuickControl(const QStyleOption *) const;
 
     //@}
 
@@ -484,9 +468,6 @@ private:
     as well as proper mouse-hover
     */
     inline bool precedes(const QPoint &, const QRect &, const QStyleOption *) const;
-
-    //* return which arrow button is hit by point for scrollbar double buttons
-    inline QStyle::SubControl scrollBarHitTest(const QRect &, const QPoint &, const QStyleOption *) const;
 
     //! return true if one of the widget's parent inherits requested type
     inline bool hasParent(const QWidget *, const char *) const;
@@ -575,21 +556,6 @@ bool Style::precedes(const QPoint &point, const QRect &bound, const QStyleOption
 
     } else {
         return point.y() < bound.y();
-    }
-}
-
-//_________________________________________________________________________
-QStyle::SubControl Style::scrollBarHitTest(const QRect &rect, const QPoint &point, const QStyleOption *option) const
-{
-    if (option->state & QStyle::State_Horizontal) {
-        if (option->direction == Qt::LeftToRight) {
-            return point.x() < rect.center().x() ? QStyle::SC_ScrollBarSubLine : QStyle::SC_ScrollBarAddLine;
-        } else {
-            return point.x() > rect.center().x() ? QStyle::SC_ScrollBarSubLine : QStyle::SC_ScrollBarAddLine;
-        }
-
-    } else {
-        return point.y() < rect.center().y() ? QStyle::SC_ScrollBarSubLine : QStyle::SC_ScrollBarAddLine;
     }
 }
 

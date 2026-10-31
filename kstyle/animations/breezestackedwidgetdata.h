@@ -34,9 +34,6 @@ protected Q_SLOTS:
     //* animate
     bool animate() override;
 
-    //* finish animation
-    void finishAnimation();
-
     //* called when target is destroyed
     void targetDestroyed();
 

@@ -97,18 +97,6 @@ protected:
         return _transition;
     }
 
-    //* used to avoid recursion when grabbing widgets
-    void setRecursiveCheck(bool value)
-    {
-        _recursiveCheck = value;
-    }
-
-    //* used to avoid recursion when grabbing widgets
-    bool recursiveCheck() const
-    {
-        return _recursiveCheck;
-    }
-
 private:
     //* enability
     bool _enabled = true;

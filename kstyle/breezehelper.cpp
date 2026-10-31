@@ -217,46 +217,6 @@ QColor Helper::frameOutlineColor(const QPalette &palette, bool mouseOver, bool h
 }
 
 //____________________________________________________________________
-QColor Helper::focusOutlineColor(const QPalette &palette) const
-{
-    return KColorUtils::mix(focusColor(palette), palette.color(QPalette::WindowText), 0.15);
-}
-
-//____________________________________________________________________
-QColor Helper::hoverOutlineColor(const QPalette &palette) const
-{
-    return KColorUtils::mix(hoverColor(palette), palette.color(QPalette::WindowText), 0.15);
-}
-
-//____________________________________________________________________
-QColor Helper::buttonFocusOutlineColor(const QPalette &palette) const
-{
-    return KColorUtils::mix(buttonFocusColor(palette), palette.color(QPalette::ButtonText), 0.15);
-}
-
-//____________________________________________________________________
-QColor Helper::buttonHoverOutlineColor(const QPalette &palette) const
-{
-    return KColorUtils::mix(buttonHoverColor(palette), palette.color(QPalette::ButtonText), 0.15);
-}
-
-//____________________________________________________________________
-QColor Helper::sidePanelOutlineColor(const QPalette &palette, bool hasFocus, qreal opacity, AnimationMode mode) const
-{
-    QColor outline(palette.color(QPalette::Inactive, QPalette::Highlight));
-    const QColor &focus = palette.color(QPalette::Active, QPalette::Highlight);
-
-    if (mode == AnimationFocus) {
-        outline = KColorUtils::mix(outline, focus, opacity);
-
-    } else if (hasFocus) {
-        outline = focus;
-    }
-
-    return outline;
-}
-
-//____________________________________________________________________
 QColor Helper::frameBackgroundColor(const QPalette &palette, QPalette::ColorGroup group) const
 {
     return KColorUtils::mix(palette.color(group, QPalette::Window), palette.color(group, QPalette::Base), Metrics::Blend_Value);
@@ -413,17 +373,6 @@ QColor Helper::alphaColor(QColor color, qreal alpha) const
         color.setAlphaF(alpha * color.alphaF());
     }
     return color;
-}
-
-//______________________________________________________________________________
-void Helper::renderDebugFrame(QPainter *painter, const QRectF &rect) const
-{
-    painter->save();
-    painter->setRenderHints(QPainter::Antialiasing);
-    painter->setBrush(Qt::NoBrush);
-    painter->setPen(Qt::red);
-    painter->drawRect(strokedRect(rect));
-    painter->restore();
 }
 
 //______________________________________________________________________________
@@ -727,7 +676,6 @@ void Helper::renderButtonFrame(QPainter *painter,
     bool checked = stateProperties.value("checked");
     bool flat = stateProperties.value("flat");
     bool defaultButton = stateProperties.value("defaultButton");
-    bool hasNeutralHighlight = stateProperties.value("hasNeutralHighlight");
     bool isActiveWindow = stateProperties.value("isActiveWindow");
     const bool roundButton = stateProperties.value("roundButton");
     const bool squareButton = stateProperties.value("squareButton");
@@ -757,7 +705,6 @@ void Helper::renderButtonFrame(QPainter *painter,
     QRectF shadowedRect = this->shadowedRect(rect);
     QRectF frameRect = strokedRect(shadowedRect);
     // setting color group to work around KColorScheme feature
-    const QColor &highlightColor = palette.color(!enabled ? QPalette::Disabled : QPalette::Active, QPalette::Highlight);
     QBrush bgBrush;
     QBrush penBrush;
 
@@ -1085,47 +1032,6 @@ void Helper::renderDepthShelf(QPainter *painter, const QRectF &rect) const
 }
 
 //______________________________________________________________________________
-void Helper::renderToolBoxFrame(QPainter *painter, const QRectF &rect, int tabWidth, const QColor &outline) const
-{
-    if (!outline.isValid()) {
-        return;
-    }
-
-    // round radius
-    const qreal radius(frameRadius(PenWidth::Frame));
-    const QSizeF cornerSize(2 * radius, 2 * radius);
-
-    // if rect - tabwidth is even, need to increase tabWidth by 1 unit
-    // for anti aliasing
-    if (!((rect.toRect().width() - tabWidth) % 2)) {
-        ++tabWidth;
-    }
-
-    // adjust rect for antialiasing
-    QRectF baseRect(strokedRect(rect));
-
-    // create path
-    QPainterPath path;
-    path.moveTo(0, baseRect.height() - 1);
-    path.lineTo((baseRect.width() - tabWidth) / 2 - radius, baseRect.height() - 1);
-    path.arcTo(QRectF(QPointF((baseRect.width() - tabWidth) / 2 - 2 * radius, baseRect.height() - 1 - 2 * radius), cornerSize), 270, 90);
-    path.lineTo((baseRect.width() - tabWidth) / 2, radius);
-    path.arcTo(QRectF(QPointF((baseRect.width() - tabWidth) / 2, 0), cornerSize), 180, -90);
-    path.lineTo((baseRect.width() + tabWidth) / 2 - 1 - radius, 0);
-    path.arcTo(QRectF(QPointF((baseRect.width() + tabWidth) / 2 - 1 - 2 * radius, 0), cornerSize), 90, -90);
-    path.lineTo((baseRect.width() + tabWidth) / 2 - 1, baseRect.height() - 1 - radius);
-    path.arcTo(QRectF(QPointF((baseRect.width() + tabWidth) / 2 - 1, baseRect.height() - 1 - 2 * radius), cornerSize), 180, 90);
-    path.lineTo(baseRect.width() - 1, baseRect.height() - 1);
-
-    // render
-    painter->setRenderHints(QPainter::Antialiasing);
-    painter->setBrush(Qt::NoBrush);
-    painter->setPen(outline);
-    painter->translate(baseRect.topLeft());
-    painter->drawPath(path);
-}
-
-//______________________________________________________________________________
 void Helper::renderTabWidgetFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, Corners corners) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
@@ -1266,19 +1172,8 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderCheckBox(QPainter *painter,
-                            const QRectF &rect,
-                            const QPalette &palette,
-                            bool mouseOver,
-                            CheckBoxState state,
-                            CheckBoxState target,
-                            bool neutalHighlight,
-                            bool sunken,
-                            qreal animation,
-                            qreal hoverAnimation) const
+void Helper::renderCheckBox(QPainter *painter, const QRectF &rect, const QPalette &palette, CheckBoxState state, CheckBoxState target, qreal animation) const
 {
-    Q_UNUSED(sunken)
-
     painter->save();
 
     // setup painter
@@ -1440,18 +1335,8 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderRadioButton(QPainter *painter,
-                               const QRectF &rect,
-                               const QPalette &palette,
-                               bool mouseOver,
-                               RadioButtonState state,
-                               bool neutralHighlight,
-                               bool sunken,
-                               qreal animation,
-                               qreal animationHover) const
+void Helper::renderRadioButton(QPainter *painter, const QRectF &rect, const QPalette &palette, RadioButtonState state, qreal animation) const
 {
-    Q_UNUSED(sunken)
-
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
@@ -1487,7 +1372,7 @@ void Helper::renderRadioButton(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
+void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &fg) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1510,7 +1395,7 @@ void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QCo
 }
 
 //______________________________________________________________________________
-void Helper::renderDialGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg, qreal first, qreal last) const
+void Helper::renderDialGroove(QPainter *painter, const QRectF &rect, const QColor &fg, qreal first, qreal last) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1557,7 +1442,7 @@ void Helper::initSliderStyleOption(const QSlider *slider, QStyleOptionSlider *op
     // Can't fetch activeSubControls, because it's private API
 }
 
-// modified from https://github.com/qt/qtbase/blob/dev/src/widgets/widgets/qscrollbar.cpp for Klassy
+// After QScrollBar::initStyleOption in qtbase's qscrollbar.cpp.
 void Helper::initScrollBarStyleOption(const QScrollBar *scrollBar, QStyleOptionSlider *option) const
 {
     option->initFrom(scrollBar);
@@ -1704,7 +1589,7 @@ void Helper::renderProgressBarBusyContents(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderScrollBarHandle(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
+void Helper::renderScrollBarHandle(QPainter *painter, const QRectF &rect, const QColor &fg) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1783,15 +1668,11 @@ void Helper::renderTabBarTab(QPainter *painter,
     bool documentMode = stateProperties.value("documentMode");
     bool north = stateProperties.value("north");
     bool south = stateProperties.value("south");
-    bool west = stateProperties.value("west");
-    bool east = stateProperties.value("east");
     bool isFirst = stateProperties.value("isFirst");
     bool isRightOfSelected = stateProperties.value("isRightOfSelected");
     bool reverseLayout = stateProperties.value("reverseLayout");
     const bool hoverAnimated = hoverAnimation != AnimationData::OpacityInvalid;
     const bool pressedAnimated = pressedAnimation != AnimationData::OpacityInvalid;
-    bool isQtQuickControl = stateProperties.value("isQtQuickControl");
-    bool hasAlteredBackground = stateProperties.value("hasAlteredBackground");
 
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -2027,23 +1908,6 @@ void Helper::renderDecorationButton(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderRoundedRectShadow(QPainter *painter, const QRectF &rect, const QColor &color, qreal radius) const
-{
-    if (!color.isValid()) {
-        return;
-    }
-
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    qreal adjustment = 0.5 * PenWidth::Shadow; // Translate for the pen
-    QRectF shadowRect = rect.adjusted(adjustment, adjustment, -adjustment, adjustment);
-
-    painter->setPen(QPen(color, PenWidth::Shadow));
-    painter->setBrush(Qt::NoBrush);
-    painter->drawRoundedRect(shadowRect, radius, radius);
-}
-
-//______________________________________________________________________________
 void Helper::renderEllipseShadow(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     if (!color.isValid()) {
@@ -2158,13 +2022,12 @@ QMargins Helper::itemViewItemMargins(const QStyleOptionViewItem *option) const
         margins.setTop(Metrics::ItemView_FirstItemTopMarginHeight);
     }
 
-    // Klassy frame has one extra white pixel
+    // A framed view's border already spaces its items by one pixel.
     if (hasFrame) {
         margins -= {1, isFirst ? 1 : 0, 1, 0};
     }
 
-    // If a treeview wants to show the highlight separate for each column, always draw rounded borders
-    // if (tree && !tree->allColumnsShowFocus()) {
+    // A view that selects cells, not rows, rounds every cell.
     if (abstractItemView && abstractItemView->selectionBehavior() != QAbstractItemView::SelectRows) {
         return margins;
     }

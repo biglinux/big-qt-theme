@@ -20,10 +20,6 @@ namespace Big
 
 //________________________________________________
 bool TransitionWidget::_paintEnabled = true;
-bool TransitionWidget::paintEnabled()
-{
-    return _paintEnabled;
-}
 
 int TransitionWidget::_steps = 0;
 

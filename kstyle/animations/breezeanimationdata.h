@@ -87,8 +87,7 @@ protected:
         }
 #if BREEZE_HAVE_QTQUICK
         else if (auto item = qobject_cast<QQuickItem *>(_target)) {
-            // Note: Calling polish() instead of update() because that's where
-            // Klassy would repaint its image for texture.
+            // A Qt Quick item repaints its texture in polish(), not update().
             item->polish();
         }
 #endif

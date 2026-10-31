@@ -722,7 +722,7 @@ bool WindowManager::canDrag(QWidget *widget, QWidget *child, const QPoint &posit
             }
         }
 
-    } else if (itemView = qobject_cast<QAbstractItemView *>(widget->parentWidget())) {
+    } else if ((itemView = qobject_cast<QAbstractItemView *>(widget->parentWidget()))) {
         if (widget == itemView->viewport()) {
             // QAbstractItemView
             if (itemView->frameShape() != QFrame::NoFrame) {

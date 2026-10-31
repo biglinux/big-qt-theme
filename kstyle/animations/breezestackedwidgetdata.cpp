@@ -87,27 +87,6 @@ bool StackedWidgetData::animate()
 }
 
 //___________________________________________________________________
-void StackedWidgetData::finishAnimation()
-{
-    // disable updates on currentWidget
-    if (_target && _target.data()->currentWidget()) {
-        _target.data()->currentWidget()->setUpdatesEnabled(false);
-    }
-
-    // hide transition
-    transition().data()->hide();
-
-    // reenable updates and repaint
-    if (_target && _target.data()->currentWidget()) {
-        _target.data()->currentWidget()->setUpdatesEnabled(true);
-        _target.data()->currentWidget()->repaint();
-    }
-
-    // invalidate start widget
-    transition().data()->resetStartPixmap();
-}
-
-//___________________________________________________________________
 void StackedWidgetData::targetDestroyed()
 {
     setEnabled(false);

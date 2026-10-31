@@ -122,18 +122,6 @@ public:
         _startPixmap = pixmap;
     }
 
-    //* start
-    const QPixmap &startPixmap() const
-    {
-        return _startPixmap;
-    }
-
-    //* end
-    void resetEndPixmap()
-    {
-        setEndPixmap(QPixmap());
-    }
-
     //* end
     void setEndPixmap(QPixmap pixmap)
     {
@@ -145,12 +133,6 @@ public:
     const QPixmap &endPixmap() const
     {
         return _endPixmap;
-    }
-
-    //* current
-    const QPixmap &currentPixmap() const
-    {
-        return _currentPixmap;
     }
 
     //@}
@@ -180,9 +162,6 @@ public:
         }
         _animation.data()->start();
     }
-
-    //* true if paint is enabled
-    static bool paintEnabled();
 
 protected:
     //* generic event filter
