@@ -433,10 +433,66 @@ const QAbstractItemView *itemViewForWidget(const QWidget *widget)
     return nullptr;
 }
 
+//* What an item view is, for painting its cells. Cells are painted far more
+//* often than a view changes, so this is found once per view and forgotten
+//* when the view goes or a property on it changes (eventFilter()).
+enum class ItemViewKind {
+    Plain,
+    SidePanel,
+    CompletionBox,
+    Calendar,
+    IconList,
+};
+
+QHash<const QAbstractItemView *, ItemViewKind> &itemViewKinds()
+{
+    static QHash<const QAbstractItemView *, ItemViewKind> kinds;
+    return kinds;
+}
+
+ItemViewKind itemViewKind(const QAbstractItemView *itemView)
+{
+    auto &kinds = itemViewKinds();
+    if (const auto found = kinds.constFind(itemView); found != kinds.cend()) {
+        return *found;
+    }
+    ItemViewKind kind = ItemViewKind::Plain;
+    if (itemView->property(Big::PropertyNames::sidePanelView).toBool() || itemView->inherits("KFilePlacesView")) {
+        kind = ItemViewKind::SidePanel;
+    } else if (itemView->inherits("KCompletionBox")) {
+        kind = ItemViewKind::CompletionBox;
+    } else if (isCalendarViewWidget(itemView)) {
+        kind = ItemViewKind::Calendar;
+    } else if (const auto listView = qobject_cast<const QListView *>(itemView); listView && listView->viewMode() == QListView::IconMode) {
+        kind = ItemViewKind::IconList;
+    }
+    kinds.insert(itemView, kind);
+    QObject::connect(itemView, &QObject::destroyed, itemView, [itemView]() {
+        itemViewKinds().remove(itemView);
+    });
+    return kind;
+}
+
+void forgetItemViewKind(const QObject *object)
+{
+    if (const auto itemView = qobject_cast<const QAbstractItemView *>(object)) {
+        itemViewKinds().remove(itemView);
+    }
+}
+
+//* Whether a cell's widget is QCalendarWidget's day table.
+bool isCalendarCell(const QWidget *widget)
+{
+    if (const auto itemView = qobject_cast<const QAbstractItemView *>(widget)) {
+        return itemViewKind(itemView) == ItemViewKind::Calendar;
+    }
+    return isCalendarViewWidget(widget);
+}
+
 bool isCompletionBoxWidget(const QWidget *widget)
 {
     const auto itemView = itemViewForWidget(widget);
-    return itemView && itemView->inherits("KCompletionBox");
+    return itemView && itemViewKind(itemView) == ItemViewKind::CompletionBox;
 }
 
 bool isNavigationSidebarItem(const QWidget *widget, const QStyleOptionViewItem *option = nullptr)
@@ -448,19 +504,20 @@ bool isNavigationSidebarItem(const QWidget *widget, const QStyleOptionViewItem *
     if (!itemView) {
         return false;
     }
-    if (itemView->property(Big::PropertyNames::sidePanelView).toBool()) {
+    switch (itemViewKind(itemView)) {
+    case ItemViewKind::SidePanel:
         return true;
+    case ItemViewKind::IconList: {
+        // Some applications implement their preferences sidebar with a plain
+        // icon-mode QListView instead of KPageView. A full-width, single-column
+        // icon item has the same navigation semantics; grid/file views do not.
+        const auto listView = static_cast<const QListView *>(itemView);
+        return option && listView->model() && listView->model()->columnCount() == 1
+            && option->rect.width() >= listView->viewport()->width() - 2 * Big::AdwaitaMetrics::SelectionHorizontalInset;
     }
-    if (itemView->inherits("KFilePlacesView")) {
-        return true;
+    default:
+        return false;
     }
-
-    // Some applications implement their preferences sidebar with a plain
-    // icon-mode QListView instead of KPageView. A full-width, single-column
-    // icon item has the same navigation semantics; grid/file views do not.
-    const auto listView = qobject_cast<const QListView *>(itemView);
-    return option && listView && listView->viewMode() == QListView::IconMode && listView->model() && listView->model()->columnCount() == 1
-        && option->rect.width() >= listView->viewport()->width() - 2 * Big::AdwaitaMetrics::SelectionHorizontalInset;
 }
 
 bool isUrlNavigatorWidget(const QWidget *widget)
@@ -2132,7 +2189,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
         const auto viewOption = qstyleoption_cast<const QStyleOptionViewItem *>(option);
         if (viewOption) {
             QStyleOptionViewItem adjustedOption(*viewOption);
-            if (BigPrivate::isCalendarViewWidget(widget)) {
+            if (BigPrivate::isCalendarCell(widget)) {
                 BigPrivate::PainterStateSaver stateSaver(painter);
                 painter->fillRect(option->rect, option->palette.brush(QPalette::Base));
                 QRectF selectionRect(option->rect);
@@ -2183,7 +2240,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
         }
     }
 
-    if (element == CE_ItemViewItem && BigPrivate::isCalendarViewWidget(widget)) {
+    if (element == CE_ItemViewItem && BigPrivate::isCalendarCell(widget)) {
         const auto viewOption = qstyleoption_cast<const QStyleOptionViewItem *>(option);
         const auto calendar = BigPrivate::calendarForWidget(widget);
         if (BigPrivate::isCalendarCurrentDate(calendar, viewOption)) {
@@ -2568,6 +2625,10 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         }
     }
 #endif
+
+    if (event->type() == QEvent::DynamicPropertyChange) {
+        BigPrivate::forgetItemViewKind(object);
+    }
 
     if (object->isWidgetType()) {
         QWidget *widget = static_cast<QWidget *>(object);
@@ -5856,7 +5917,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const bool hasAlternateBackground(viewItemOption->features & QStyleOptionViewItem::Alternate);
 
     const bool hasDefaultCalendarHeader = viewItemOption->backgroundBrush.color() == palette.color(QPalette::AlternateBase);
-    if (BigPrivate::isCalendarViewWidget(widget) && viewItemOption->index.row() == 0 && hasDefaultCalendarHeader) {
+    if (BigPrivate::isCalendarCell(widget) && viewItemOption->index.row() == 0 && hasDefaultCalendarHeader) {
         painter->fillRect(rect, palette.brush(QPalette::Base));
         return true;
     }

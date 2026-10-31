@@ -462,8 +462,7 @@ void Renderer::renderMenuFrame(QPainter *painter,
             painter->setPen(Qt::NoPen);
         }
 
-        // render
-        painter->drawRoundedRect(frameRect, radius, radius);
+        paintRoundedFrame(painter, frameRect, AllCorners, radius, painter->brush(), painter->pen());
 
     } else {
         painter->setRenderHint(QPainter::Antialiasing, false);
