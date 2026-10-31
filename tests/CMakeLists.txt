@@ -46,6 +46,8 @@ add_style_contract_test(style-adwaita-compact adwaita-compact test_qt_adwaita_su
 add_style_contract_test(style-sidebar-current adwaita test_qt_adwaita_surfaces.py --sidebar-current-tint 20)
 add_style_contract_test(buttons-adwaita adwaita test_qt_adwaita_buttons.py)
 add_style_contract_test(buttons-adwaita-elevated adwaita-elevated test_qt_adwaita_buttons.py)
+add_style_contract_test(buttons-tonal adwaita test_qt_button_looks.py --buttons tonal)
+add_style_contract_test(buttons-moulded adwaita-elevated test_qt_button_looks.py --buttons moulded)
 add_style_contract_test(depth-adwaita adwaita test_qt_adwaita_depth.py)
 add_style_contract_test(depth-adwaita-elevated adwaita-elevated test_qt_adwaita_depth.py)
 add_style_contract_test(frames-adwaita adwaita test_qt_adwaita_frames.py)

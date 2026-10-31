@@ -543,6 +543,24 @@ bool isUrlNavigatorWidget(const QWidget *widget)
     return false;
 }
 
+//* A flat button of a toolbar or of a location bar: the tonal and moulded
+//* looks face it at rest, as GTK faces a header bar's buttons.
+bool isToolBarButton(const QStyleOption *option, const QWidget *widget)
+{
+    if (isUrlNavigatorWidget(widget)) {
+        return true;
+    }
+    if (!(option->state & QStyle::State_AutoRaise)) {
+        return false;
+    }
+    for (const QWidget *parent = widget ? widget->parentWidget() : nullptr; parent; parent = parent->parentWidget()) {
+        if (qobject_cast<const QToolBar *>(parent)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool isUrlNavigatorToggleButton(const QWidget *widget)
 {
     return widget && QString::fromLatin1(widget->metaObject()->className()).endsWith(QLatin1String("KUrlNavigatorToggleButton"));
@@ -797,6 +815,29 @@ QPalette defaultButtonPalette(const QPalette &palette)
         accent.setColor(group, QPalette::ButtonText, palette.color(group, QPalette::HighlightedText));
     }
     return accent;
+}
+
+//* A checked button under the tonal look is filled with the selection, as
+//* Renderer::renderButtonFrame draws it; its label and icons take the
+//* selection's text whichever role they are drawn in.
+QPalette checkedTonalButtonPalette(const QPalette &palette)
+{
+    QPalette checked(defaultButtonPalette(palette));
+    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        checked.setColor(group, QPalette::WindowText, palette.color(group, QPalette::HighlightedText));
+    }
+    return checked;
+}
+
+//* A flat toolbar button under the tonal look wears the button's face, and
+//* its label and icons the button's text.
+QPalette tonalToolBarButtonPalette(const QPalette &palette)
+{
+    QPalette tonal(palette);
+    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        tonal.setColor(group, QPalette::WindowText, palette.color(group, QPalette::ButtonText));
+    }
+    return tonal;
 }
 
 bool isDolphinStatusBarSpaceButton(const QWidget *widget)
@@ -3689,7 +3730,9 @@ QRect Style::pushButtonContentsRect(const QStyleOption *option, const QWidget *)
 {
     auto rect = insideMargin(option->rect, Metrics::Frame_FrameWidth);
     if (AdwaitaMetrics::functionalDepthEnabled()) {
-        rect.translate(0, AdwaitaMetrics::DepthContentVerticalOffset);
+        const auto buttonOption = qstyleoption_cast<const QStyleOptionButton *>(option);
+        const bool flat = buttonOption && (buttonOption->features & QStyleOptionButton::Flat);
+        rect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat));
     }
     return rect;
 }
@@ -4761,6 +4804,9 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
     size.rwidth() += Metrics::Button_ItemSpacing;
 
     size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight));
+    if (AdwaitaMetrics::functionalDepthEnabled()) {
+        size += AdwaitaMetrics::depthRoomGrowth(comboBoxOption->frame && !comboBoxOption->editable);
+    }
     return size;
 }
 
@@ -4955,6 +5001,9 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
     size = expandSize(size, Metrics::Frame_FrameWidth);
     const int minimumHeight = AdwaitaMetrics::functionalDepthEnabled() ? AdwaitaMetrics::DepthButtonHeight : AdwaitaMetrics::ControlHeight;
     size.setHeight(qMax(size.height(), minimumHeight));
+    if (AdwaitaMetrics::functionalDepthEnabled()) {
+        size += AdwaitaMetrics::depthRoomGrowth(!(buttonOption->features & QStyleOptionButton::Flat));
+    }
     return size;
 }
 
@@ -4994,6 +5043,9 @@ QSize Style::toolButtonSizeFromContents(const QStyleOption *option, const QSize 
         if (toolButtonOption->toolButtonStyle == Qt::ToolButtonIconOnly) {
             size.setWidth(qMax(size.width(), extent));
         }
+    }
+    if (AdwaitaMetrics::functionalDepthEnabled()) {
+        size += AdwaitaMetrics::depthRoomGrowth(!autoRaise);
     }
 
     return size;
@@ -5867,6 +5919,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
     stateProperties.roundButton = roundButton;
     stateProperties.squareButton = squareButton;
     stateProperties.compactToolBarButton = AdwaitaMetrics::isAdwaitaCompactMode() && widget && qobject_cast<const QToolBar *>(widget->parentWidget());
+    stateProperties.toolBarButton = BigPrivate::isToolBarButton(option, widget);
 
     const auto framePalette = BigPrivate::buttonFramePalette(option, widget);
     _renderer->renderButtonFrame(painter, baseRect, framePalette, stateProperties, bgAnimation, penAnimation, focusAnimation);
@@ -6336,6 +6389,7 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     stateProperties.checked = checked;
     stateProperties.flat = flat;
     stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
+    stateProperties.toolBarButton = BigPrivate::isToolBarButton(option, widget);
 
     _renderer->renderButtonFrame(painter, baseRect, option->palette, stateProperties, bgAnimation, penAnimation, focusAnimation);
 
@@ -6625,6 +6679,8 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     QPalette contentPalette(palette);
     if (!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) {
         contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
+    } else if (checked && AdwaitaMetrics::tonalButtons()) {
+        contentPalette = BigPrivate::checkedTonalButtonPalette(contentPalette);
     }
     if (useAdwaitaDisabledOpacity) {
         contentPalette.setCurrentColorGroup(QPalette::Active);
@@ -6827,9 +6883,15 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool sunken(state & (State_On | State_Sunken));
     const bool mouseOver(enabled && (option->state & State_MouseOver));
     const bool flat(state & State_AutoRaise);
+    const bool toolBarButton = BigPrivate::isToolBarButton(option, widget);
     const bool useAdwaitaDisabledOpacity = !enabled;
     BigPrivate::PainterStateSaver painterState(painter);
     QPalette contentPalette(option->palette);
+    if (checked && AdwaitaMetrics::tonalButtons()) {
+        contentPalette = BigPrivate::checkedTonalButtonPalette(contentPalette);
+    } else if (toolBarButton && AdwaitaMetrics::tonalButtons()) {
+        contentPalette = BigPrivate::tonalToolBarButtonPalette(contentPalette);
+    }
     if (useAdwaitaDisabledOpacity) {
         const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
         painter->setOpacity(painter->opacity() * disabledOpacity);
@@ -6839,7 +6901,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     // contents
     auto contentsRect(rect);
     if (AdwaitaMetrics::functionalDepthEnabled()) {
-        contentsRect.translate(0, AdwaitaMetrics::DepthContentVerticalOffset);
+        contentsRect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat || toolBarButton));
     }
 
     const auto menuStyle = BigPrivate::toolButtonMenuArrowStyle(option);
@@ -7085,7 +7147,7 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
     if (const auto cb = qstyleoption_cast<const QStyleOptionComboBox *>(option)) {
         auto editRect = proxy()->subControlRect(CC_ComboBox, cb, SC_ComboBoxEditField, widget);
         if (AdwaitaMetrics::functionalDepthEnabled()) {
-            editRect.translate(0, AdwaitaMetrics::DepthContentVerticalOffset);
+            editRect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat && !cb->editable));
         }
         painter->save();
         painter->setClipRect(editRect);

@@ -23,6 +23,12 @@
       <max>1</max>
     </entry>
 
+    <!-- Without relief, a button's face is the palette's opaque button colour
+         and a checked one the selection's, instead of a text overlay. -->
+    <entry name="ButtonTonal" type="Bool">
+      <default>false</default>
+    </entry>
+
     <!-- Elevated relief, as BigStyle derives it for the palette. Light is pure
          white and shade pure black, at these opacities in percent. -->
     <entry name="DepthEdgeLit" type="Bool">
@@ -82,6 +88,18 @@
     <entry name="DepthCastTone" type="Color">
       <label>Colour a raised control's shadow is cast in, the hue of its window</label>
       <default>0,0,0</default>
+    </entry>
+
+    <entry name="DepthMoulded" type="Bool">
+      <label>Whether a raised control is moulded from its plane, lit above left and shaded below right by the cast</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="DepthMouldLitAlpha" type="Int">
+      <label>Opacity of the light a moulded control throws up and to the left</label>
+      <default>0</default>
+      <min>0</min>
+      <max>100</max>
     </entry>
 
     <entry name="DepthWellTone" type="Color">

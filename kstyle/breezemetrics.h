@@ -12,6 +12,8 @@
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QMarginsF>
+#include <QSize>
 #include <QtGlobal>
 
 namespace Big
@@ -69,6 +71,9 @@ static constexpr qreal ButtonCheckedMix = 0.30;
 static constexpr qreal ButtonCheckedHoverMix = 0.35;
 static constexpr qreal ButtonCheckedPressedMix = 0.40;
 static constexpr qreal TabSelectedMix = ButtonFillMix;
+// A tonal button's label mixed into its opaque face.
+static constexpr qreal TonalHoverMix = 0.06;
+static constexpr qreal TonalPressedMix = 0.12;
 // A QStyle cannot paint outside the rectangle it is given, so a raised face
 // shrinks inside its widget to leave room for the cast below it.
 static constexpr qreal DepthShadowHorizontalInset = 2.0;
@@ -78,6 +83,10 @@ static constexpr qreal DepthShadowBottomInset = 5.0;
 static constexpr int DepthSweepReach = 44;
 static constexpr int DepthContentVerticalOffset = -1;
 static constexpr int DepthButtonHeight = 38;
+// A toolbar's moulded buttons keep the toolbar's height: their mould is at
+// most this short, so their face loses a pixel of height to it.
+static constexpr int ToolBarMouldOffset = 2;
+static constexpr int ToolBarMouldBlur = 4;
 static constexpr qreal DocumentTabSelectedMix = SelectedOverlayAlpha;
 static constexpr qreal ScrollBarGrooveAlpha = 0.10;
 static constexpr qreal ScrollBarHandleAlpha = 0.12;
@@ -168,6 +177,12 @@ inline bool &depthCache()
     return value;
 }
 
+inline bool &tonalButtonsCache()
+{
+    static bool value = false;
+    return value;
+}
+
 //* The elevated relief, opacities in 0-1.
 struct DepthRecipe {
     bool edgeLit = false;
@@ -179,6 +194,8 @@ struct DepthRecipe {
     int castOffset = 1;
     int castBlur = 2;
     QColor castTone = Qt::black;
+    bool moulded = false;
+    qreal mouldLitAlpha = 0;
     QColor wellTone = Qt::transparent;
     qreal faceLit = 0.12;
     qreal faceShade = 0.19;
@@ -230,6 +247,7 @@ inline void refreshConfigurationCache()
 {
     adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
     depthCache() = StyleConfigData::depthMode() != 0;
+    tonalButtonsCache() = StyleConfigData::buttonTonal() && StyleConfigData::depthMode() == 0;
     depthRecipeCache() = {
         .edgeLit = StyleConfigData::depthEdgeLit(),
         .edgeAlpha = StyleConfigData::depthEdgeAlpha() / 100.0,
@@ -240,6 +258,8 @@ inline void refreshConfigurationCache()
         .castOffset = StyleConfigData::depthCastOffset(),
         .castBlur = StyleConfigData::depthCastBlur(),
         .castTone = StyleConfigData::depthCastTone(),
+        .moulded = StyleConfigData::depthMoulded(),
+        .mouldLitAlpha = StyleConfigData::depthMouldLitAlpha() / 100.0,
         .wellTone = StyleConfigData::depthWellTone(),
         .faceLit = StyleConfigData::depthFaceLit() / 100.0,
         .faceShade = StyleConfigData::depthFaceShade() / 100.0,
@@ -277,6 +297,55 @@ inline bool functionalDepthEnabled()
 inline const DepthRecipe &depthRecipe()
 {
     return depthRecipeCache();
+}
+
+inline bool tonalButtons()
+{
+    return tonalButtonsCache();
+}
+
+inline bool mouldedDepth()
+{
+    return depthCache() && depthRecipeCache().moulded;
+}
+
+//* A moulded control's casts: how far each falls from the face and how soft it is.
+struct Mould {
+    int offset;
+    int blur;
+};
+
+inline Mould mould(bool toolBar)
+{
+    const auto &recipe = depthRecipeCache();
+    if (toolBar) {
+        return {qMin(recipe.castOffset, ToolBarMouldOffset), qMin(recipe.castBlur, ToolBarMouldBlur)};
+    }
+    return {recipe.castOffset, recipe.castBlur};
+}
+
+//* The room a face under depth leaves inside its widget. A raised moulded
+//* face is shaded on every side, as far as its cast reaches.
+inline QMarginsF depthRoom(bool raised, bool toolBar = false)
+{
+    if (raised && mouldedDepth()) {
+        const Mould cast = mould(toolBar);
+        const qreal reach = cast.offset + cast.blur / 2;
+        return QMarginsF(reach, reach, reach, reach);
+    }
+    return QMarginsF(DepthShadowHorizontalInset, DepthShadowTopInset, DepthShadowHorizontalInset, DepthShadowBottomInset);
+}
+
+//* How much a control grows past its plain depth size to keep its face's.
+inline QSize depthRoomGrowth(bool raised)
+{
+    const QMarginsF growth = depthRoom(raised) - depthRoom(false);
+    return QSize(qRound(growth.left() + growth.right()), qRound(growth.top() + growth.bottom()));
+}
+
+inline int depthContentVerticalOffset(bool raised)
+{
+    return raised && mouldedDepth() ? 0 : DepthContentVerticalOffset;
 }
 
 inline const LayoutRecipe &layoutRecipe()

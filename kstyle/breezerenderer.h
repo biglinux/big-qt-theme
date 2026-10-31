@@ -46,6 +46,9 @@ struct ButtonFrameState {
     bool linkedLeft = false;
     bool linkedRight = false;
     bool compactToolBarButton = false;
+    //* a flat button of a toolbar or a location bar, which the tonal and
+    //* moulded looks face at rest as GTK faces a header bar's
+    bool toolBarButton = false;
 };
 
 //* A tab's state, as the style found the tab.
@@ -228,6 +231,9 @@ public:
     void renderDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength = 1.0) const;
     void renderDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength = 1.0) const;
     void renderDepthRing(QPainter *, const QRectF &, Corners, qreal radius, qreal alpha) const;
+    //* the moulded relief: shadows thrown around a raised face, carved into a pressed one
+    void renderDepthMould(QPainter *, const QRectF &, Corners, qreal radius, AdwaitaMetrics::Mould, qreal strength = 1.0) const;
+    void renderDepthCarve(QPainter *, const QRectF &, Corners, qreal radius, AdwaitaMetrics::Mould, qreal strength = 1.0) const;
 
     //* a card of the floating or layers layout, AdwaitaMetrics::layoutRecipe():
     //* corners in outer are round to the layout's radius, the others to its
@@ -402,6 +408,8 @@ private:
     void paintDepthCast(QPainter *, const QRectF &, Corners, qreal radius, qreal strength) const;
     void paintDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength) const;
     void paintDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength) const;
+    void paintDepthMould(QPainter *, const QRectF &, Corners, qreal radius, AdwaitaMetrics::Mould, qreal strength) const;
+    void paintDepthCarve(QPainter *, const QRectF &, Corners, qreal radius, AdwaitaMetrics::Mould, qreal strength) const;
     //* a rounded rect's fill and outline, from the cache when both are plain
     void paintRoundedFrame(QPainter *, const QRectF &, Corners, qreal radius, const QBrush &fill, const QPen &outline) const;
     template<typename Paint>

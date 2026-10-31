@@ -529,6 +529,10 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const bool linkedLeft = stateProperties.linkedLeft;
     const bool linkedRight = stateProperties.linkedRight;
     const bool compactToolBarButton = stateProperties.compactToolBarButton;
+    const bool toolBarButton = flat && stateProperties.toolBarButton;
+    // A tonal button is opaque in the palette's button colour, and in the
+    // selection's when checked, a flat one too.
+    const bool tonal = AdwaitaMetrics::tonalButtons() && !defaultButton && (!flat || checked || toolBarButton);
 
     if (!enabled) {
         visualFocus = false;
@@ -545,7 +549,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
 
     // don't render background if flat and not hovered, down, checked, or given visual focus
     if (flat && !(hovered || down || checked || visualFocus) && bgAnimation == AnimationData::OpacityInvalid && penAnimation == AnimationData::OpacityInvalid
-        && focusProgress <= 0 && !AdwaitaMetrics::functionalDepthEnabled()) {
+        && focusProgress <= 0 && !AdwaitaMetrics::functionalDepthEnabled() && !tonal) {
         return;
     }
 
@@ -556,10 +560,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     QBrush penBrush;
 
     if (AdwaitaMetrics::functionalDepthEnabled()) {
-        shadowedRect = rect.adjusted(AdwaitaMetrics::DepthShadowHorizontalInset,
-                                     AdwaitaMetrics::DepthShadowTopInset,
-                                     -AdwaitaMetrics::DepthShadowHorizontalInset,
-                                     -AdwaitaMetrics::DepthShadowBottomInset);
+        shadowedRect = rect.marginsRemoved(AdwaitaMetrics::depthRoom(!flat || toolBarButton, toolBarButton));
     }
     if (linkedLeft) {
         shadowedRect.setLeft(rect.left());
@@ -571,8 +572,9 @@ void Renderer::renderButtonFrame(QPainter *painter,
     activePalette.setCurrentColorGroup(QPalette::Active);
     const QColor parentSurface = activePalette.window().color();
     const QColor parentTextColor = activePalette.windowText().color();
-    const QColor buttonColor = activePalette.button().color();
-    const QColor buttonTextColor = activePalette.buttonText().color();
+    const bool tonalChecked = tonal && checked;
+    const QColor buttonColor = tonalChecked ? activePalette.highlight().color() : activePalette.button().color();
+    const QColor buttonTextColor = tonalChecked ? activePalette.highlightedText().color() : activePalette.buttonText().color();
     const auto colorDifference = [](const QColor &left, const QColor &right) {
         return qAbs(left.red() - right.red()) + qAbs(left.green() - right.green()) + qAbs(left.blue() - right.blue());
     };
@@ -586,12 +588,22 @@ void Renderer::renderButtonFrame(QPainter *painter,
     // Under depth a plain button is an object above its plane and wears the
     // palette's button colour, which BigStyle sets lighter than the plane.
     const bool raisedFace = !flat && AdwaitaMetrics::functionalDepthEnabled();
+    // A moulded face is its plane, shaped by its shadows alone. A toolbar's
+    // keeps no face of its own, so the bar's light shows through it.
+    const bool moulded = AdwaitaMetrics::mouldedDepth();
+    const AdwaitaMetrics::Mould mould = AdwaitaMetrics::mould(toolBarButton);
+    const QColor faceColor = moulded && !opaqueSemanticButton ? parentSurface : buttonColor;
     painter->save();
     if (!enabled) {
         const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
         painter->setOpacity(painter->opacity() * disabledOpacity);
     }
-    if (flat) {
+    if (tonal) {
+        qreal overlayMix = AdwaitaMetrics::TonalHoverMix * hoverProgress;
+        overlayMix += (AdwaitaMetrics::TonalPressedMix - overlayMix) * pressedProgress;
+        bgBrush = KColorUtils::mix(buttonColor, buttonTextColor, overlayMix);
+        penBrush = alphaColor(focusColor(activePalette), focusProgress);
+    } else if (flat) {
         qreal overlayAlpha;
         if (checked) {
             overlayAlpha =
@@ -616,7 +628,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
             overlayMix += (AdwaitaMetrics::ButtonPressedMix - overlayMix) * pressedProgress;
         }
         if (opaqueSemanticButton || raisedFace) {
-            bgBrush = KColorUtils::mix(buttonColor, buttonTextColor, overlayMix);
+            bgBrush = KColorUtils::mix(faceColor, buttonTextColor, overlayMix);
         } else {
             bgBrush = alphaColor(buttonTextColor, overlayMix);
         }
@@ -626,7 +638,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const bool depth = AdwaitaMetrics::functionalDepthEnabled();
     if (!flat && focusProgress <= 0) {
         // Under depth the ring is part of the relief.
-        penBrush = depth ? QBrush(Qt::NoBrush) : QBrush(alphaColor(buttonTextColor, AdwaitaMetrics::ButtonBorderAlpha));
+        penBrush = depth || tonal ? QBrush(Qt::NoBrush) : QBrush(alphaColor(buttonTextColor, AdwaitaMetrics::ButtonBorderAlpha));
     }
 
     const qreal roundRadius = std::max(rect.width(), rect.height()) / 2;
@@ -649,13 +661,19 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const bool inset = down || checked;
     const qreal strength = enabled && isActiveWindow ? 1.0 : 0.5;
     // A flat button stands on a toolbar shelf, which is too shallow to cast onto.
-    if (depth && !inset && !flat && enabled && !linkedLeft && !linkedRight) {
+    // A moulded face is the colour of its plane, so its shadows are all that
+    // shows it, disabled or linked too.
+    if (moulded && !inset && (!flat || toolBarButton)) {
+        renderDepthMould(painter, frameRect, corners, radius, mould, strength);
+    } else if (depth && !inset && !flat && enabled && !linkedLeft && !linkedRight) {
         renderDepthCast(painter, frameRect, corners, radius, strength);
     }
     paintRoundedFrame(painter, frameRect, corners, radius, bgBrush, painter->pen());
-    if (depth && inset) {
+    if (moulded && inset) {
+        renderDepthCarve(painter, frameRect, corners, radius, mould, strength);
+    } else if (depth && inset) {
         renderDepthInset(painter, frameRect, corners, radius, true, strength);
-    } else if (depth) {
+    } else if (depth && !moulded) {
         renderDepthRaised(painter, frameRect, corners, radius, focusProgress <= 0, strength);
     }
     if (linkedRight) {
@@ -757,6 +775,46 @@ void Renderer::paintDepthCast(QPainter *painter, const QRectF &rect, Corners cor
     // A tight contact shadow and a wide ambient one with negative spread.
     paintCast(painter, rect, corners, radius, recipe.castOffset, qMax(1, recipe.castOffset), 0, castTone(qMax(0.02, contact / 3)));
     paintCast(painter, rect, corners, radius, recipe.castOffset + 1, recipe.castBlur + 4, -1, castTone(contact));
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Renderer::paintDepthMould(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, AdwaitaMetrics::Mould mould, qreal strength) const
+{
+    const auto &recipe = AdwaitaMetrics::depthRecipe();
+    QPainterPath outside;
+    outside.setFillRule(Qt::OddEvenFill);
+    outside.addRect(rect.adjusted(-16, -16, 16, 16));
+    outside.addPath(roundedPath(rect, corners, radius));
+
+    // Light from the top left: the control throws light up and to the left of
+    // it and its cast down and to the right, CSS `-o -o blur` and `o o blur`.
+    const int offset = mould.offset;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setClipPath(outside, Qt::IntersectClip);
+    paintCast(painter, rect.translated(-offset, 0), corners, radius, -offset, mould.blur, 0, lightTone(recipe.mouldLitAlpha * strength));
+    paintCast(painter, rect.translated(offset, 0), corners, radius, offset, mould.blur, 0, castTone(recipe.castAlpha * strength));
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Renderer::paintDepthCarve(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, AdwaitaMetrics::Mould mould, qreal strength) const
+{
+    // The mould turned inward: shade under the top left edge, light along the
+    // bottom right one, CSS `inset o o blur` and `inset -o -o blur`.
+    const auto &recipe = AdwaitaMetrics::depthRecipe();
+    const int offset = mould.offset;
+    if (offset <= 0) {
+        return;
+    }
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setClipPath(roundedPath(rect, corners, radius), Qt::IntersectClip);
+    paintInsetShadow(painter, rect, corners, radius, QPointF(offset, offset), mould.blur, castTone(recipe.castAlpha * strength));
+    paintInsetShadow(painter, rect, corners, radius, QPointF(-offset, -offset), mould.blur, lightTone(recipe.mouldLitAlpha * strength));
     painter->restore();
 }
 
@@ -1000,6 +1058,24 @@ void Renderer::renderDepthCast(QPainter *painter, const QRectF &rect, Corners co
     const QString key = QStringLiteral("cast %1 %2 %3").arg(int(corners)).arg(radius).arg(strength);
     paintCached(painter, rect, radius, 16, key, [&](QPainter *target, const QRectF &face) {
         paintDepthCast(target, face, corners, radius, strength);
+    });
+}
+
+//______________________________________________________________________________
+void Renderer::renderDepthMould(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, AdwaitaMetrics::Mould mould, qreal strength) const
+{
+    const QString key = QStringLiteral("mould %1 %2 %3 %4 %5").arg(int(corners)).arg(radius).arg(strength).arg(mould.offset).arg(mould.blur);
+    paintCached(painter, rect, radius, 16, key, [&](QPainter *target, const QRectF &face) {
+        paintDepthMould(target, face, corners, radius, mould, strength);
+    });
+}
+
+//______________________________________________________________________________
+void Renderer::renderDepthCarve(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, AdwaitaMetrics::Mould mould, qreal strength) const
+{
+    const QString key = QStringLiteral("carve %1 %2 %3 %4 %5").arg(int(corners)).arg(radius).arg(strength).arg(mould.offset).arg(mould.blur);
+    paintCached(painter, rect, radius, 1, key, [&](QPainter *target, const QRectF &face) {
+        paintDepthCarve(target, face, corners, radius, mould, strength);
     });
 }
 
