@@ -17,14 +17,14 @@
 #include <KDecoration3/DecorationShadow>
 #include <KDecoration3/ScaleHelpers>
 
-#include <KColorUtils>
 #include <KConfigGroup>
 #include <KPluginFactory>
 #include <KSharedConfig>
 
-#include <QDBusConnection>
 #include <QPainter>
+
 #include <QTimer>
+#include <cmath>
 
 K_PLUGIN_FACTORY_WITH_JSON(BigDecoFactory, "breeze.json", registerPlugin<Big::Decoration>(); registerPlugin<Big::Button>();)
 
@@ -79,9 +79,7 @@ Decoration::~Decoration()
 
 qreal Decoration::barHeight() const
 {
-    // A title in a large font gets a taller bar rather than a clipped one.
-    const qreal text = QFontMetricsF(settings()->font()).height() + 2 * BarPad;
-    return KDecoration3::snapToPixelGrid(std::max(BarHeight, text), window()->nextScale());
+    return m_barHeight;
 }
 
 qreal Decoration::buttonCircle() const
@@ -100,7 +98,7 @@ int Decoration::titleBarAlpha() const
         return 255;
     }
     const int percent = window()->isActive() ? m_internalSettings->titleBarOpacityActive() : m_internalSettings->titleBarOpacityInactive();
-    return std::clamp(percent, 0, 100) * 255 / 100;
+    return percent * 255 / 100;
 }
 
 QColor Decoration::titleBarColor() const
@@ -132,14 +130,8 @@ bool Decoration::isBottomEdge() const
 
 bool Decoration::init()
 {
-    // BigStyle announces its changes the way KDE's own settings do.
-    QDBusConnection::sessionBus().connect(QString(),
-                                          QStringLiteral("/KGlobalSettings"),
-                                          QStringLiteral("org.kde.KGlobalSettings"),
-                                          QStringLiteral("notifyChange"),
-                                          this,
-                                          SLOT(reconfigure()));
-
+    // Settings reach the decoration when KWin reconfigures, which BigStyle
+    // asks for after writing them.
     reconfigure();
     updateTitleBar();
 
@@ -155,7 +147,10 @@ bool Decoration::init()
     connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, [this]() {
         recalculateBorders();
         updateTranslucency();
-        updateShadow();
+        update();
+    });
+    connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this, [this]() {
+        updateTranslucency();
         update();
     });
     connect(c, &KDecoration3::DecoratedWindow::captionChanged, this, [this]() {
@@ -167,13 +162,14 @@ bool Decoration::init()
     connect(c, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::recalculateBorders);
     connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateTranslucency);
     connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateTitleBar);
+    connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateTranslucency);
     connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateButtonsGeometry);
     connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateButtonsGeometry);
     connect(c, &KDecoration3::DecoratedWindow::nextScaleChanged, this, &Decoration::recalculateBorders);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTitleBar);
+    connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTranslucency);
 
     createButtons();
-    updateShadow();
     return true;
 }
 
@@ -183,18 +179,21 @@ void Decoration::reconfigure()
     m_cornerRadius = m_internalSettings->windowCornerRadius();
 
     const KConfigGroup kde(KSharedConfig::openConfig(), QStringLiteral("KDE"));
-    m_animationDuration = 150 * kde.readEntry("AnimationDurationFactor", 1.0);
+    const qreal factor = kde.readEntry("AnimationDurationFactor", 1.0);
+    m_animationDuration = std::isfinite(factor) ? 150 * std::clamp(factor, 0.0, 10.0) : 150;
 
     recalculateBorders();
     updateTranslucency();
-    updateShadow();
     update();
 }
 
 void Decoration::recalculateBorders()
 {
     const qreal scale = window()->nextScale();
-    setBorders(QMarginsF(0, barHeight(), 0, 0));
+    // A title in a large font gets a taller bar rather than a clipped one.
+    const qreal text = QFontMetricsF(settings()->font()).height() + 2 * BarPad;
+    m_barHeight = KDecoration3::snapToPixelGrid(std::max(BarHeight, text), scale);
+    setBorders(QMarginsF(0, m_barHeight, 0, 0));
 
     // A frame with no sides still resizes from where its sides would be.
     const qreal reach = KDecoration3::snapToPixelGrid(ResizeReach, scale);
@@ -213,7 +212,7 @@ void Decoration::recalculateBorders()
         setBorderOutline(KDecoration3::BorderOutline());
     } else {
         QColor color = m_internalSettings->windowOutlineCustomColor(state);
-        color.setAlphaF(std::clamp(m_internalSettings->windowOutlineCustomColorOpacity(state), 0, 100) / 100.0);
+        color.setAlphaF(m_internalSettings->windowOutlineCustomColorOpacity(state) / 100.0);
         const qreal thickness = std::max(KDecoration3::pixelSize(scale), KDecoration3::snapToPixelGrid(m_internalSettings->windowOutlineThickness(), scale));
         setBorderOutline(KDecoration3::BorderOutline(thickness, color, corners));
     }
@@ -267,9 +266,6 @@ void Decoration::updateButtonsGeometry()
 
 void Decoration::paint(QPainter *painter, const QRectF &repaintRegion)
 {
-    if (!window()->isShaded()) {
-        painter->fillRect(rect(), Qt::transparent);
-    }
     paintTitleBar(painter, repaintRegion);
 }
 
@@ -334,7 +330,9 @@ QPair<QRectF, Qt::Alignment> Decoration::captionRect() const
 
 void Decoration::updateShadow()
 {
-    const qreal radius = isMaximized() ? 0 : m_cornerRadius;
+    // One radius for every window: a maximized window's shadow is off screen,
+    // and two radii would rebuild the shared shadows on every focus change.
+    const qreal radius = m_cornerRadius;
     if (g_shadowRadius != radius) {
         g_shadow.reset();
         g_shadowInactive.reset();

@@ -15,8 +15,6 @@
 #include <KDecoration3/Decoration>
 #include <KDecoration3/DecorationSettings>
 
-#include <QVariantAnimation>
-
 namespace KDecoration3
 {
 class DecorationButtonGroup;
@@ -88,6 +86,7 @@ private:
     KDecoration3::DecorationButtonGroup *m_rightButtons = nullptr;
     qreal m_animationDuration = 0;
     qreal m_cornerRadius = 0;
+    qreal m_barHeight = 0;
 };
 
 } // namespace Big

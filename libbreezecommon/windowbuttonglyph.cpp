@@ -12,6 +12,9 @@
 #include <QPainter>
 #include <QPainterPath>
 
+#include <map>
+#include <tuple>
+
 namespace Big
 {
 namespace
@@ -42,6 +45,38 @@ QString themeIconName(DecorationButtonType type, bool checked)
     default:
         return QString();
     }
+}
+
+//* The theme's symbolic icon as a mask in color, null when the theme has
+//* none. Buttons repaint on every hover frame, so tinted images are kept,
+//* keyed by the theme's name among the rest.
+QImage tintedThemeIcon(const QString &name, const QSize &size, qreal ratio, const QColor &color)
+{
+    using Key = std::tuple<QString, QString, int, int, qreal, QRgb>;
+    thread_local std::map<Key, QImage> cache;
+    const Key key{QIcon::themeName(), name, size.width(), size.height(), ratio, color.rgba()};
+    if (const auto found = cache.find(key); found != cache.end()) {
+        return found->second;
+    }
+    QImage mask;
+    if (QIcon::hasThemeIcon(name)) {
+        const QIcon icon = QIcon::fromTheme(name);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        mask = icon.pixmap(size, ratio).toImage();
+#else
+        mask = icon.pixmap(size * ratio).toImage();
+#endif
+        mask.setDevicePixelRatio(ratio);
+        QPainter tinter(&mask);
+        tinter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        tinter.fillRect(mask.rect(), color);
+    }
+    // Sizes, colours and themes change rarely; a bound keeps an odd sequence of them from growing it.
+    if (cache.size() >= 64) {
+        cache.clear();
+    }
+    cache.emplace(key, mask);
+    return mask;
 }
 
 //* Breeze's glyphs, drawn in an 18 by 18 square inside a 20 by 20 box.
@@ -121,23 +156,12 @@ void paintBreezeGlyph(QPainter *painter, const QRectF &box, DecorationButtonType
 
 void paintWindowButtonGlyph(QPainter *painter, const QRectF &box, DecorationButtonType type, bool checked, const QColor &color)
 {
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    const QString name = themeIconName(type, checked);
+    const QImage mask = name.isEmpty() ? QImage() : tintedThemeIcon(name, box.size().toSize(), ratio, color);
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
-    const QString name = themeIconName(type, checked);
-    const QIcon icon = name.isEmpty() || !QIcon::hasThemeIcon(name) ? QIcon() : QIcon::fromTheme(name);
-    if (!icon.isNull()) {
-        // A symbolic icon is a mask: its own colours are replaced by color.
-        const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        QImage mask = icon.pixmap(box.size().toSize(), ratio).toImage();
-#else
-        QImage mask = icon.pixmap((box.size() * ratio).toSize()).toImage();
-#endif
-        mask.setDevicePixelRatio(ratio);
-        QPainter tinter(&mask);
-        tinter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        tinter.fillRect(mask.rect(), color);
-        tinter.end();
+    if (!mask.isNull()) {
         painter->drawImage(box, mask);
     } else {
         paintBreezeGlyph(painter, box, type, checked, color);

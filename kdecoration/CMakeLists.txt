@@ -14,10 +14,8 @@ set_target_properties(bigqtthemedecoration PROPERTIES
 target_link_libraries(bigqtthemedecoration
     PRIVATE
         bigqtthemecommon6
-        Qt6::DBus
         KF6::ConfigGui
         KF6::CoreAddons
-        KF6::IconThemes
         KDecoration3::KDecoration
 )
 
