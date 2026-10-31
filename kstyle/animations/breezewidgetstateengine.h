@@ -12,7 +12,8 @@
 #include "breezewidgetstatedata.h"
 
 #include <QHash>
-#include <QSet>
+
+#include <optional>
 
 namespace Big
 {
@@ -152,8 +153,7 @@ public Q_SLOTS:
         if (_visualFocusData.unregisterWidget(object)) {
             found = true;
         }
-        _lazyModes.remove(object);
-        _lazyVisualFocus.remove(object);
+        _lazy.remove(object);
         return found;
     }
 
@@ -165,6 +165,10 @@ protected:
     //* returns data map associated to animation mode
     DataMap<WidgetStateData> &dataMap(AnimationMode);
 
+    //* records a state of a widget without data; returns the state a change
+    //* starts from when it needs data
+    std::optional<bool> changedFrom(const QObject *, quint8 bit, bool value);
+
 private:
     //* maps
     DataMap<WidgetStateData> _hoverData;
@@ -172,8 +176,14 @@ private:
     DataMap<WidgetStateData> _pressedData;
     DataMap<WidgetStateData> _visualFocusData;
 
-    //* registered widgets whose data is made on their first change
-    QHash<const QObject *, AnimationModes> _lazyModes;
-    QSet<const QObject *> _lazyVisualFocus;
+    //* a registered widget's states until they change, one bit per
+    //* AnimationMode and VisualFocus
+    struct Lazy {
+        quint8 registered = 0;
+        quint8 seen = 0;
+        quint8 on = 0;
+    };
+    static constexpr quint8 VisualFocus = 0x10;
+    QHash<const QObject *, Lazy> _lazy;
 };
 }

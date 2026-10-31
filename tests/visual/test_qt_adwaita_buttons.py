@@ -11,8 +11,10 @@ import unittest
 
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QDialogButtonBox,
     QPushButton,
@@ -21,6 +23,7 @@ from PyQt6.QtWidgets import (
     QStyleOptionComboBox,
     QStyleOptionToolButton,
     QToolButton,
+    QWidget,
 )
 
 
@@ -411,6 +414,37 @@ class AdwaitaButtonTest(unittest.TestCase):
         for upper, lower in zip(profile, profile[1:]):
             self.assertGreaterEqual(upper + 0.5, lower)
         self.assertLess(profile[-1], 2)
+
+    def test_first_hover_fades_in(self) -> None:
+        button = QPushButton("Hover")
+        button.resize(120, 40)
+        button.show()
+        QTest.qWait(50)
+        idle = button.grab().toImage()
+
+        button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, True)
+        first = button.grab().toImage()
+        QTest.qWait(600)
+        hovered = button.grab().toImage()
+        button.close()
+
+        change = image_distance(idle, hovered)
+        self.assertGreater(change, 0)
+        self.assertLess(image_distance(idle, first), change / 2)
+
+    def test_checked_box_shows_at_once(self) -> None:
+        def first_frame(animated: bool) -> QImage:
+            page = QWidget()
+            box = QCheckBox("Checked", page)
+            box.setChecked(True)
+            box.setProperty("_kde_no_animations", not animated)
+            page.resize(120, 40)
+            page.show()
+            image = page.grab().toImage()
+            page.close()
+            return image
+
+        self.assertEqual(image_distance(first_frame(True), first_frame(False)), 0)
 
 
 if __name__ == "__main__":

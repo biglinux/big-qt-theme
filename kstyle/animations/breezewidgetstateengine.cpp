@@ -15,10 +15,10 @@ bool WidgetStateEngine::registerWidget(QObject *target, AnimationModes modes)
     if (!target) {
         return false;
     }
-    // Hover, focus and press animations are made on the widget's first change
-    // of state (updateState()): most widgets never change.
+    // Animations are made on the first change of state (updateState()):
+    // most widgets never change.
     if (modes) {
-        _lazyModes[target] |= modes;
+        _lazy[target].registered |= quint8(modes);
     }
 
     // connect destruction signal
@@ -33,7 +33,7 @@ bool WidgetStateEngine::registerVisualFocus(QObject *target)
     if (!target) {
         return false;
     }
-    _lazyVisualFocus.insert(target);
+    _lazy[target].registered |= VisualFocus;
     connect(target, &QObject::destroyed, this, &WidgetStateEngine::unregisterWidget, Qt::UniqueConnection);
     return true;
 }
@@ -43,12 +43,11 @@ bool WidgetStateEngine::updateState(const QObject *object, AnimationMode mode, b
 {
     DataMap<WidgetStateData>::Value data(WidgetStateEngine::data(object, mode));
     if (!data) {
-        // Nothing to animate until the state first turns on.
-        const auto lazy = _lazyModes.constFind(object);
-        if (!value || lazy == _lazyModes.cend() || !(*lazy & mode) || !enabled()) {
+        const auto previous = changedFrom(object, quint8(mode), value);
+        if (!previous) {
             return false;
         }
-        data = new WidgetStateData(this, const_cast<QObject *>(object), duration());
+        data = new WidgetStateData(this, const_cast<QObject *>(object), duration(), *previous);
         dataMap(mode).insert(object, data, enabled());
     }
     return data.data()->updateState(value);
@@ -59,13 +58,33 @@ bool WidgetStateEngine::updateVisualFocus(const QObject *object, bool value)
 {
     auto data = _visualFocusData.find(object).data();
     if (!data) {
-        if (!value || !_lazyVisualFocus.contains(object) || !enabled()) {
+        const auto previous = changedFrom(object, VisualFocus, value);
+        if (!previous) {
             return false;
         }
-        data = new WidgetStateData(this, const_cast<QObject *>(object), duration());
+        data = new WidgetStateData(this, const_cast<QObject *>(object), duration(), *previous);
         _visualFocusData.insert(object, data, enabled());
     }
     return data->updateState(value);
+}
+
+//____________________________________________________________
+std::optional<bool> WidgetStateEngine::changedFrom(const QObject *object, quint8 bit, bool value)
+{
+    const auto lazy = _lazy.find(object);
+    if (lazy == _lazy.end() || !(lazy->registered & bit) || !enabled()) {
+        return std::nullopt;
+    }
+    // The first state seen is drawn at once, as WidgetStateData records it:
+    // a widget shown checked or focused does not fade in.
+    const bool seen = lazy->seen & bit;
+    const bool previous = lazy->on & bit;
+    lazy->seen |= bit;
+    lazy->on = value ? lazy->on | bit : lazy->on & ~bit;
+    if (!seen || previous == value) {
+        return std::nullopt;
+    }
+    return previous;
 }
 
 //____________________________________________________________

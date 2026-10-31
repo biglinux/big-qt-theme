@@ -8,6 +8,8 @@
 
 #include "breezegenericdata.h"
 
+#include <optional>
+
 namespace Big
 {
 
@@ -17,11 +19,11 @@ class WidgetStateData : public GenericData
     Q_OBJECT
 
 public:
-    //* constructor
-    WidgetStateData(QObject *parent, QObject *target, int duration, bool state = false)
+    //* constructor; without a state, the first update only records one
+    WidgetStateData(QObject *parent, QObject *target, int duration, std::optional<bool> state = std::nullopt)
         : GenericData(parent, target, duration)
-        , _initialized(false)
-        , _state(state)
+        , _initialized(state.has_value())
+        , _state(state.value_or(false))
     {
     }
 
