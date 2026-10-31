@@ -5536,9 +5536,7 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     bool down = option->state & QStyle::State_Sunken;
     bool checked = option->state & QStyle::State_On;
     bool flat = false;
-    bool hasMenu = false;
     bool defaultButton = false;
-    bool hasNeutralHighlight = hasHighlightNeutral(widget, option);
     bool roundButton = widget ? widget->property(PropertyNames::roundButton).toBool() : false;
     if (!roundButton && option->styleObject) {
         roundButton = option->styleObject->property(PropertyNames::roundButton).toBool();
@@ -5549,9 +5547,10 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     bool linkedRight = false;
     if (widget && widget->parentWidget()) {
         const QRect geometry = widget->geometry();
-        const auto siblings = widget->parentWidget()->findChildren<QAbstractButton *>(QString(), Qt::FindDirectChildrenOnly);
-        for (const auto sibling : siblings) {
-            if (sibling == widget || !sibling->isVisible()) {
+        // The parent's own child list: a paint allocates nothing for it.
+        for (QObject *child : widget->parentWidget()->children()) {
+            const auto sibling = qobject_cast<QAbstractButton *>(child);
+            if (!sibling || sibling == widget || !sibling->isVisible()) {
                 continue;
             }
             const QRect siblingGeometry = sibling->geometry();
@@ -5567,7 +5566,6 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     const auto buttonOption = qstyleoption_cast<const QStyleOptionButton *>(option);
     if (buttonOption) {
         flat = buttonOption->features & QStyleOptionButton::Flat;
-        hasMenu = buttonOption->features & QStyleOptionButton::HasMenu;
         defaultButton = bool(buttonOption->features & QStyleOptionButton::DefaultButton);
     }
 
@@ -5580,20 +5578,18 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     qreal penAnimation = _animations->widgetStateEngine().opacity(animationTarget, AnimationHover);
     const qreal focusAnimation = _animations->widgetStateEngine().visualFocusOpacity(animationTarget);
 
-    QHash<QByteArray, bool> stateProperties;
-    stateProperties["enabled"] = enabled;
-    stateProperties["visualFocus"] = visualFocus;
-    stateProperties["hovered"] = hovered;
-    stateProperties["down"] = down;
-    stateProperties["checked"] = checked;
-    stateProperties["flat"] = flat;
-    stateProperties["hasMenu"] = hasMenu;
-    stateProperties["defaultButton"] = defaultButton;
-    stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
-    stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
-    stateProperties["roundButton"] = roundButton;
-    stateProperties["linkedLeft"] = linkedLeft;
-    stateProperties["linkedRight"] = linkedRight;
+    ButtonFrameState stateProperties;
+    stateProperties.enabled = enabled;
+    stateProperties.visualFocus = visualFocus;
+    stateProperties.hovered = hovered;
+    stateProperties.down = down;
+    stateProperties.checked = checked;
+    stateProperties.flat = flat;
+    stateProperties.defaultButton = defaultButton;
+    stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
+    stateProperties.roundButton = roundButton;
+    stateProperties.linkedLeft = linkedLeft;
+    stateProperties.linkedRight = linkedRight;
 
     auto framePalette = BigPrivate::buttonFramePalette(option, isQuickControl ? nullptr : widget);
     if (defaultButton && !flat) {
@@ -5623,7 +5619,6 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
     if (flat && BigPrivate::isDolphinStatusBarSpaceButton(widget) && !hovered && !down && !checked && !visualFocus) {
         return true;
     }
-    bool hasNeutralHighlight = hasHighlightNeutral(widget, option);
     const bool squareButton = BigPrivate::isCalendarNavigationButton(widget);
     bool roundButton = widget && widget->property(PropertyNames::roundButton).toBool();
     if (!roundButton && option->styleObject) {
@@ -5650,18 +5645,17 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
         baseRect = visualRect(option, baseRect);
     }
 
-    QHash<QByteArray, bool> stateProperties;
-    stateProperties["enabled"] = enabled;
-    stateProperties["visualFocus"] = visualFocus;
-    stateProperties["hovered"] = hovered;
-    stateProperties["down"] = down;
-    stateProperties["checked"] = checked;
-    stateProperties["flat"] = flat;
-    stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
-    stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
-    stateProperties["roundButton"] = roundButton;
-    stateProperties["squareButton"] = squareButton;
-    stateProperties["compactToolBarButton"] = AdwaitaMetrics::isAdwaitaCompactMode() && widget && qobject_cast<const QToolBar *>(widget->parentWidget());
+    ButtonFrameState stateProperties;
+    stateProperties.enabled = enabled;
+    stateProperties.visualFocus = visualFocus;
+    stateProperties.hovered = hovered;
+    stateProperties.down = down;
+    stateProperties.checked = checked;
+    stateProperties.flat = flat;
+    stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
+    stateProperties.roundButton = roundButton;
+    stateProperties.squareButton = squareButton;
+    stateProperties.compactToolBarButton = AdwaitaMetrics::isAdwaitaCompactMode() && widget && qobject_cast<const QToolBar *>(widget->parentWidget());
 
     const auto framePalette = BigPrivate::buttonFramePalette(option, widget);
     _helper->renderButtonFrame(painter, baseRect, framePalette, stateProperties, bgAnimation, penAnimation, focusAnimation);
@@ -6105,7 +6099,6 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     bool down = option->state & QStyle::State_Sunken;
     bool checked = option->state & QStyle::State_On;
     bool flat = option->state & QStyle::State_AutoRaise;
-    bool hasNeutralHighlight = hasHighlightNeutral(widget, option);
 
     // update animation state
     // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
@@ -6123,15 +6116,14 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     baseRect.adjust(-Metrics::Frame_FrameRadius - qRound(PenWidth::Shadow), 0, 0, 0);
     baseRect = visualRect(option, baseRect);
 
-    QHash<QByteArray, bool> stateProperties;
-    stateProperties["enabled"] = enabled;
-    stateProperties["visualFocus"] = visualFocus;
-    stateProperties["hovered"] = hovered;
-    stateProperties["down"] = down;
-    stateProperties["checked"] = checked;
-    stateProperties["flat"] = flat;
-    stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
-    stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
+    ButtonFrameState stateProperties;
+    stateProperties.enabled = enabled;
+    stateProperties.visualFocus = visualFocus;
+    stateProperties.hovered = hovered;
+    stateProperties.down = down;
+    stateProperties.checked = checked;
+    stateProperties.flat = flat;
+    stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
 
     _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, bgAnimation, penAnimation, focusAnimation);
 
@@ -6592,14 +6584,13 @@ bool Style::drawIconButtonControl(const QStyleOption *option, QPainter *painter,
     const qreal penAnimation = _animations->widgetStateEngine().opacity(widget, AnimationHover);
     const qreal focusAnimation = _animations->widgetStateEngine().visualFocusOpacity(widget);
 
-    const QHash<QByteArray, bool> stateProperties{
-        {"enabled", enabled},
-        {"visualFocus", visualFocus},
-        {"hovered", hovered},
-        {"down", down},
-        {"isActiveWindow", widget ? widget->isActiveWindow() : true},
-        {"roundButton", true},
-    };
+    ButtonFrameState stateProperties;
+    stateProperties.enabled = enabled;
+    stateProperties.visualFocus = visualFocus;
+    stateProperties.hovered = hovered;
+    stateProperties.down = down;
+    stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
+    stateProperties.roundButton = true;
 
     _helper->renderButtonFrame(painter, overlayOption.rect, overlayOption.palette, stateProperties, bgAnimation, penAnimation, focusAnimation);
 
@@ -7940,8 +7931,6 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
     const bool selected = option->state & State_Selected;
     const bool north = tabOption->shape == QTabBar::RoundedNorth || tabOption->shape == QTabBar::TriangularNorth;
     const bool south = tabOption->shape == QTabBar::RoundedSouth || tabOption->shape == QTabBar::TriangularSouth;
-    const bool west = tabOption->shape == QTabBar::RoundedWest || tabOption->shape == QTabBar::TriangularWest;
-    const bool east = tabOption->shape == QTabBar::RoundedEast || tabOption->shape == QTabBar::TriangularEast;
 
     // check if tab is being dragged
     const bool isDragged(widget && selected && painter->device() != widget);
@@ -8112,22 +8101,18 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         break;
     }
 
-    QHash<QByteArray, bool> stateProperties;
-    stateProperties["enabled"] = enabled;
-    stateProperties["visualFocus"] = visualFocus;
-    stateProperties["hovered"] = hovered;
-    stateProperties["down"] = down;
-    stateProperties["selected"] = selected;
-    stateProperties["documentMode"] = documentMode;
-    stateProperties["north"] = north;
-    stateProperties["south"] = south;
-    stateProperties["west"] = west;
-    stateProperties["east"] = east;
-    stateProperties["isFirst"] = isFirst;
-    stateProperties["isRightOfSelected"] = isRightOfSelected;
-    stateProperties["reverseLayout"] = reverseLayout;
-    stateProperties["isQtQuickControl"] = isQtQuickControl;
-    stateProperties["hasAlteredBackground"] = hasAlteredBackground(widget);
+    TabState stateProperties;
+    stateProperties.enabled = enabled;
+    stateProperties.visualFocus = visualFocus;
+    stateProperties.hovered = hovered;
+    stateProperties.down = down;
+    stateProperties.selected = selected;
+    stateProperties.documentMode = documentMode;
+    stateProperties.north = north;
+    stateProperties.south = south;
+    stateProperties.isFirst = isFirst;
+    stateProperties.isRightOfSelected = isRightOfSelected;
+    stateProperties.reverseLayout = reverseLayout;
     if (!documentMode) {
         corners = AllCorners;
     }
@@ -8600,7 +8585,6 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
     bool checked = option->state & QStyle::State_On;
     bool flat = false;
     bool editable = false;
-    bool hasNeutralHighlight = hasHighlightNeutral(widget, option);
 
     // cast option and check
     const auto comboBoxOption = qstyleoption_cast<const QStyleOptionComboBox *>(option);
@@ -8631,15 +8615,14 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             _animations->widgetStateEngine().updateVisualFocus(widget, visualFocus && enabled);
             const qreal focusAnimation = _animations->widgetStateEngine().visualFocusOpacity(widget);
 
-            QHash<QByteArray, bool> stateProperties;
-            stateProperties["enabled"] = enabled;
-            stateProperties["visualFocus"] = visualFocus;
-            stateProperties["hovered"] = hovered;
+            ButtonFrameState stateProperties;
+            stateProperties.enabled = enabled;
+            stateProperties.visualFocus = visualFocus;
+            stateProperties.hovered = hovered;
             // See notes for down and checked above.
-            stateProperties["down"] = down || checked;
-            stateProperties["flat"] = flat;
-            stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
-            stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
+            stateProperties.down = down || checked;
+            stateProperties.flat = flat;
+            stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
 
             const auto framePalette = BigPrivate::buttonFramePalette(option, widget);
             _helper->renderButtonFrame(painter, option->rect, framePalette, stateProperties, bgAnimation, penAnimation, focusAnimation);

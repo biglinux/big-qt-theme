@@ -31,6 +31,38 @@ class QStyleOptionSlider;
 namespace Big
 {
 
+//* A button frame's state, as the style found the button.
+struct ButtonFrameState {
+    bool enabled = true;
+    bool visualFocus = false;
+    bool hovered = false;
+    bool down = false;
+    bool checked = false;
+    bool flat = false;
+    bool defaultButton = false;
+    bool isActiveWindow = true;
+    bool roundButton = false;
+    bool squareButton = false;
+    bool linkedLeft = false;
+    bool linkedRight = false;
+    bool compactToolBarButton = false;
+};
+
+//* A tab's state, as the style found the tab.
+struct TabState {
+    bool enabled = true;
+    bool visualFocus = false;
+    bool hovered = false;
+    bool down = false;
+    bool selected = false;
+    bool documentMode = false;
+    bool north = false;
+    bool south = false;
+    bool isFirst = false;
+    bool isRightOfSelected = false;
+    bool reverseLayout = false;
+};
+
 //* breeze style helper class.
 /** contains utility functions used at multiple places in both breeze style and breeze window decoration */
 class Helper : public QObject
@@ -205,7 +237,7 @@ public:
     void renderButtonFrame(QPainter *painter,
                            const QRectF &rect,
                            const QPalette &palette,
-                           const QHash<QByteArray, bool> &stateProperties,
+                           const ButtonFrameState &stateProperties,
                            qreal bgAnimation = AnimationData::OpacityInvalid,
                            qreal penAnimation = AnimationData::OpacityInvalid,
                            qreal focusAnimation = AnimationData::OpacityInvalid) const;
@@ -298,7 +330,7 @@ public:
     void renderTabBarTab(QPainter *,
                          const QRectF &,
                          const QPalette &palette,
-                         const QHash<QByteArray, bool> &stateProperties,
+                         const TabState &stateProperties,
                          Corners corners,
                          qreal hoverAnimation,
                          qreal pressedAnimation,

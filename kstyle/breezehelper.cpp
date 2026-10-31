@@ -608,24 +608,24 @@ QRegion Helper::menuFrameRegion(const QMenu *widget)
 void Helper::renderButtonFrame(QPainter *painter,
                                const QRectF &rect,
                                const QPalette &palette,
-                               const QHash<QByteArray, bool> &stateProperties,
+                               const ButtonFrameState &stateProperties,
                                qreal bgAnimation,
                                qreal penAnimation,
                                qreal focusAnimation) const
 {
-    bool enabled = stateProperties.value("enabled", true);
-    bool visualFocus = stateProperties.value("visualFocus");
-    bool hovered = stateProperties.value("hovered");
-    bool down = stateProperties.value("down");
-    bool checked = stateProperties.value("checked");
-    bool flat = stateProperties.value("flat");
-    bool defaultButton = stateProperties.value("defaultButton");
-    bool isActiveWindow = stateProperties.value("isActiveWindow");
-    const bool roundButton = stateProperties.value("roundButton");
-    const bool squareButton = stateProperties.value("squareButton");
-    const bool linkedLeft = stateProperties.value("linkedLeft");
-    const bool linkedRight = stateProperties.value("linkedRight");
-    const bool compactToolBarButton = stateProperties.value("compactToolBarButton");
+    bool enabled = stateProperties.enabled;
+    bool visualFocus = stateProperties.visualFocus;
+    bool hovered = stateProperties.hovered;
+    bool down = stateProperties.down;
+    bool checked = stateProperties.checked;
+    bool flat = stateProperties.flat;
+    bool defaultButton = stateProperties.defaultButton;
+    bool isActiveWindow = stateProperties.isActiveWindow;
+    const bool roundButton = stateProperties.roundButton;
+    const bool squareButton = stateProperties.squareButton;
+    const bool linkedLeft = stateProperties.linkedLeft;
+    const bool linkedRight = stateProperties.linkedRight;
+    const bool compactToolBarButton = stateProperties.compactToolBarButton;
 
     if (!enabled) {
         visualFocus = false;
@@ -1596,23 +1596,23 @@ void Helper::renderScrollBarBorder(QPainter *painter, const QRectF &rect, const 
 void Helper::renderTabBarTab(QPainter *painter,
                              const QRectF &rect,
                              const QPalette &palette,
-                             const QHash<QByteArray, bool> &stateProperties,
+                             const TabState &stateProperties,
                              Corners corners,
                              qreal hoverAnimation,
                              qreal pressedAnimation,
                              qreal focusAnimation) const
 {
-    bool enabled = stateProperties.value("enabled", true);
-    bool visualFocus = stateProperties.value("visualFocus");
-    bool hovered = stateProperties.value("hovered");
-    bool down = stateProperties.value("down");
-    bool selected = stateProperties.value("selected");
-    bool documentMode = stateProperties.value("documentMode");
-    bool north = stateProperties.value("north");
-    bool south = stateProperties.value("south");
-    bool isFirst = stateProperties.value("isFirst");
-    bool isRightOfSelected = stateProperties.value("isRightOfSelected");
-    bool reverseLayout = stateProperties.value("reverseLayout");
+    bool enabled = stateProperties.enabled;
+    bool visualFocus = stateProperties.visualFocus;
+    bool hovered = stateProperties.hovered;
+    bool down = stateProperties.down;
+    bool selected = stateProperties.selected;
+    bool documentMode = stateProperties.documentMode;
+    bool north = stateProperties.north;
+    bool south = stateProperties.south;
+    bool isFirst = stateProperties.isFirst;
+    bool isRightOfSelected = stateProperties.isRightOfSelected;
+    bool reverseLayout = stateProperties.reverseLayout;
     const bool hoverAnimated = hoverAnimation != AnimationData::OpacityInvalid;
     const bool pressedAnimated = pressedAnimation != AnimationData::OpacityInvalid;
 
