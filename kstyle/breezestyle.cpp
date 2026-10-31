@@ -62,6 +62,8 @@
 #include <QScrollBar>
 #include <QSplitterHandle>
 #include <QStackedLayout>
+#include <QStackedWidget>
+#include <QTabWidget>
 #include <QTableView>
 #include <QTextBrowser>
 #include <QTextEdit>
@@ -74,6 +76,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 
 #if HAVE_QTDBUS
 #include <QDBusConnection>
@@ -117,6 +120,8 @@ constexpr auto DockMaskProperty = "_bigAdwaitaDockMask";
 constexpr auto WindowTranslucentBackgroundProperty = "_bigWindowTranslucentBackground";
 constexpr auto WindowBlurRegionProperty = "_bigWindowBlurRegion";
 constexpr auto ToolsAreaBlurRegionProperty = "_bigToolsAreaBlurRegion";
+constexpr auto LayoutCardProperty = "_bigLayoutCard";
+constexpr auto LayoutCardViewProperty = "_bigLayoutCardView";
 #ifdef Q_OS_WIN
 constexpr auto DockWindowFlagsProperty = "_bigAdwaitaDockWindowFlags";
 #endif
@@ -548,6 +553,116 @@ bool isTranslucentContentView(const QAbstractScrollArea *scrollArea)
             || qobject_cast<const QAbstractItemView *>(scrollArea));
 }
 
+//* A navigation sidebar docked in a main window is a card of the floating and
+//* layers layouts.
+bool isLayoutSidebar(const QWidget *widget)
+{
+    if (!Big::AdwaitaMetrics::layoutRecipe().cards || !qobject_cast<const QAbstractScrollArea *>(widget) || !widget->styleSheet().isEmpty()
+        || !(widget->property(Big::PropertyNames::sidePanelView).toBool() || widget->inherits("KFilePlacesView"))) {
+        return false;
+    }
+    const auto dock = qobject_cast<const QDockWidget *>(widget->parentWidget());
+    return dock && dock->widget() == widget && !dock->isFloating() && qobject_cast<const QMainWindow *>(dock->parentWidget());
+}
+
+//* A main window docking a sidebar card lies on the layout's plane.
+bool hasLayoutSidebar(const QMainWindow *window)
+{
+    if (!Big::AdwaitaMetrics::layoutRecipe().cards) {
+        return false;
+    }
+    const auto docks = window->findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
+    return std::any_of(docks.cbegin(), docks.cend(), [](const QDockWidget *dock) {
+        return dock->widget() && isLayoutSidebar(dock->widget());
+    });
+}
+
+//* The floating layout's content card: beside a sidebar card, the central
+//* frame of a main window or the page stack of its central tab widget. A
+//* scroll area is left out, as its viewport would fill the card's corners.
+bool isLayoutContent(const QWidget *widget)
+{
+    const auto &layout = Big::AdwaitaMetrics::layoutRecipe();
+    if (!layout.cards || layout.layers || !qobject_cast<const QFrame *>(widget) || qobject_cast<const QAbstractScrollArea *>(widget)) {
+        return false;
+    }
+    const QWidget *central =
+        qobject_cast<const QStackedWidget *>(widget) && qobject_cast<const QTabWidget *>(widget->parentWidget()) ? widget->parentWidget() : widget;
+    const auto window = qobject_cast<const QMainWindow *>(central->parentWidget());
+    return window && window->centralWidget() == central && hasLayoutSidebar(window);
+}
+
+struct LayoutCard {
+    QMargins margins;
+    //* The corners toward the window's edge, round to the layout's radius.
+    Big::Corners outer;
+};
+
+//* Where a card lies in its widget, from where the widget lies in its window.
+std::optional<LayoutCard> layoutCard(const QWidget *widget)
+{
+    const bool sidebar = isLayoutSidebar(widget);
+    if (!sidebar && !isLayoutContent(widget)) {
+        return std::nullopt;
+    }
+    const auto &layout = Big::AdwaitaMetrics::layoutRecipe();
+    const QWidget *window = widget->window();
+    const QRect rect(widget->mapTo(window, QPoint()), widget->size());
+    // A side at the window's edge keeps the gap from it. Toward the other card
+    // the content keeps the gap less the dock separator between them, and a
+    // layered sidebar keeps room for its cast.
+    const int inward = sidebar ? (layout.layers ? Big::AdwaitaMetrics::LayoutCastReach : 0) : layout.gap - Big::Metrics::Splitter_SplitterWidth;
+    const auto side = [&](int distance) {
+        return distance < layout.gap ? layout.gap - distance : inward;
+    };
+    const int left = rect.left();
+    const int right = window->width() - 1 - rect.right();
+    const int bottom = window->height() - 1 - rect.bottom();
+    LayoutCard card{QMargins(side(left), sidebar && layout.layers ? layout.gap : 0, side(right), side(bottom)), Big::Corners()};
+    if (left < layout.gap) {
+        card.outer |= Big::CornerTopLeft | Big::CornerBottomLeft;
+    }
+    if (right < layout.gap) {
+        card.outer |= Big::CornerTopRight | Big::CornerBottomRight;
+    }
+    return card;
+}
+
+//* A content view on the content card lets the card show through it.
+bool isLayoutCardView(const QAbstractScrollArea *scrollArea)
+{
+    const QWidget *viewport = scrollArea->viewport();
+    if (!Big::AdwaitaMetrics::layoutRecipe().cards || !viewport || viewport->backgroundRole() != QPalette::Base || !scrollArea->styleSheet().isEmpty()
+        || !(scrollArea->inherits("KItemListContainer") || scrollArea->inherits("KItemListContainerViewport")
+             || qobject_cast<const QAbstractItemView *>(scrollArea))) {
+        return false;
+    }
+    for (const QWidget *parent = scrollArea->parentWidget(); parent && !parent->isWindow(); parent = parent->parentWidget()) {
+        if (isLayoutContent(parent)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+//* The view keeps its viewport's own fill to give back (restoreLayoutCardView()).
+void clearLayoutCardView(QAbstractScrollArea *scrollArea)
+{
+    if (!scrollArea->property(LayoutCardViewProperty).isValid()) {
+        scrollArea->setProperty(LayoutCardViewProperty, scrollArea->viewport()->autoFillBackground());
+    }
+    scrollArea->viewport()->setAutoFillBackground(false);
+}
+
+void restoreLayoutCardView(QAbstractScrollArea *scrollArea)
+{
+    const QVariant autoFill = scrollArea->property(LayoutCardViewProperty);
+    if (autoFill.isValid()) {
+        scrollArea->viewport()->setAutoFillBackground(autoFill.toBool());
+        scrollArea->setProperty(LayoutCardViewProperty, QVariant());
+    }
+}
+
 bool isFlatUrlNavigatorSurface(const QWidget *widget)
 {
     if (!widget || !widget->inherits("KUrlNavigator")) {
@@ -916,6 +1031,13 @@ void Style::polish(QWidget *widget)
     // scrollarea polishing is somewhat complex. It is moved to a dedicated method
     polishScrollArea(qobject_cast<QAbstractScrollArea *>(widget));
 
+    // A frame that may become the layout's content card follows where it lies (eventFilter()).
+    if (qobject_cast<QFrame *>(widget)
+        && (qobject_cast<QMainWindow *>(widget->parentWidget())
+            || (qobject_cast<QStackedWidget *>(widget) && qobject_cast<QTabWidget *>(widget->parentWidget())))) {
+        addEventFilter(widget);
+    }
+
     if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
         // enable mouse over effects in the viewport of the itemview
         itemView->viewport()->setAttribute(Qt::WA_Hover);
@@ -1117,6 +1239,9 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
 
     if (BigPrivate::isTranslucentContentView(scrollArea)) {
         scrollArea->viewport()->setAutoFillBackground(false);
+    }
+    if (BigPrivate::isLayoutCardView(scrollArea)) {
+        BigPrivate::clearLayoutCardView(scrollArea);
     }
 
     // Side panels are flat.
@@ -1797,6 +1922,11 @@ QRect Style::subElementRect(SubElement element, const QStyleOption *option, cons
         return progressBarLabelRect(option, widget);
     case SE_FrameContents:
         return frameContentsRect(option, widget);
+    case SE_ShapedFrameContents:
+        if (const auto card = BigPrivate::layoutCard(widget)) {
+            return option->rect.marginsRemoved(card->margins);
+        }
+        return ParentStyleClass::subElementRect(element, option, widget);
     case SE_HeaderArrow:
         return headerArrowRect(option, widget);
     case SE_HeaderLabel:
@@ -2550,6 +2680,11 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     case QEvent::ApplicationPaletteChange:
     case QEvent::DynamicPropertyChange:
         break;
+    case QEvent::Resize:
+        if (auto frame = qobject_cast<QFrame *>(object)) {
+            updateLayoutCard(frame);
+        }
+        return ParentStyleClass::eventFilter(object, event);
     default:
         return ParentStyleClass::eventFilter(object, event);
     }
@@ -2739,6 +2874,12 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
         auto scrollArea(qobject_cast<QAbstractScrollArea *>(widget));
         QWidget *viewport;
         if (!(scrollArea && (viewport = scrollArea->viewport()))) {
+            break;
+        }
+
+        // A layout card is the surface of the view on it, and the sidebar
+        // card is painted as its frame.
+        if (scrollArea->property(LayoutCardViewProperty).isValid() || BigPrivate::isLayoutSidebar(scrollArea)) {
             break;
         }
 
@@ -2938,9 +3079,39 @@ bool Style::eventFilterDialog(QDialog *dialog, QEvent *event)
     return ParentStyleClass::eventFilter(dialog, event);
 }
 
+//____________________________________________________________________________
+void Style::updateLayoutCard(QFrame *frame) const
+{
+    const auto card = BigPrivate::layoutCard(frame);
+    const bool wasCard = frame->property(LayoutCardProperty).toBool();
+    if (!card && !wasCard) {
+        return;
+    }
+    if (card.has_value() != wasCard) {
+        frame->setProperty(LayoutCardProperty, card ? QVariant(true) : QVariant());
+    }
+    // Views polished before they lay on the card, and views left by it.
+    if (card.has_value() != wasCard) {
+        const auto views = frame->findChildren<QAbstractScrollArea *>();
+        for (auto *view : views) {
+            if (!card) {
+                BigPrivate::restoreLayoutCardView(view);
+            } else if (BigPrivate::isLayoutCardView(view)) {
+                BigPrivate::clearLayoutCardView(view);
+            }
+        }
+    }
+    if (frame->contentsMargins() != (card ? card->margins : QMargins())) {
+        // QFrame asks for SE_ShapedFrameContents again.
+        frame->setFrameStyle(frame->frameStyle());
+    }
+}
+
 void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
 {
-    QColor windowColor = mw->palette().color(mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
+    const bool plane = BigPrivate::hasLayoutSidebar(mw);
+    QColor windowColor =
+        plane ? AdwaitaMetrics::layoutRecipe().plane : mw->palette().color(mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const bool hasAlpha(_renderer->hasAlphaChannel(mw));
     if (hasAlpha) {
@@ -2964,7 +3135,7 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
         painter->setPen(Qt::NoPen);
         painter->setBrush(windowColor);
         painter->drawRect(bg);
-        drawToolsAreaBackground(painter, mw, rect);
+        drawToolsAreaBackground(painter, mw, rect, plane);
     }
 }
 
@@ -3054,7 +3225,7 @@ void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
     }
 }
 
-void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const QRect &rect) const
+void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const QRect &rect, bool plane) const
 {
     if (!(qobject_cast<const QMainWindow *>(w) || qobject_cast<const QDialog *>(w))) {
         return;
@@ -3062,6 +3233,12 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
 
     const QPalette &toolsPalette = _toolsArea->palette();
     QBrush color = toolsPalette.brush(w->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
+    if (plane) {
+        // The bars lie flat on the layout's plane, at the title bar's opacity.
+        QColor planeColor = AdwaitaMetrics::layoutRecipe().plane;
+        planeColor.setAlpha(color.color().alpha());
+        color = planeColor;
+    }
 
     if (_renderer->decorationConfig()->applyOpacityToHeader() && color.color().alpha() < 255) {
         if ((w->isMaximized() || w->isFullScreen()) && _renderer->decorationConfig()->opaqueMaximizedTitleBars()) {
@@ -3088,7 +3265,7 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
     painter->drawRect(rect);
 
     // Adwaita has no separator under the tools area.
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
+    if (AdwaitaMetrics::functionalDepthEnabled() && !plane) {
         _renderer->renderDepthShelf(painter, QRectF(rect));
     }
     return;
@@ -3483,13 +3660,19 @@ void Style::loadConfiguration()
     _widgetExplorer->setEnabled(StyleConfigData::widgetExplorerEnabled());
     _widgetExplorer->setDrawWidgetRects(StyleConfigData::drawWidgetRects());
 
-    // These modes change control sizes, which a widget asks for again only on
-    // a style change.
-    const int sizingModes = (AdwaitaMetrics::isAdwaitaCompactMode() ? 1 : 0) | (AdwaitaMetrics::functionalDepthEnabled() ? 2 : 0);
+    // These modes change control sizes, and the layout the frames of its cards,
+    // which a widget asks for again only on a style change.
+    const int sizingModes =
+        (AdwaitaMetrics::isAdwaitaCompactMode() ? 1 : 0) | (AdwaitaMetrics::functionalDepthEnabled() ? 2 : 0) | (StyleConfigData::layout() << 2);
     if (_sizingModes != -1 && sizingModes != _sizingModes) {
         for (QWidget *widget : qApp->allWidgets()) {
             QEvent styleChange(QEvent::StyleChange);
             QCoreApplication::sendEvent(widget, &styleChange);
+        }
+        for (QWidget *widget : qApp->allWidgets()) {
+            if (auto frame = qobject_cast<QFrame *>(widget)) {
+                updateLayoutCard(frame);
+            }
         }
     }
     _sizingModes = sizingModes;
@@ -7521,6 +7704,23 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
     const auto frameOpt = qstyleoption_cast<const QStyleOptionFrame *>(option);
     if (!frameOpt) {
         return false;
+    }
+
+    if (const auto card = BigPrivate::layoutCard(widget)) {
+        // The layout's cards; the sidebar is the scroll area of the two.
+        const bool sidebar = qobject_cast<const QAbstractScrollArea *>(widget);
+        const bool replace = _renderer->hasAlphaChannel(widget->window());
+        QColor fill = sidebar ? StyleConfigData::sidebarBackground() : AdwaitaMetrics::layoutRecipe().view;
+        if (replace && !sidebar) {
+            fill.setAlphaF(fill.alphaF() * AdwaitaMetrics::windowOpacity());
+        }
+        _renderer->renderLayoutCard(painter,
+                                    QRectF(option->rect.marginsRemoved(card->margins)),
+                                    card->outer,
+                                    fill,
+                                    sidebar && AdwaitaMetrics::layoutRecipe().layers,
+                                    replace);
+        return true;
     }
 
     if (widget && widget->inherits("KCompletionBox")) {

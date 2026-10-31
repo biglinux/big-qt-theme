@@ -362,7 +362,10 @@ private:
     void drawMainWindow(QPainter *painter, const QMainWindow *mw) const;
     void drawDialog(QPainter *painter, const QDialog *dialog) const;
     void blurBehindTranslucentWindow(const QWidget *window) const;
-    void drawToolsAreaBackground(QPainter *painter, const QWidget *w, const QRect &rect) const;
+    void drawToolsAreaBackground(QPainter *painter, const QWidget *w, const QRect &rect, bool plane = false) const;
+
+    //* lays a card of the floating or layers layout out again where its frame now lies
+    void updateLayoutCard(QFrame *) const;
 
     //* create toolbar extension icon
     QIcon toolBarExtensionIcon(StandardPixmap, const QStyleOption *, const QWidget *) const;

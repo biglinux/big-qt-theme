@@ -59,3 +59,5 @@ add_style_contract_test(window-opacity-adwaita adwaita test_qt_window_opacity.py
 add_style_contract_test(window-opacity-translucent adwaita-translucent test_qt_window_opacity.py)
 add_style_contract_test(paint-smoke-adwaita-elevated adwaita-elevated test_qt_widget_paint_smoke.py)
 add_style_contract_test(lifecycle-adwaita adwaita test_qt_adwaita_lifecycle.py)
+add_style_contract_test(layout-integrated adwaita test_qt_layout.py)
+add_style_contract_test(layout-floating adwaita test_qt_layout.py --layout floating)

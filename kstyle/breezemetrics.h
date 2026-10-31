@@ -138,6 +138,16 @@ static constexpr int CalendarTodayMarkerHeight = 2;
 static constexpr int TreeExpanderSize = 16;
 static constexpr int DisclosureArrowSize = 16;
 static constexpr int DisclosureRadius = 6;
+// A card of the floating layout casts CSS `0 1px 3px`; the layered sidebar
+// casts `2px 3px 12px` and keeps room for it toward the content.
+static constexpr qreal LayoutShadowAlpha = 0.12;
+static constexpr int LayoutCastX = 2;
+static constexpr int LayoutCastY = 3;
+static constexpr int LayoutCastBlur = 12;
+static constexpr int LayoutCastReach = LayoutCastX + LayoutCastBlur / 2;
+// The layered sidebar's inner ring of light.
+static constexpr qreal LayoutRingLightAlpha = 0.70;
+static constexpr qreal LayoutRingDarkAlpha = 0.07;
 // Room for the cast beside each toolbar control.
 static constexpr int ToolBarSpacing = 12;
 static constexpr int CompactToolBarMargin = 0;
@@ -176,8 +186,6 @@ struct DepthRecipe {
     qreal faceLit = 0.12;
     qreal faceShade = 0.19;
     qreal glossStop = 0;
-    int rim = 0;
-    bool recessed = false;
     qreal insetHighlightAlpha = 0.55;
     qreal insetShadeAlpha = 0.10;
     qreal sweepLit = 0.21;
@@ -188,6 +196,24 @@ struct DepthRecipe {
 inline DepthRecipe &depthRecipeCache()
 {
     static DepthRecipe value;
+    return value;
+}
+
+//* How a main window's docked sidebar and its content sit, BigStyle's layout.
+struct LayoutRecipe {
+    bool cards = false;
+    bool layers = false;
+    QColor plane;
+    QColor view;
+    int gap = 6;
+    qreal radius = 9;
+    qreal innerRadius = 4;
+    qreal cast = 0;
+};
+
+inline LayoutRecipe &layoutRecipeCache()
+{
+    static LayoutRecipe value;
     return value;
 }
 
@@ -221,13 +247,21 @@ inline void refreshConfigurationCache()
         .faceLit = StyleConfigData::depthFaceLit() / 100.0,
         .faceShade = StyleConfigData::depthFaceShade() / 100.0,
         .glossStop = StyleConfigData::depthGlossStop() / 100.0,
-        .rim = StyleConfigData::depthRim(),
-        .recessed = StyleConfigData::depthRecessed(),
         .insetHighlightAlpha = StyleConfigData::depthInsetHighlightAlpha() / 100.0,
         .insetShadeAlpha = StyleConfigData::depthInsetShadeAlpha() / 100.0,
         .sweepLit = StyleConfigData::depthSweepLit() / 100.0,
         .sweepShade = StyleConfigData::depthSweepShade() / 100.0,
         .foldAlpha = StyleConfigData::depthFoldAlpha() / 100.0,
+    };
+    layoutRecipeCache() = {
+        .cards = StyleConfigData::layout() != StyleConfigData::LayoutIntegrated,
+        .layers = StyleConfigData::layout() == StyleConfigData::LayoutLayers,
+        .plane = StyleConfigData::layoutPlane(),
+        .view = StyleConfigData::layoutView(),
+        .gap = StyleConfigData::layoutGap(),
+        .radius = qreal(StyleConfigData::layoutRadius()),
+        .innerRadius = qreal(StyleConfigData::layoutInnerRadius()),
+        .cast = StyleConfigData::layoutCast() / 100.0,
     };
     frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
     windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
@@ -246,6 +280,11 @@ inline bool functionalDepthEnabled()
 inline const DepthRecipe &depthRecipe()
 {
     return depthRecipeCache();
+}
+
+inline const LayoutRecipe &layoutRecipe()
+{
+    return layoutRecipeCache();
 }
 
 inline qreal frameRadius()

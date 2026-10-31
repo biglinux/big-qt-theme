@@ -226,8 +226,14 @@ public:
     void renderEntryFrame(QPainter *, const QRectF &, const QColor &surface, const QColor &background, const QPen &outline, bool enabled) const;
     void renderDepthCast(QPainter *, const QRectF &, Corners, qreal radius, qreal strength = 1.0) const;
     void renderDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength = 1.0) const;
-    void renderDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength = 1.0, int deeper = 0) const;
+    void renderDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength = 1.0) const;
     void renderDepthRing(QPainter *, const QRectF &, Corners, qreal radius, qreal alpha) const;
+
+    //* a card of the floating or layers layout, AdwaitaMetrics::layoutRecipe():
+    //* corners in outer are round to the layout's radius, the others to its
+    //* inner one; a floating card lies over the content in layers. replace
+    //* puts the fill in place of what lies under it, for a translucent window.
+    void renderLayoutCard(QPainter *, const QRectF &, Corners outer, const QColor &fill, bool floating, bool replace) const;
 
     //* tab widget frame
     void renderTabWidgetFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline, Corners) const;
@@ -395,7 +401,7 @@ private:
     //* the relief, painted; the render* functions draw it from a cache
     void paintDepthCast(QPainter *, const QRectF &, Corners, qreal radius, qreal strength) const;
     void paintDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength) const;
-    void paintDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength, int deeper) const;
+    void paintDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength) const;
     //* a rounded rect's fill and outline, from the cache when both are plain
     void paintRoundedFrame(QPainter *, const QRectF &, Corners, qreal radius, const QBrush &fill, const QPen &outline) const;
     template<typename Paint>

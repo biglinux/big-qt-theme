@@ -765,11 +765,6 @@ void Renderer::paintDepthCast(QPainter *painter, const QRectF &rect, Corners cor
 void Renderer::paintDepthRaised(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool ring, qreal strength) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
-    if (recipe.recessed) {
-        paintDepthInset(painter, rect, corners, radius, false, strength, recipe.rim - 2);
-        return;
-    }
-
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(Qt::NoPen);
@@ -798,14 +793,6 @@ void Renderer::paintDepthRaised(QPainter *painter, const QRectF &rect, Corners c
     const qreal shade = recipe.shadeAlpha * strength;
     paintInsetShadow(painter, rect, corners, radius, QPointF(0, 1), 0, lightTone(highlight));
     paintInsetShadow(painter, rect, corners, radius, QPointF(0, -1), 0, shadeTone(shade));
-    if (recipe.rim > 0) {
-        // A chamfer: the cut carries a little way in and down the sides.
-        const int inner = recipe.rim + 1;
-        paintInsetShadow(painter, rect, corners, radius, QPointF(0, inner), 0, lightTone(qMax(0.01, highlight / 3)));
-        paintInsetShadow(painter, rect, corners, radius, QPointF(recipe.rim, 0), 0, lightTone(qMax(0.01, highlight / 4)));
-        paintInsetShadow(painter, rect, corners, radius, QPointF(0, -inner), 0, shadeTone(qMax(0.01, shade / 3)));
-        paintInsetShadow(painter, rect, corners, radius, QPointF(-recipe.rim, 0), 0, shadeTone(qMax(0.01, shade / 4)));
-    }
     painter->restore();
 
     if (ring) {
@@ -814,11 +801,11 @@ void Renderer::paintDepthRaised(QPainter *painter, const QRectF &rect, Corners c
 }
 
 //______________________________________________________________________________
-void Renderer::paintDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
+void Renderer::paintDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
-    const int wall = (pressed ? 3 : 2) + deeper;
-    const int wallReach = (pressed ? 5 : 4) + deeper;
+    const int wall = pressed ? 3 : 2;
+    const int wallReach = pressed ? 5 : 4;
     const int lip = 2;
     const int lipReach = pressed ? 4 : 3;
     // The identifying 3:1 edge is the shaded wall on a light palette and the
@@ -848,8 +835,8 @@ void Renderer::paintCached(QPainter *painter, const QRectF &rect, qreal radius, 
 {
     // Antialiased paths under a clip are outside what QPainter draws fast; a
     // pixmap, and a 3x3 patched one drawn with qDrawBorderPixmap, are inside
-    // it. The relief changes along a row only within the corners and the
-    // chamfer, so one pixmap per height serves every width: its middle column
+    // it. The relief changes along a row only within the corners, so one
+    // pixmap per height serves every width: its middle column
     // stretches. Only a translated painter keeps those pixels on the device's.
     // At a fractional scale a cap would not be a whole number of device pixels.
     const QRectF area = rect.adjusted(-pad, -pad, pad, pad);
@@ -1027,11 +1014,11 @@ void Renderer::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners 
 }
 
 //______________________________________________________________________________
-void Renderer::renderDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
+void Renderer::renderDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength) const
 {
-    const QString key = QStringLiteral("inset %1 %2 %3 %4 %5").arg(int(corners)).arg(radius).arg(strength).arg(pressed).arg(deeper);
+    const QString key = QStringLiteral("inset %1 %2 %3 %4").arg(int(corners)).arg(radius).arg(strength).arg(pressed);
     paintCached(painter, rect, radius, 1, key, [&](QPainter *target, const QRectF &face) {
-        paintDepthInset(target, face, corners, radius, pressed, strength, deeper);
+        paintDepthInset(target, face, corners, radius, pressed, strength);
     });
 }
 
@@ -1046,6 +1033,73 @@ void Renderer::renderDepthRing(QPainter *painter, const QRectF &rect, Corners co
     // over two half-lit rows and halves its contrast.
     painter->setPen(QPen(edgeTone(alpha), PenWidth::Frame));
     painter->drawPath(roundedPath(rect, corners, radius));
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Renderer::renderLayoutCard(QPainter *painter, const QRectF &rect, Corners outer, const QColor &fill, bool floating, bool replace) const
+{
+    const auto &layout = AdwaitaMetrics::layoutRecipe();
+    // Inset, the corners stay concentric.
+    const auto cardPath = [&](qreal inset) {
+        const QRectF r = rect.adjusted(inset, inset, -inset, -inset);
+        const auto diameter = [&](Corner corner) {
+            return 2 * qMax(0.0, (outer & corner ? layout.radius : layout.innerRadius) - inset);
+        };
+        const qreal topLeft = diameter(CornerTopLeft);
+        const qreal topRight = diameter(CornerTopRight);
+        const qreal bottomRight = diameter(CornerBottomRight);
+        const qreal bottomLeft = diameter(CornerBottomLeft);
+        QPainterPath path;
+        path.moveTo(r.left() + topLeft / 2, r.top());
+        path.arcTo(QRectF(r.right() - topRight, r.top(), topRight, topRight), 90, -90);
+        path.arcTo(QRectF(r.right() - bottomRight, r.bottom() - bottomRight, bottomRight, bottomRight), 0, -90);
+        path.arcTo(QRectF(r.left(), r.bottom() - bottomLeft, bottomLeft, bottomLeft), 270, -90);
+        path.arcTo(QRectF(r.left(), r.top(), topLeft, topLeft), 180, -90);
+        path.closeSubpath();
+        return path;
+    };
+    const QPainterPath card = cardPath(0);
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+
+    // The shadow falls only where the card does not, as the fill may be translucent.
+    QPainterPath outside;
+    outside.setFillRule(Qt::OddEvenFill);
+    outside.addRect(
+        rect.adjusted(-AdwaitaMetrics::LayoutCastBlur, -AdwaitaMetrics::LayoutCastBlur, AdwaitaMetrics::LayoutCastBlur, AdwaitaMetrics::LayoutCastBlur));
+    outside.addPath(card);
+    painter->save();
+    painter->setClipPath(outside, Qt::IntersectClip);
+    if (floating) {
+        paintCast(painter,
+                  rect.translated(AdwaitaMetrics::LayoutCastX, 0),
+                  AllCorners,
+                  layout.radius,
+                  AdwaitaMetrics::LayoutCastY,
+                  AdwaitaMetrics::LayoutCastBlur,
+                  0,
+                  QColor(0, 0, 0, qRound(255 * layout.cast)));
+    } else {
+        paintCast(painter, rect, AllCorners, layout.radius, 1, 3, 0, QColor(0, 0, 0, qRound(255 * AdwaitaMetrics::LayoutShadowAlpha)));
+    }
+    painter->restore();
+
+    if (replace) {
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+    }
+    painter->setBrush(fill);
+    painter->drawPath(card);
+
+    if (floating) {
+        painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+        const bool dark = qGray(fill.rgb()) < 128;
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(lightTone(dark ? AdwaitaMetrics::LayoutRingDarkAlpha : AdwaitaMetrics::LayoutRingLightAlpha), PenWidth::Frame));
+        painter->drawPath(cardPath(0.5));
+    }
     painter->restore();
 }
 

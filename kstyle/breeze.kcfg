@@ -110,18 +110,6 @@
       <max>100</max>
     </entry>
 
-    <entry name="DepthRim" type="Int">
-      <label>Width of a chamfered edge in pixels; 0 is a one pixel band</label>
-      <default>0</default>
-      <min>0</min>
-      <max>8</max>
-    </entry>
-
-    <entry name="DepthRecessed" type="Bool">
-      <label>Whether raised controls are set into their plane instead</label>
-      <default>false</default>
-    </entry>
-
     <entry name="DepthInsetHighlightAlpha" type="Int">
       <label>Opacity of the lit lip of a field</label>
       <default>55</default>
@@ -160,6 +148,55 @@
     <entry name="SidebarBackground" type="Color">
       <label>Fill of a navigation sidebar, its alpha the sidebar's opacity; a transparent colour keeps the window's</label>
       <default>0,0,0,0</default>
+    </entry>
+
+    <!-- How a main window's docked sidebar and its content sit, as BigStyle's
+         layout.py derives it. Integrated draws neither plane nor cards. -->
+    <entry name="Layout" type="Enum">
+      <choices>
+          <choice name="LayoutIntegrated" value="integrated" />
+          <choice name="LayoutFloating" value="floating" />
+          <choice name="LayoutLayers" value="layers" />
+      </choices>
+      <default>LayoutIntegrated</default>
+    </entry>
+
+    <entry name="LayoutPlane" type="Color">
+      <label>What lies around the cards: the window, its bars and the gaps; in layers also the content</label>
+      <default>207,211,218</default>
+    </entry>
+
+    <entry name="LayoutView" type="Color">
+      <label>Fill of the floating content card</label>
+      <default>252,253,255</default>
+    </entry>
+
+    <entry name="LayoutGap" type="Int">
+      <label>Pixels between the window's edge and a card, and between two cards</label>
+      <default>6</default>
+      <min>0</min>
+      <max>24</max>
+    </entry>
+
+    <entry name="LayoutRadius" type="Int">
+      <label>Radius of a card's corners toward the window's edge</label>
+      <default>9</default>
+      <min>0</min>
+      <max>24</max>
+    </entry>
+
+    <entry name="LayoutInnerRadius" type="Int">
+      <label>Radius of the corners where two cards face each other</label>
+      <default>4</default>
+      <min>0</min>
+      <max>24</max>
+    </entry>
+
+    <entry name="LayoutCast" type="Int">
+      <label>Opacity, in percent of black, of the shadow a layered sidebar casts</label>
+      <default>0</default>
+      <min>0</min>
+      <max>100</max>
     </entry>
 
     <entry name="SidebarCurrentTint" type="Int">

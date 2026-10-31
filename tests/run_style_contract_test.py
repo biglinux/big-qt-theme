@@ -27,6 +27,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--mode", choices=MODES, required=True)
     parser.add_argument("--plugin-root", type=Path, required=True)
     parser.add_argument("--sidebar-current-tint", type=int, default=0)
+    parser.add_argument("--layout", choices=("integrated", "floating"), default="integrated")
     parser.add_argument("--library-root", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
     return parser.parse_args()
@@ -47,7 +48,14 @@ def main() -> int:
             "DepthWellTone=40,60,80\n"
             f"SidebarBackground=200,210,230{',204' if translucent else ''}\n"
             f"SidebarCurrentTint={arguments.sidebar_current_tint}\n"
-            f"WindowOpacity={60 if translucent else 100}\n",
+            f"WindowOpacity={60 if translucent else 100}\n"
+            f"Layout={arguments.layout}\n"
+            "LayoutPlane=207,211,218\n"
+            "LayoutView=252,253,255\n"
+            "LayoutGap=6\n"
+            "LayoutRadius=9\n"
+            "LayoutInnerRadius=4\n"
+            "LayoutCast=0\n",
             encoding="utf-8",
         )
         (config_root / "kdeglobals").write_text(
@@ -62,6 +70,7 @@ def main() -> int:
                 "EXPECTED_DEPTH": "1" if has_depth else "0",
                 "EXPECTED_TRANSLUCENT": "1" if translucent else "0",
                 "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
+                "EXPECTED_LAYOUT": arguments.layout,
                 "QT_QPA_PLATFORM": "offscreen",
                 "QT_STYLE_OVERRIDE": "Big",
                 "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
