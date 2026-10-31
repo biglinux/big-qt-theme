@@ -54,8 +54,6 @@ set(breeze_PART_SRCS
     breezetoolsareamanager.cpp
 )
 
-#removed as the kdecoration kfgc is now processed in libbreezecommon
-#kconfig_add_kcfg_files(breeze_PART_SRCS ../kdecoration/breezesettings.kcfgc)
 kconfig_add_kcfg_files(breeze_PART_SRCS breezestyleconfigdata.kcfgc)
 
 add_library(bigqttheme${QT_MAJOR_VERSION} MODULE ${breeze_PART_SRCS})
@@ -87,12 +85,10 @@ endif()
 if( BREEZE_HAVE_QTQUICK )
     target_link_libraries(bigqttheme${QT_MAJOR_VERSION}
         Qt${QT_MAJOR_VERSION}::Quick
-        KF${QT_MAJOR_VERSION}::CoreAddons
     )
 endif()
 
 target_link_libraries(bigqttheme${QT_MAJOR_VERSION}
-    KF${QT_MAJOR_VERSION}::CoreAddons
     KF${QT_MAJOR_VERSION}::ConfigCore
     KF${QT_MAJOR_VERSION}::ConfigGui
     KF${QT_MAJOR_VERSION}::GuiAddons
@@ -106,23 +102,12 @@ else()
     target_link_libraries(bigqttheme6 KF6::ColorScheme)
 endif()
 
-
 target_link_libraries(bigqttheme${QT_MAJOR_VERSION} bigqtthemecommon${QT_MAJOR_VERSION})
 
 if(KF${QT_MAJOR_VERSION}FrameworkIntegration_FOUND)
     target_link_libraries(bigqttheme${QT_MAJOR_VERSION} KF${QT_MAJOR_VERSION}::Style)
 endif()
 
-if (WIN32)
-    # As stated in https://docs.microsoft.com/en-us/cpp/c-runtime-library/math-constants M_PI only gets defined
-    # when if _USE_MATH_DEFINES is defined
-    target_compile_definitions(bigqttheme${QT_MAJOR_VERSION} PRIVATE _USE_MATH_DEFINES _BSD_SOURCE)
-endif()
-
-
 ########### install files ###############
 install(TARGETS bigqttheme${QT_MAJOR_VERSION} DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/styles/)
-install(FILES big.themerc  DESTINATION  ${KDE_INSTALL_DATADIR}/kstyle/themes)
-if(QT_MAJOR_VERSION STREQUAL "6")
-    install(FILES breeze.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR}  RENAME big-qt-theme.kcfg)
-endif()
+install(FILES big.themerc DESTINATION ${KDE_INSTALL_DATADIR}/kstyle/themes)

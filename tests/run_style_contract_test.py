@@ -62,7 +62,6 @@ def main() -> int:
                 "EXPECTED_DEPTH": "1" if has_depth else "0",
                 "EXPECTED_TRANSLUCENT": "1" if translucent else "0",
                 "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
-                "BIG_QT_THEME_CONTRACT_TEST": "1",
                 "QT_QPA_PLATFORM": "offscreen",
                 "QT_STYLE_OVERRIDE": "Big",
                 "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),

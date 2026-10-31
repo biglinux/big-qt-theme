@@ -6,5 +6,4 @@ NameSpace=Big
 Singleton=false
 Mutators=true
 GlobalEnums=false
-#Notifiers=AlwaysShow
 UseEnumTypes=false

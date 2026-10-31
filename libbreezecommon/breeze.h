@@ -142,7 +142,7 @@ using InternalSettingsPtr = QSharedPointer<InternalSettings>;
 //*@name convenience typedef
 //@{
 
-//* scoped pointer convenience typedef
+//* weak pointer convenience typedef
 template<typename T>
 using WeakPointer = QPointer<T>;
 

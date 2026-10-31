@@ -10,7 +10,6 @@ set(QT5_MIN_VERSION "5.15.2")
 set(QT_MIN_VERSION "6.10.0")
 
 include(GenerateExportHeader)
-include(WriteBasicConfigVersionFile)
 include(FeatureSummary)
 
 find_package(ECM ${KF5_MIN_VERSION} REQUIRED NO_MODULE)
@@ -27,13 +26,9 @@ if(BUILD_TESTING)
     enable_testing()
 endif()
 
-include(CMakePackageConfigHelpers)
-include(ECMInstallIcons)
 include(ECMQtDeclareLoggingCategory)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 include(KDEClangFormat)
-include(KDEGitCommitHooks)
-
 
 option(BUILD_QT5 "Build Qt5 style" ON)
 option(BUILD_QT6 "Build with Qt6" ON)
@@ -41,15 +36,6 @@ option(BUILD_WITH_QTQUICK "Build with Qt Quick features enabled" ON)
 
 set(QT_NO_CREATE_VERSIONLESS_TARGETS ON)
 set(QT_NO_CREATE_VERSIONLESS_FUNCTIONS ON)
-
-# For KDE CI only. As the current infrastructure doesn't allow us to set CMAKE options per build variant
-if($ENV{CI_JOB_NAME_SLUG} MATCHES "qt5")
-    set(BUILD_QT5 ON)
-    set(BUILD_QT6 OFF)
-elseif($ENV{CI_JOB_NAME_SLUG} MATCHES "qt6")
-    set(BUILD_QT5 OFF)
-    set(BUILD_QT6 ON)
-endif()
 
 function(build_Qt5)
     set(QT_MAJOR_VERSION 5)
@@ -68,21 +54,12 @@ function(build_Qt5)
             URL "https://projects.kde.org/projects/frameworks/frameworkintegration"
             TYPE OPTIONAL
             PURPOSE "Required to use KStyle convenience functionalities in style")
-
-        find_package(Qt5 ${QT5_MIN_VERSION} OPTIONAL_COMPONENTS X11Extras)
-        set_package_properties(KF${QT_MAJOR_VERSION}FrameworkIntegration PROPERTIES
-            DESCRIPTION "KF${QT_MAJOR_VERSION} Framework Integration"
-            URL "https://projects.kde.org/projects/frameworks/frameworkintegration"
-            TYPE OPTIONAL
-            PURPOSE "Required to use KStyle convenience functionalities in style")
     endif()
 
     find_package(KF5 ${KF5_MIN_VERSION} REQUIRED COMPONENTS
-        CoreAddons
         Config
         ConfigWidgets
         GuiAddons
-        I18n
         IconThemes
         WindowSystem)
 
@@ -108,7 +85,7 @@ function(build_Qt6)
     include(KDECMakeSettings)
 
     if(UNIX AND NOT APPLE AND NOT ANDROID)
-        find_package(Qt6 ${REQUIRED_QT_VERSION} CONFIG REQUIRED DBus)
+        find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED DBus)
         set(HAVE_QTDBUS ${Qt6DBus_FOUND})
 
         option(WITH_DECORATIONS "Build the window decoration for KWin" ON)
@@ -124,14 +101,13 @@ function(build_Qt6)
         set(WITH_DECORATIONS OFF)
     endif()
 
-    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core Svg Xml) #Svg and Xml only needed for settings (Qt6 only)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core)
 
     find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
         CoreAddons
         ColorScheme
         Config
         GuiAddons
-        I18n
         IconThemes
         WindowSystem)
 
@@ -152,12 +128,6 @@ function(build_Qt6)
     if(WITH_DECORATIONS)
         find_package(KDecoration3 REQUIRED)
 
-        string(REGEX MATCH "([0-9]+)\\.([0-9]+)\\.([0-9]+)" _ ${KDecoration3_VERSION})
-        set(KDECORATION_VERSION_MAJOR ${CMAKE_MATCH_1})
-        set(KDECORATION_VERSION_MINOR ${CMAKE_MATCH_2})
-        set(KDECORATION_VERSION_PATCH ${CMAKE_MATCH_3})
-        add_definitions( -DKDECORATION_VERSION_MAJOR=${KDECORATION_VERSION_MAJOR} -DKDECORATION_VERSION_MINOR=${KDECORATION_VERSION_MINOR} -DKDECORATION_VERSION_PATCH=${KDECORATION_VERSION_PATCH})
-
         add_subdirectory(kdecoration)
     endif()
 
@@ -167,9 +137,8 @@ if(BUILD_QT6)
     build_Qt6()
 endif()
 
-# add clang-format target for all our real source files
-file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h)
+# a clang-format target for the sources, not the build trees
+file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES kstyle/*.cpp kstyle/*.h libbreezecommon/*.cpp libbreezecommon/*.h kdecoration/*.cpp kdecoration/*.h)
 kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
-kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
