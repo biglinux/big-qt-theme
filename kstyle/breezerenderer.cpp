@@ -31,9 +31,12 @@
 #include <QMdiArea>
 #include <QMenuBar>
 #include <QPainter>
+#include <QPixmapCache>
 #include <QStyleOption>
 #include <QTreeView>
 #include <QWindow>
+#include <QtMath>
+#include <qdrawutil.h>
 
 namespace Big
 {
@@ -76,6 +79,7 @@ void Renderer::loadConfig()
     // Take a copy of the configuration flags the metrics header exposes, so
     // nothing on a paint or event path has to reach the config singleton.
     AdwaitaMetrics::refreshConfigurationCache();
+    ++_depthGeneration;
 
     _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor);
     _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor);
@@ -749,7 +753,7 @@ void Renderer::paintCast(QPainter *painter, const QRectF &rect, Corners corners,
 }
 
 //______________________________________________________________________________
-void Renderer::renderDepthCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal strength) const
+void Renderer::paintDepthCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal strength) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
     const qreal contact = recipe.castAlpha * strength;
@@ -774,11 +778,11 @@ void Renderer::renderDepthCast(QPainter *painter, const QRectF &rect, Corners co
 }
 
 //______________________________________________________________________________
-void Renderer::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool ring, qreal strength) const
+void Renderer::paintDepthRaised(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool ring, qreal strength) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
     if (recipe.recessed) {
-        renderDepthInset(painter, rect, corners, radius, false, strength, recipe.rim - 2);
+        paintDepthInset(painter, rect, corners, radius, false, strength, recipe.rim - 2);
         return;
     }
 
@@ -826,7 +830,7 @@ void Renderer::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners 
 }
 
 //______________________________________________________________________________
-void Renderer::renderDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
+void Renderer::paintDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
     const int wall = (pressed ? 3 : 2) + deeper;
@@ -852,6 +856,89 @@ void Renderer::renderDepthInset(QPainter *painter, const QRectF &rect, Corners c
     if (muted) {
         renderDepthRing(painter, rect, corners, radius, recipe.ringAlpha * strength);
     }
+}
+
+//______________________________________________________________________________
+template<typename Paint>
+void Renderer::paintCached(QPainter *painter, const QRectF &rect, qreal radius, int pad, const QString &key, Paint paint) const
+{
+    // Antialiased paths under a clip are outside what QPainter draws fast; a
+    // pixmap, and a 3x3 patched one drawn with qDrawBorderPixmap, are inside
+    // it. The relief changes along a row only within the corners and the
+    // chamfer, so one pixmap per height serves every width: its middle column
+    // stretches. Only a translated painter keeps those pixels on the device's.
+    // At a fractional scale a cap would not be a whole number of device pixels.
+    const QRectF area = rect.adjusted(-pad, -pad, pad, pad);
+    const QRect aligned = area.toAlignedRect();
+    const int cap = qCeil(radius) + 10;
+    const qreal dpr = devicePixelRatio(painter);
+    if (painter->transform().type() > QTransform::TxTranslate || aligned.width() < 2 * (pad + cap) + 2 || dpr != std::round(dpr)) {
+        paint(painter, rect);
+        return;
+    }
+
+    // A rect as tall as this one, narrow, with both its edges on the same
+    // fractions of a pixel as this one's.
+    const qreal left = area.left() - aligned.left();
+    const qreal rightPhase = (rect.right() + pad) - std::floor(rect.right() + pad);
+    const qreal narrowRight = std::ceil(left + 2 * (pad + cap) + 1) + rightPhase;
+    const QRectF narrow(QPointF(left + pad, area.top() - aligned.top() + pad), QPointF(narrowRight - pad, area.bottom() - aligned.top() - pad));
+    const int width = qCeil(narrowRight);
+    const int middle = qFloor(left) + pad + cap + 1;
+
+    const QString fullKey = QStringLiteral("big-depth %1 %2 h%3 %4,%5,%6 @%7")
+                                .arg(key)
+                                .arg(_depthGeneration)
+                                .arg(aligned.height())
+                                .arg(left)
+                                .arg(narrow.top())
+                                .arg(rightPhase)
+                                .arg(dpr);
+    QPixmap pixmap;
+    if (!QPixmapCache::find(fullKey, &pixmap)) {
+        pixmap = QPixmap((QSizeF(width, aligned.height()) * dpr).toSize());
+        pixmap.setDevicePixelRatio(dpr);
+        pixmap.fill(Qt::transparent);
+        QPainter cached(&pixmap);
+        paint(&cached, narrow);
+        cached.end();
+        QPixmapCache::insert(fullKey, pixmap);
+    }
+
+    // The source is in the pixmap's device pixels, the target in the painter's.
+    const QMargins margins(middle, 0, width - middle - 1, 0);
+    const int scale = qRound(dpr);
+    painter->save();
+    painter->setRenderHint(QPainter::SmoothPixmapTransform, false);
+    qDrawBorderPixmap(painter, aligned, margins, pixmap, QRect(QPoint(), pixmap.size()), margins * scale, QTileRules(Qt::StretchTile));
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Renderer::renderDepthCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal strength) const
+{
+    const QString key = QStringLiteral("cast %1 %2 %3").arg(int(corners)).arg(radius).arg(strength);
+    paintCached(painter, rect, radius, 16, key, [&](QPainter *target, const QRectF &face) {
+        paintDepthCast(target, face, corners, radius, strength);
+    });
+}
+
+//______________________________________________________________________________
+void Renderer::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool ring, qreal strength) const
+{
+    const QString key = QStringLiteral("raised %1 %2 %3 %4").arg(int(corners)).arg(radius).arg(strength).arg(ring);
+    paintCached(painter, rect, radius, 1, key, [&](QPainter *target, const QRectF &face) {
+        paintDepthRaised(target, face, corners, radius, ring, strength);
+    });
+}
+
+//______________________________________________________________________________
+void Renderer::renderDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
+{
+    const QString key = QStringLiteral("inset %1 %2 %3 %4 %5").arg(int(corners)).arg(radius).arg(strength).arg(pressed).arg(deeper);
+    paintCached(painter, rect, radius, 1, key, [&](QPainter *target, const QRectF &face) {
+        paintDepthInset(target, face, corners, radius, pressed, strength, deeper);
+    });
 }
 
 //______________________________________________________________________________

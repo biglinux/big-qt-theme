@@ -393,6 +393,16 @@ protected:
     void paintCast(QPainter *, const QRectF &, Corners, qreal radius, int offset, int blur, int spread, const QColor &) const;
 
 private:
+    //* the relief, painted; the render* functions draw it from a cache
+    void paintDepthCast(QPainter *, const QRectF &, Corners, qreal radius, qreal strength) const;
+    void paintDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength) const;
+    void paintDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength, int deeper) const;
+    template<typename Paint>
+    void paintCached(QPainter *, const QRectF &rect, qreal radius, int pad, const QString &key, Paint paint) const;
+
+    //* changes with the configuration, so cached relief from before is not reused
+    int _depthGeneration = 0;
+
     //* configuration
     KSharedConfig::Ptr _config;
 
