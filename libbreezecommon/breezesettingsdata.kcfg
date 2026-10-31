@@ -54,55 +54,6 @@
 
   </group>
 
-  <group name="WindowOutlineStyle">
-    <!-- Draw thin window outline -->
-
-    <entry name="WindowOutlineThickness" type = "Double">
-        <default>1.0</default>
-        <min>0.5</min>
-        <max>10</max>
-    </entry>
-
-    <entry name="WindowOutlineStyle$(WindowOutlineStyleActive)" type = "Enum">
-        <parameter name="WindowOutlineStyleActive" type="Enum">
-            <values>
-                <value>Inactive</value>
-                <value>Active</value>
-            </values>
-        </parameter>
-        <choices>
-            <choice name="WindowOutlineNone" />
-            <choice name="WindowOutlineCustomColor" />
-        </choices>
-        <default param ="Active">WindowOutlineNone</default>
-        <default param ="Inactive">WindowOutlineNone</default>
-    </entry>
-
-    <entry name="WindowOutlineCustomColor$(WindowOutlineCustomColorActive)" type = "Color">
-        <parameter name="WindowOutlineCustomColorActive" type="Enum">
-            <values>
-                <value>Inactive</value>
-                <value>Active</value>
-            </values>
-        </parameter>
-       <default>0, 0, 0</default>
-    </entry>
-
-    <entry name="WindowOutlineCustomColorOpacity$(WindowOutlineCustomColorOpacityActive)" type = "Int">
-       <parameter name="WindowOutlineCustomColorOpacityActive" type="Enum">
-            <values>
-                <value>Inactive</value>
-                <value>Active</value>
-            </values>
-        </parameter>
-       <default param ="Active">60</default>
-       <default param ="Inactive">25</default>
-       <min>0</min>
-       <max>100</max>
-    </entry>
-
-  </group>
-
   <group name="ShadowStyle">
 
     <entry name="ShadowStrength$(ShadowStrengthActive)" type = "Int">

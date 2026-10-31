@@ -206,16 +206,6 @@ void Decoration::recalculateBorders()
     const qreal bottomRight = isBottomEdge() || isRightEdge() ? 0 : radius;
     const KDecoration3::BorderRadius corners(radius, radius, bottomRight, bottomLeft);
     setBorderRadius(corners);
-
-    const int state = window()->isActive() ? InternalSettings::EnumWindowOutlineStyleActive::Active : InternalSettings::EnumWindowOutlineStyleActive::Inactive;
-    if (isMaximized() || m_internalSettings->windowOutlineStyle(state) != InternalSettings::EnumWindowOutlineStyle::WindowOutlineCustomColor) {
-        setBorderOutline(KDecoration3::BorderOutline());
-    } else {
-        QColor color = m_internalSettings->windowOutlineCustomColor(state);
-        color.setAlphaF(m_internalSettings->windowOutlineCustomColorOpacity(state) / 100.0);
-        const qreal thickness = std::max(KDecoration3::pixelSize(scale), KDecoration3::snapToPixelGrid(m_internalSettings->windowOutlineThickness(), scale));
-        setBorderOutline(KDecoration3::BorderOutline(thickness, color, corners));
-    }
     updateShadow();
 }
 
