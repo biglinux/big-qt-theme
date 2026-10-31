@@ -138,8 +138,6 @@ public:
     bool eventFilterDockWidget(QDockWidget *, QEvent *);
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
-    bool eventFilterScrollBar(QScrollBar *scrollBar, QEvent *event);
-    int scrollBarPixelPosToRangeValue(QScrollBar *scrollBar, int pos) const;
 
     //* install event filter to object, in a unique way
     void addEventFilter(QObject *object)
@@ -206,19 +204,8 @@ private:
     QRect toolButtonSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
     QRect comboBoxSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
     QRect spinBoxSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
-    QRect scrollBarInternalSubControlRect(const QStyleOptionComplex *, SubControl) const;
 
-    enum class OverrideAutoHideArrows {
-        NoOverride,
-        ShowArrow,
-        HideArrow
-    };
-    QRect scrollBarSubControlRect(const QStyleOptionComplex *,
-                                  SubControl,
-                                  const QWidget *,
-                                  OverrideAutoHideArrows overrideHideSubLine = OverrideAutoHideArrows::NoOverride,
-                                  OverrideAutoHideArrows overrideHideAddLine = OverrideAutoHideArrows::NoOverride) const;
-    bool shouldAutoHideArrows() const;
+    QRect scrollBarSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
     QRect dialSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
     QRect sliderSubControlRect(const QStyleOptionComplex *, SubControl, const QWidget *) const;
 
@@ -364,28 +351,6 @@ private:
     /** needed to detect parent focus */
     const QWidget *scrollBarParent(const QWidget *) const;
 
-    //* scrollbar buttons
-    enum ScrollBarButtonType {
-        NoButton,
-        SingleButton,
-        DoubleButton,
-    };
-
-    //* returns height for scrollbar buttons depending on button types
-    int scrollBarButtonHeight(const ScrollBarButtonType &type) const
-    {
-        switch (type) {
-        case NoButton:
-            return Metrics::ScrollBar_NoButtonHeight;
-        case SingleButton:
-            return Metrics::ScrollBar_SingleButtonHeight;
-        case DoubleButton:
-            return Metrics::ScrollBar_DoubleButtonHeight;
-        default:
-            return 0;
-        }
-    }
-
     //@}
 
     //* translucent background
@@ -490,10 +455,6 @@ private:
      */
     bool hasHighlightNeutral(const QObject *widget, const QStyleOption *option, bool mouseOver = false, bool focus = false) const;
 
-    //*@name scrollbar button types (for addLine and subLine )
-    //@{
-    ScrollBarButtonType _addLineButtons = SingleButton;
-    ScrollBarButtonType _subLineButtons = SingleButton;
     //@}
 
     //* focus frame

@@ -162,8 +162,8 @@ void ToolsAreaManager::configUpdated()
     }
 
     // the title bar's opacity, when the tools area continues the bar
-    if (_colorSchemeHasHeaderColor || _helper->decorationConfig()->matchTitleBarToApplicationColor()) {
-        if (_helper->decorationConfig()->applyOpacityToHeader() && !_helper->decorationConfig()->preventApplyOpacityToHeader()) {
+    if (_colorSchemeHasHeaderColor) {
+        if (_helper->decorationConfig()->applyOpacityToHeader()) {
             // override active with colour with opacity from decoration if needed
             _palette.setColor(QPalette::Active, QPalette::Window, _helper->titleBarColor(true));
 
@@ -346,6 +346,6 @@ void ToolsAreaManager::unregisterWidget(QWidget *widget)
 
 bool Big::ToolsAreaManager::hasHeaderColors()
 {
-    return _colorSchemeHasHeaderColor || _helper->decorationConfig()->matchTitleBarToApplicationColor();
+    return _colorSchemeHasHeaderColor;
 }
 }

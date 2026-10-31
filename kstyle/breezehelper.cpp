@@ -102,28 +102,21 @@ void Helper::loadConfig()
 #endif
 
     // The title bar's colour, which the tools area under it continues: the
-    // scheme's header, or the window's when the scheme has none and the bar
-    // matches the application. Its alpha is the bar's opacity.
-    const QPalette palette(QApplication::palette());
+    // scheme's header, its alpha the bar's opacity.
     const bool hasHeaderColors = KColorScheme::isColorSetSupported(_colorSchemeConfig, KColorScheme::Header);
     if (hasHeaderColors) {
         _activeTitleBarColor = KColorScheme(QPalette::Active, KColorScheme::Header, _colorSchemeConfig).background().color();
         _inactiveTitleBarColor = KColorScheme(QPalette::Inactive, KColorScheme::Header, _colorSchemeConfig).background().color();
-    } else if (_decorationConfig->matchTitleBarToApplicationColor()) {
-        _activeTitleBarColor = palette.color(QPalette::Active, QPalette::Window);
-        _inactiveTitleBarColor = palette.color(QPalette::Inactive, QPalette::Window);
     } else {
         const KConfigGroup wm(_colorSchemeConfig, QStringLiteral("WM"));
         _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
         _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
     }
-    if (!_decorationConfig->opaqueTitleBar()) {
-        if (_activeTitleBarColor.alpha() == 255 || _decorationConfig->overrideTitleBarOpacityActive()) {
-            _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
-        }
-        if (_inactiveTitleBarColor.alpha() == 255 || _decorationConfig->overrideTitleBarOpacityInactive()) {
-            _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
-        }
+    if (_activeTitleBarColor.alpha() == 255) {
+        _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
+    }
+    if (_inactiveTitleBarColor.alpha() == 255) {
+        _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
     }
 
     Metrics::Frame_FrameRadius = AdwaitaMetrics::frameRadius();

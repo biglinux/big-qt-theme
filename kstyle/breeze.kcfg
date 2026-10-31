@@ -229,43 +229,7 @@
        <min>0</min>
        <max>20</max>
     </entry>
-    
-    <entry name="ScrollBarAddLineButtons" type="Int">
-      <default>1</default>
-    </entry>
 
-    <entry name="ScrollBarSubLineButtons" type="Int">
-      <default>1</default>
-    </entry>
-    
-    <entry name="ScrollBarTopOneButtonSpacing" type = "Int">
-       <default>-4</default>
-       <min>-10</min>
-       <max>10</max>
-    </entry>
-    
-    <entry name="ScrollBarBottomOneButtonSpacing" type = "Int">
-       <default>-4</default>
-       <min>-10</min>
-       <max>10</max>
-    </entry>
-    
-    <entry name="ScrollBarTopTwoButtonSpacing" type = "Int">
-       <default>-1</default>
-       <min>-10</min>
-       <max>10</max>
-    </entry>
-    
-    <entry name="ScrollBarBottomTwoButtonSpacing" type = "Int">
-       <default>-1</default>
-       <min>-10</min>
-       <max>10</max>
-    </entry>
-    
-    <entry name="ScrollBarAutoHideArrows" type="Bool">
-      <default>true</default>
-    </entry>
-    
     <entry name="ScrollBarSliderThicknessMouseOver" type = "Int">
        <default>8</default>
        <min>1</min>
@@ -315,11 +279,6 @@
       <default>true</default>
     </entry>
 
-    <!-- tree views -->
-    <entry name="ViewDrawTreeBranchLines" type="Bool">
-      <default>true</default>
-    </entry>
-
     <!-- Direction of sort order arrow in table view headers -->
     <!-- True means the arrow points down when biggest stuff is on top -->
     <entry name="ViewInvertSortIndicator" type="Bool">
@@ -330,11 +289,6 @@
     <entry name="TabBarDrawCenteredTabs" type="Bool">
       <default>false</default>
     </entry>
-    
-    <!-- button gradient -->
-    <entry name="ButtonGradient" type="Bool">
-      <default>false</default>
-    </entry>
 
     <entry name="DockWidgetDrawFrame" type="Bool">
       <default>false</default>
@@ -342,10 +296,6 @@
 
     <entry name="SidePanelDrawFrame" type="Bool">
       <default>false</default>
-    </entry>
-
-    <entry name="MenuItemDrawStrongFocus" type="Bool">
-      <default>true</default>
     </entry>
 
     <!-- window dragging -->

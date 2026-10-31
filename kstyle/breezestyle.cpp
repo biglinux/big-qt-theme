@@ -848,7 +848,6 @@ void Style::polish(QWidget *widget)
     if (qobject_cast<QScrollBar *>(widget)) {
         // remove opaque painting for scrollbars
         widget->setAttribute(Qt::WA_OpaquePaintEvent, false);
-        addEventFilter(widget);
 
     } else if (widget->parent() && widget->parent()->inherits("QComboBoxListView")) {
         widget->setAutoFillBackground(false);
@@ -2502,8 +2501,6 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         return eventFilterMdiSubWindow(subWindow, event);
     } else if (auto commandLinkButton = qobject_cast<QCommandLinkButton *>(object)) {
         return eventFilterCommandLinkButton(commandLinkButton, event);
-    } else if (auto scrollBar = qobject_cast<QScrollBar *>(object)) {
-        return eventFilterScrollBar(scrollBar, event);
     }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     else if (object == qApp && event->type() == QEvent::DynamicPropertyChange) {
@@ -3193,113 +3190,6 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
     return false;
 }
 
-bool Style::eventFilterScrollBar(QScrollBar *scrollBar, QEvent *event)
-{
-    if (shouldAutoHideArrows()) {
-        if (event->type() == QEvent::MouseButtonPress) {
-            QMouseEvent *mouseEvent = static_cast<QMouseEvent *>(event);
-
-            QStyleOptionSlider opt;
-            _helper->initScrollBarStyleOption(scrollBar, &opt);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            QPoint click = mouseEvent->position().toPoint();
-#else
-            QPoint click = mouseEvent->pos();
-#endif
-            if (hitTestComplexControl(CC_ScrollBar, &opt, click, scrollBar) == SC_ScrollBarSlider) {
-                bool horizontal = scrollBar->orientation() == Qt::Orientation::Horizontal;
-                QRect sr = subControlRect(QStyle::CC_ScrollBar, &opt, QStyle::SC_ScrollBarSlider, scrollBar);
-                int clickOffset = horizontal ? (click.x() - sr.x()) : (click.y() - sr.y());
-
-                // adjust the clickOffset so that dragging over the space where the arrow resides initially results in instantaneous scrolling
-                if (opt.sliderPosition <= opt.minimum && opt.sliderPosition != opt.maximum) {
-                    QRect grShownArrows = scrollBarSubControlRect(&opt,
-                                                                  QStyle::SC_ScrollBarGroove,
-                                                                  scrollBar,
-                                                                  OverrideAutoHideArrows::ShowArrow,
-                                                                  OverrideAutoHideArrows::ShowArrow);
-                    QRect grHiddenSubLine = scrollBarSubControlRect(&opt,
-                                                                    QStyle::SC_ScrollBarGroove,
-                                                                    scrollBar,
-                                                                    OverrideAutoHideArrows::HideArrow,
-                                                                    OverrideAutoHideArrows::ShowArrow);
-                    if (horizontal) {
-                        clickOffset -= (grShownArrows.left() - grHiddenSubLine.left());
-                    } else {
-                        clickOffset -= (grShownArrows.top() - grHiddenSubLine.top());
-                    }
-                } else if (opt.sliderPosition >= opt.maximum && opt.sliderPosition != opt.minimum) {
-                    QRect grShownArrows = scrollBarSubControlRect(&opt,
-                                                                  QStyle::SC_ScrollBarGroove,
-                                                                  scrollBar,
-                                                                  OverrideAutoHideArrows::ShowArrow,
-                                                                  OverrideAutoHideArrows::ShowArrow);
-                    QRect grHiddenAddLine = scrollBarSubControlRect(&opt,
-                                                                    QStyle::SC_ScrollBarGroove,
-                                                                    scrollBar,
-                                                                    OverrideAutoHideArrows::ShowArrow,
-                                                                    OverrideAutoHideArrows::HideArrow);
-                    if (horizontal) {
-                        clickOffset -= (grShownArrows.right() - grHiddenAddLine.right());
-                    } else {
-                        clickOffset -= (grShownArrows.bottom() - grHiddenAddLine.bottom());
-                    }
-                }
-
-                scrollBar->setProperty("_bigSliderClickOffset", clickOffset);
-            }
-        }
-
-        else if (event->type() == QEvent::MouseMove && scrollBar->isSliderDown()) {
-            QMouseEvent *mouseEvent = static_cast<QMouseEvent *>(event);
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            QPoint click = mouseEvent->position().toPoint();
-#else
-            QPoint click = mouseEvent->pos();
-#endif
-            // modified from https://github.com/qt/qtbase/blob/dev/src/widgets/widgets/qscrollbar.cpp for Klassy
-            int newSliderPosition = scrollBarPixelPosToRangeValue(scrollBar,
-                                                                  (scrollBar->orientation() == Qt::Orientation::Horizontal ? click.x() : click.y())
-                                                                      - scrollBar->property("_bigSliderClickOffset").toInt());
-            scrollBar->setSliderPosition(newSliderPosition);
-            event->setAccepted(true);
-            return true;
-        } else if (event->type() == QEvent::MouseButtonRelease) {
-            scrollBar->setProperty("_bigSliderClickOffset", QVariant());
-        }
-    }
-    return false;
-}
-
-// modified from https://github.com/qt/qtbase/blob/dev/src/widgets/widgets/qscrollbar.cpp for Klassy
-int Style::scrollBarPixelPosToRangeValue(QScrollBar *scrollBar, int pos) const
-{
-    QStyleOptionSlider opt;
-    _helper->initScrollBarStyleOption(scrollBar, &opt);
-
-    QRect srShownArrows =
-        scrollBarSubControlRect(&opt, QStyle::SC_ScrollBarSlider, scrollBar, OverrideAutoHideArrows::ShowArrow, OverrideAutoHideArrows::ShowArrow);
-    QRect grShownArrows =
-        scrollBarSubControlRect(&opt, QStyle::SC_ScrollBarGroove, scrollBar, OverrideAutoHideArrows::ShowArrow, OverrideAutoHideArrows::ShowArrow);
-
-    int sliderMin, sliderMax, sliderLength;
-
-    if (opt.orientation == Qt::Horizontal) {
-        sliderLength = srShownArrows.width();
-        sliderMin = grShownArrows.x();
-        sliderMax = grShownArrows.right() - sliderLength + 1;
-        if (scrollBar->layoutDirection() == Qt::RightToLeft)
-            opt.upsideDown = !opt.upsideDown;
-    } else {
-        sliderLength = srShownArrows.height();
-        sliderMin = grShownArrows.y();
-        sliderMax = grShownArrows.bottom() - sliderLength + 1;
-    }
-
-    return QStyle::sliderValueFromPosition(opt.minimum, opt.maximum, pos - sliderMin, sliderMax - sliderMin, opt.upsideDown);
-}
-
 //_____________________________________________________________________
 void Style::configurationChanged()
 {
@@ -3453,43 +3343,6 @@ void Style::loadConfiguration()
 
     // clear icon cache
     _iconCache.clear();
-
-    // scrollbar buttons
-    switch (StyleConfigData::scrollBarAddLineButtons()) {
-    case 0:
-        _addLineButtons = NoButton;
-        break;
-    case 1:
-        _addLineButtons = SingleButton;
-        break;
-
-    default:
-    case 2:
-        if (Metrics::LibreOfficeScrollBarException) {
-            _addLineButtons = SingleButton;
-        } else {
-            _addLineButtons = DoubleButton;
-        }
-        break;
-    }
-
-    switch (StyleConfigData::scrollBarSubLineButtons()) {
-    case 0:
-        _subLineButtons = NoButton;
-        break;
-    case 1:
-        _subLineButtons = SingleButton;
-        break;
-
-    default:
-    case 2:
-        if (Metrics::LibreOfficeScrollBarException) {
-            _subLineButtons = SingleButton;
-        } else {
-            _subLineButtons = DoubleButton;
-        }
-        break;
-    }
 
     // frame focus
     if (StyleConfigData::viewDrawFocusIndicator()) {
@@ -4334,42 +4187,7 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
 }
 
 //___________________________________________________________________________________________________________________
-QRect Style::scrollBarInternalSubControlRect(const QStyleOptionComplex *option, SubControl subControl) const
-{
-    const auto &rect = option->rect;
-    const State &state(option->state);
-    const bool horizontal(state & State_Horizontal);
-
-    switch (subControl) {
-    case SC_ScrollBarSubLine: {
-        int majorSize(scrollBarButtonHeight(_subLineButtons));
-        if (horizontal) {
-            return visualRect(option, QRect(rect.left(), rect.top(), majorSize, rect.height()));
-        } else {
-            return visualRect(option, QRect(rect.left(), rect.top(), rect.width(), majorSize));
-        }
-    }
-
-    case SC_ScrollBarAddLine: {
-        int majorSize(scrollBarButtonHeight(_addLineButtons));
-        if (horizontal) {
-            return visualRect(option, QRect(rect.right() - majorSize + 1, rect.top(), majorSize, rect.height()));
-        } else {
-            return visualRect(option, QRect(rect.left(), rect.bottom() - majorSize + 1, rect.width(), majorSize));
-        }
-    }
-
-    default:
-        return QRect();
-    }
-}
-
-//___________________________________________________________________________________________________________________
-QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option,
-                                     SubControl subControl,
-                                     const QWidget *widget,
-                                     OverrideAutoHideArrows overrideHideSubLine,
-                                     OverrideAutoHideArrows overrideHideAddLine) const
+QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option, SubControl subControl, const QWidget *widget) const
 {
     // cast option and check
     const auto sliderOption(qstyleoption_cast<const QStyleOptionSlider *>(option));
@@ -4380,7 +4198,6 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option,
     // get relevant state
     const State &state(option->state);
     const bool horizontal(state & State_Horizontal);
-    const bool autoHideArrows(shouldAutoHideArrows());
 
     switch (subControl) {
     case SC_ScrollBarSubLine:
@@ -4400,79 +4217,9 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option,
     }
 
     switch (subControl) {
-    case SC_ScrollBarSubLine:
-    case SC_ScrollBarAddLine:
-        return scrollBarInternalSubControlRect(option, subControl);
-
-    case SC_ScrollBarGroove: {
-        // bools marking whether to auto-hide the arrows
-        bool enlargeOverSubLine = (sliderOption->minimum == sliderOption->maximum) || overrideHideSubLine == OverrideAutoHideArrows::HideArrow
-            || (autoHideArrows && overrideHideSubLine != OverrideAutoHideArrows::ShowArrow && (sliderOption->sliderPosition <= (sliderOption->minimum)));
-        bool enlargeOverAddLine = (sliderOption->minimum == sliderOption->maximum) || overrideHideAddLine == OverrideAutoHideArrows::HideArrow
-            || (autoHideArrows && overrideHideAddLine != OverrideAutoHideArrows::ShowArrow && (sliderOption->sliderPosition >= (sliderOption->maximum)));
-
-        QPoint topLeftCorner;
-        QPoint botRightCorner;
-
-        QRect subLineRect = visualRect(option, scrollBarInternalSubControlRect(option, SC_ScrollBarSubLine));
-        QRect addLineRect = visualRect(option, scrollBarInternalSubControlRect(option, SC_ScrollBarAddLine));
-
-        if (horizontal) {
-            if (_subLineButtons == ScrollBarButtonType::NoButton) {
-                topLeftCorner = QPoint(subLineRect.left() + Metrics::ScrollBar_TopBottomMargins, subLineRect.top());
-            } else if (_subLineButtons == ScrollBarButtonType::SingleButton) {
-                if (enlargeOverSubLine)
-                    topLeftCorner = QPoint(subLineRect.left() + Metrics::ScrollBar_TopBottomMargins, subLineRect.top());
-                else
-                    topLeftCorner = QPoint(subLineRect.right() + 1 + Metrics::ScrollBarTopOneButtonSpacing, subLineRect.top());
-            } else if (_subLineButtons == ScrollBarButtonType::DoubleButton) {
-                topLeftCorner = QPoint(subLineRect.right() + 1 + Metrics::ScrollBarTopTwoButtonSpacing, subLineRect.top());
-            }
-
-            if (_addLineButtons == ScrollBarButtonType::NoButton) {
-                botRightCorner = QPoint(addLineRect.right() + 1 - Metrics::ScrollBar_TopBottomMargins, subLineRect.bottom() + 1);
-            } else if (_addLineButtons == ScrollBarButtonType::SingleButton) {
-                if (enlargeOverAddLine)
-                    botRightCorner = QPoint(addLineRect.right() + 1 - Metrics::ScrollBar_TopBottomMargins, subLineRect.bottom() + 1);
-                else
-                    botRightCorner = QPoint(addLineRect.left() - Metrics::ScrollBarBottomOneButtonSpacing, subLineRect.bottom() + 1);
-            } else if (_addLineButtons == ScrollBarButtonType::DoubleButton) {
-                botRightCorner = QPoint(addLineRect.left() - Metrics::ScrollBarBottomTwoButtonSpacing, subLineRect.bottom() + 1);
-            }
-
-        } else {
-            if (_subLineButtons == ScrollBarButtonType::NoButton) {
-                topLeftCorner = QPoint(subLineRect.left(), subLineRect.top() + Metrics::ScrollBar_TopBottomMargins);
-            } else if (_subLineButtons == ScrollBarButtonType::SingleButton) {
-                if (enlargeOverSubLine)
-                    topLeftCorner = QPoint(subLineRect.left(), subLineRect.top() + Metrics::ScrollBar_TopBottomMargins);
-                else
-                    topLeftCorner = QPoint(subLineRect.left(), subLineRect.bottom() + 1 + Metrics::ScrollBarTopOneButtonSpacing);
-            } else if (_subLineButtons == ScrollBarButtonType::DoubleButton) {
-                topLeftCorner = QPoint(subLineRect.left(), subLineRect.bottom() + 1 + Metrics::ScrollBarTopTwoButtonSpacing);
-            }
-
-            if (_addLineButtons == ScrollBarButtonType::NoButton) {
-                botRightCorner = QPoint(subLineRect.right() + 1, addLineRect.bottom() + 1 - Metrics::ScrollBar_TopBottomMargins);
-            } else if (_addLineButtons == ScrollBarButtonType::SingleButton) {
-                if (enlargeOverAddLine)
-                    botRightCorner = QPoint(subLineRect.right() + 1, addLineRect.bottom() + 1 - Metrics::ScrollBar_TopBottomMargins);
-                else
-                    botRightCorner = QPoint(subLineRect.right() + 1, addLineRect.top() - Metrics::ScrollBarBottomOneButtonSpacing);
-            } else if (_addLineButtons == ScrollBarButtonType::DoubleButton) {
-                botRightCorner = QPoint(subLineRect.right() + 1, addLineRect.top() - Metrics::ScrollBarBottomTwoButtonSpacing);
-            }
-        }
-
-        // define rect
-        // all +1s above are due to QRect.bottomRight() not being the true bottomRight
-        // bottomRight constructor is also weird in QRect so have to specify -1 for bottomRight point
-        return visualRect(option, QRect(topLeftCorner, botRightCorner - QPoint(1, 1)));
-    }
-
     case SC_ScrollBarSlider: {
         // handle RTL here to unreflect things if need be
-        auto groove = visualRect(option, scrollBarSubControlRect(option, SC_ScrollBarGroove, widget, overrideHideSubLine, overrideHideAddLine));
+        auto groove = visualRect(option, scrollBarSubControlRect(option, SC_ScrollBarGroove, widget));
 
         if (sliderOption->minimum == sliderOption->maximum) {
             return groove;
@@ -4529,15 +4276,6 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option,
     default:
         return ParentStyleClass::subControlRect(CC_ScrollBar, option, subControl, widget);
     }
-}
-
-bool Style::shouldAutoHideArrows() const
-{
-    if (StyleConfigData::animationsEnabled() && StyleConfigData::scrollBarAutoHideArrows() && _subLineButtons == ScrollBarButtonType::SingleButton
-        && _addLineButtons == ScrollBarButtonType::SingleButton && !Metrics::LibreOfficeScrollBarException)
-        return true;
-    else
-        return false;
 }
 
 //___________________________________________________________________________________________________________________

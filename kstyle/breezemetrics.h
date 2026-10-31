@@ -357,13 +357,6 @@ static int const &ScrollBar_SliderWidthMouseNotOver =
 static int const &ScrollBar_MinSliderHeight = StyleConfigData::scrollBarMinSliderHeight();
 static int const &ScrollBarSliderPadding = StyleConfigData::scrollBarSliderPadding();
 static int const &ScrollBar_Extent = int(ScrollBar_SliderWidthMouseOver + (ScrollBarSliderPadding * 2) + 1);
-static int ScrollBar_NoButtonHeight = (ScrollBar_Extent - ScrollBar_SliderWidthMouseOver) / 2 + ScrollBar_TopBottomMargins;
-static int const &ScrollBar_SingleButtonHeight = ScrollBar_Extent + ScrollBar_TopBottomMargins;
-static int const &ScrollBar_DoubleButtonHeight = 2 * ScrollBar_Extent + ScrollBar_TopBottomMargins;
-static int const &ScrollBarTopOneButtonSpacing = LibreOfficeScrollBarException ? 0 : StyleConfigData::scrollBarTopOneButtonSpacing();
-static int const &ScrollBarBottomOneButtonSpacing = LibreOfficeScrollBarException ? 0 : StyleConfigData::scrollBarBottomOneButtonSpacing();
-static int const &ScrollBarTopTwoButtonSpacing = StyleConfigData::scrollBarTopTwoButtonSpacing();
-static int const &ScrollBarBottomTwoButtonSpacing = StyleConfigData::scrollBarBottomTwoButtonSpacing();
 
 // toolbars
 static constexpr int ToolBar_FrameWidth = 0;
