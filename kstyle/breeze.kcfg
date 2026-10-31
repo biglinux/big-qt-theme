@@ -197,10 +197,14 @@
 
     <entry name="AnimationSteps" type = "Int">
        <default>10</default>
+       <min>1</min>
+       <max>100</max>
     </entry>
 
     <entry name="AnimationsDuration" type="Int">
       <default>100</default>
+      <min>0</min>
+      <max>5000</max>
     </entry>
 
    <!-- transition flags -->

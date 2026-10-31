@@ -71,6 +71,8 @@
 #include <QToolButton>
 #include <QTreeView>
 #include <QWidgetAction>
+#include <algorithm>
+#include <cmath>
 #include <memory>
 
 #if HAVE_QTDBUS
@@ -3277,8 +3279,11 @@ void Style::loadGlobalAnimationSettings()
     const KConfigGroup globalGroup(KSharedConfig::openConfig(), QStringLiteral("KDE"));
 
     const KConfigGroup styleGroup(KSharedConfig::openConfig(QStringLiteral("big-qt-themerc")), QStringLiteral("Style"));
-    const int configuredDuration = styleGroup.readEntry("AnimationsDuration", AdwaitaMetrics::AnimationDuration);
-    const qreal durationFactor = globalGroup.readEntry("AnimationDurationFactor", 1.0);
+    // Read raw, as the setter below overwrites the stored value; bounded as the
+    // kcfg bounds it, since a NaN or infinite factor has no integer duration.
+    const int configuredDuration = std::clamp(styleGroup.readEntry("AnimationsDuration", AdwaitaMetrics::AnimationDuration), 0, 5000);
+    const qreal factor = globalGroup.readEntry("AnimationDurationFactor", 1.0);
+    const qreal durationFactor = std::isfinite(factor) ? std::clamp(factor, 0.0, 10.0) : 1.0;
     const int effectiveDuration = qRound(configuredDuration * durationFactor);
 
     StyleConfigData::setAnimationsDuration(qMax(0, effectiveDuration));
