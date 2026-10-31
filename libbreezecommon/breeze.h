@@ -7,10 +7,6 @@
 
 #pragma once
 
-#define BIG_DECORATION_DEBUG_MODE 0
-#define BIG_STYLE_DEBUG_MODE 0
-#define BIG_QDEBUG_OUTPUT_PATH_RELATIVE_HOME "/Desktop/big_qt_theme_debug.txt"
-
 #include "bigqtthemecommon_export.h"
 #include "breezesettings.h"
 
@@ -23,10 +19,6 @@
 
 namespace Big
 {
-
-// COMMON-------------------------------------------------------------------
-
-QString BIGQTTHEMECOMMON_EXPORT longVersion();
 
 //* standard pen widths
 struct BIGQTTHEMECOMMON_EXPORT PenWidth {
@@ -48,8 +40,8 @@ struct BIGQTTHEMECOMMON_EXPORT PenWidth {
     static constexpr int NoPen = 0;
 };
 
-// copied from KDecoration3/src/decorationdefines.h -- needs to be kept in sync
-// originally Klassy linked directly to KDecoration3 but this did not work on the combined Qt5/Qt6 build on Plasma 6 with Qt5 applications
+//* KDecoration3's button types in the same order, for the style, which the
+//* Qt 5 build cannot link to KDecoration3 for.
 enum class DecorationButtonType {
     /**
      * The Menu button requests showing the window menu on left or right click.
@@ -118,59 +110,6 @@ enum class DecorationButtonType {
     ExcludeFromCapture,
 };
 
-inline DecorationButtonType buttonTypeFromKcfgColorIndex(int index)
-{
-    static const QList<DecorationButtonType> kcfgIndexToButtonType{
-        DecorationButtonType::Menu,
-        DecorationButtonType::ApplicationMenu,
-        DecorationButtonType::OnAllDesktops,
-        DecorationButtonType::Minimize,
-        DecorationButtonType::Maximize,
-        DecorationButtonType::Close,
-        DecorationButtonType::ContextHelp,
-        DecorationButtonType::Shade,
-        DecorationButtonType::KeepBelow,
-        DecorationButtonType::KeepAbove,
-        DecorationButtonType::ExcludeFromCapture,
-    };
-    if (index < 0 || index >= kcfgIndexToButtonType.length())
-        return DecorationButtonType::Custom;
-    return kcfgIndexToButtonType[index];
-}
-
-inline int buttonTypeToKcfgColorIndex(DecorationButtonType type)
-{
-    static const QMap<DecorationButtonType, int> buttonTypeToKcfgIndex{
-        {DecorationButtonType::Menu, 0},
-        {DecorationButtonType::ApplicationMenu, 1},
-        {DecorationButtonType::OnAllDesktops, 2},
-        {DecorationButtonType::Minimize, 3},
-        {DecorationButtonType::Maximize, 4},
-        {DecorationButtonType::Close, 5},
-        {DecorationButtonType::ContextHelp, 6},
-        {DecorationButtonType::Shade, 7},
-        {DecorationButtonType::KeepBelow, 8},
-        {DecorationButtonType::KeepAbove, 9},
-        {DecorationButtonType::ExcludeFromCapture, 10},
-    };
-    return buttonTypeToKcfgIndex[type];
-}
-
-// list of keys used for window decoration exceptions
-static QStringList windecoExceptionKeys = {
-    "Enabled",
-    "ExceptionProgramNamePattern",
-    "ExceptionWindowPropertyPattern",
-    "ExceptionWindowPropertyType",
-    "ExceptionPreset",
-    "HideTitleBar",
-    "OpaqueTitleBar",
-    "ExceptionMatchTitleBarToApplicationColor",
-    "ExceptionBorder",
-    "BorderSize",
-    "PreventApplyOpacityToHeader",
-};
-
 //* corners
 enum BIGQTTHEMECOMMON_EXPORT Corner {
     CornerTopLeft = 0x1,
@@ -197,45 +136,8 @@ enum BIGQTTHEMECOMMON_EXPORT Side {
 
 Q_DECLARE_FLAGS(Sides, Side)
 
-enum class TaskManagerType {
-    IconsAndTextTaskManager,
-    IconsOnlyTaskManager,
-    WindowList,
-};
-
-// KDECORATION-------------------------------------------------------------
-
-//* convenience typedefs
 using InternalSettingsPtr = QSharedPointer<InternalSettings>;
-using InternalSettingsList = QList<InternalSettingsPtr>;
-using InternalSettingsListIterator = QListIterator<InternalSettingsPtr>;
 
-//* metrics
-namespace Metrics
-{
-
-//* corner radius (pixels)
-// Paul A McAuley: No longer used - now InternalSettings::windowCornerRadius()
-// Frame_FrameRadius = 3,
-
-//* titlebar metrics, in units of small spacing
-
-// Paul A McAuley: No longer used - now InternalSettings::titleBarTopMargin(), InternalSettings::titleBarBottomMargin()
-// TitleBar_TopMargin = 2,
-// TitleBar_BottomMargin = 2,
-
-// Paul A McAuley: No longer used - now InternalSettings::titleBarLeftMargin(), InternalSettings::titleBarRightMargin()
-// TitleBar_SideMargin = 2,
-
-// Paul A McAuley: No longer used - now InternalSettings::buttonSpacingLeft() and InternalSettings::buttonSpacingRight()
-// TitleBar_ButtonSpacing = 2,
-
-// shadow dimensions (pixels)
-static constexpr int Decoration_Shadow_Overlap = 3;
-
-};
-
-// KSTYLE------------------------------------------------------------------
 
 //*@name convenience typedef
 //@{
@@ -243,10 +145,6 @@ static constexpr int Decoration_Shadow_Overlap = 3;
 //* scoped pointer convenience typedef
 template<typename T>
 using WeakPointer = QPointer<T>;
-
-//* scoped pointer convenience typedef
-template<typename T>
-using ScopedPointer = QScopedPointer<T, QScopedPointerPodDeleter>;
 
 //@}
 

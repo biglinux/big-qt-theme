@@ -40,7 +40,6 @@ set(breeze_PART_SRCS
     debug/breezewidgetexplorer.cpp
     breezeaddeventfilter.cpp
     breezeblurhelper.cpp
-    breezedecorationsettingsprovider.cpp
     breezeframeshadow.cpp
     breezehelper.cpp
     breezemdiwindowshadow.cpp

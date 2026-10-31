@@ -7,16 +7,10 @@
 
 #include "breezehelper.h"
 
-#if BIG_STYLE_DEBUG_MODE
-#include "setqdebug_logging.h"
-#endif
 
 #include "breeze.h"
-#include "breezedecorationsettingsprovider.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
-#include "renderdecorationbuttonicon.h"
-#include "systemicontheme.h"
 
 #include <KColorScheme>
 #include <KColorUtils>
@@ -56,12 +50,8 @@ static const auto radioCheckSunkenDarkeningFactor = 110;
 Helper::Helper(KSharedConfig::Ptr config)
     : QObject()
     , _config(std::move(config))
-    , _kwinConfig(KSharedConfig::openConfig("kwinrc"))
-    , _decorationConfig(DecorationSettingsProvider::self()->internalSettings())
+    , _decorationConfig(new InternalSettings())
 {
-#if BIG_STYLE_DEBUG_MODE
-    setDebugOutput(BIG_QDEBUG_OUTPUT_PATH_RELATIVE_HOME);
-#endif
 }
 
 //____________________________________________________________________
@@ -97,10 +87,7 @@ void Helper::loadConfig()
     _viewNeutralTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NeutralText);
 
     _config->reparseConfiguration();
-    _kwinConfig->reparseConfiguration();
-    _cachedAutoValid = false;
-    DecorationSettingsProvider::self()->reconfigure();
-    _decorationConfig = DecorationSettingsProvider::self()->internalSettings();
+    _decorationConfig->load();
 
     const QString colorSchemePath = qApp->property("KDE_COLOR_SCHEME_PATH").toString();
     if (colorSchemePath.isEmpty() || colorSchemePath == QStringLiteral("kdeglobals")) {
@@ -114,65 +101,29 @@ void Helper::loadConfig()
     _contrastBias = 0.2;
 #endif
 
-    // bool isApplicationSpecificColorScheme = (!colorSchemePath.isEmpty() && colorSchemePath != QStringLiteral("kdeglobals"));
-
-    // bool noCache = _decorationConfig->property("noCacheException").toBool() || isApplicationSpecificColorScheme;
-    bool noCache = true; // cannot easily cache between applications. TODO: reimplement with shared memory and re-enable
-
-    if (noCache) {
-        if (!_decorationColors || _decorationColors->isCachedPalette()) {
-            _decorationColors = std::make_unique<DecorationColors>(false, true);
-        }
+    // The title bar's colour, which the tools area under it continues: the
+    // scheme's header, or the window's when the scheme has none and the bar
+    // matches the application. Its alpha is the bar's opacity.
+    const QPalette palette(QApplication::palette());
+    const bool hasHeaderColors = KColorScheme::isColorSetSupported(_colorSchemeConfig, KColorScheme::Header);
+    if (hasHeaderColors) {
+        _activeTitleBarColor = KColorScheme(QPalette::Active, KColorScheme::Header, _colorSchemeConfig).background().color();
+        _inactiveTitleBarColor = KColorScheme(QPalette::Inactive, KColorScheme::Header, _colorSchemeConfig).background().color();
+    } else if (_decorationConfig->matchTitleBarToApplicationColor()) {
+        _activeTitleBarColor = palette.color(QPalette::Active, QPalette::Window);
+        _inactiveTitleBarColor = palette.color(QPalette::Inactive, QPalette::Window);
     } else {
-        if (!_decorationColors || !_decorationColors->isCachedPalette()) {
-            _decorationColors = std::make_unique<DecorationColors>(true, true);
-        }
+        const KConfigGroup wm(_colorSchemeConfig, QStringLiteral("WM"));
+        _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
+        _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
     }
-
-    bool generateColors = false;
-    QPalette palette(QApplication::palette());
-
-    if (!_decorationColors->areColorsGenerated()) {
-        generateColors = true;
-    } else {
-        if (!_generateDecorationColorsOnDecorationColorSettingsUpdateUuid.isEmpty()
-            && (noCache
-                || (!noCache
-                    && _generateDecorationColorsOnDecorationColorSettingsUpdateUuid
-                        != _decorationColors->settingsUpdateUuid()))) { // case from generateDecorationColorsOnDecorationSettingsPaletteUpdate()
-            generateColors = true;
+    if (!_decorationConfig->opaqueTitleBar()) {
+        if (_activeTitleBarColor.alpha() == 255 || _decorationConfig->overrideTitleBarOpacityActive()) {
+            _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
         }
-        // TODO: palette may not be a reliable indicator of the entire colour scheme - get an update to KDecoration3::DecoratedWindow to read QString
-        // m_colorScheme instead and update to compare m_colorScheme and system titlebar colours
-        if (!generateColors && palette != *_decorationColors->basePalette()) {
-            generateColors = true;
+        if (_inactiveTitleBarColor.alpha() == 255 || _decorationConfig->overrideTitleBarOpacityInactive()) {
+            _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
         }
-    }
-
-    if (generateColors) {
-        DecorationColors::readSystemTitleBarColors(_config,
-                                                   _systemActiveTitleBarColor,
-                                                   _systemInactiveTitleBarColor,
-                                                   _systemActiveTitleBarTextColor,
-                                                   _systemInactiveTitleBarTextColor,
-                                                   colorSchemePath);
-
-        bool colorSchemeHasHeaderColor = KColorScheme::isColorSetSupported(_colorSchemeConfig, KColorScheme::Header);
-        if (_decorationConfig->matchTitleBarToApplicationColor() && !colorSchemeHasHeaderColor) {
-            _systemActiveTitleBarColor = palette.color(QPalette::ColorGroup::Active, QPalette::ColorRole::Window);
-            _systemInactiveTitleBarColor = palette.color(QPalette::ColorGroup::Inactive, QPalette::ColorRole::Window);
-            _systemActiveTitleBarTextColor = palette.color(QPalette::ColorGroup::Active, QPalette::ColorRole::WindowText);
-            _systemInactiveTitleBarTextColor = palette.color(QPalette::ColorGroup::Inactive, QPalette::ColorRole::WindowText);
-        }
-
-        _decorationColors->generateDecorationColors(palette,
-                                                    _decorationConfig,
-                                                    _systemActiveTitleBarTextColor,
-                                                    _systemActiveTitleBarColor,
-                                                    _systemInactiveTitleBarTextColor,
-                                                    _systemInactiveTitleBarColor,
-                                                    _generateDecorationColorsOnDecorationColorSettingsUpdateUuid);
-        _generateDecorationColorsOnDecorationColorSettingsUpdateUuid = "";
     }
 
     Metrics::Frame_FrameRadius = AdwaitaMetrics::frameRadius();
@@ -1800,114 +1751,6 @@ void Helper::renderDisclosureArrow(QPainter *painter, const QRectF &rect, const 
 }
 
 //______________________________________________________________________________
-void Helper::renderDecorationButton(QPainter *painter,
-                                    const QRectF &rect,
-                                    DecorationButtonType buttonType,
-                                    const bool buttonChecked,
-                                    const QColor &foregroundColor,
-                                    const bool cutOutForeground,
-                                    const QColor &backgroundColor,
-                                    const QColor &outlineColor,
-                                    const QPalette &palette,
-                                    const bool rightToLeftDirection) const
-{
-    painter->save();
-    painter->setViewport(rect.toRect());
-    painter->setWindow(0, 0, 18, 18);
-    painter->setRenderHints(QPainter::Antialiasing);
-
-    // initialize pen
-    QPen pen;
-    pen.setCapStyle(Qt::RoundCap);
-    pen.setJoinStyle(Qt::RoundJoin);
-
-    if (backgroundColor.isValid() || outlineColor.isValid()) {
-        // render circle or square background
-        if (outlineColor.isValid()) {
-            painter->setPen(outlineColor);
-        } else {
-            painter->setPen(Qt::NoPen);
-        }
-
-        if (backgroundColor.isValid()) {
-            painter->setBrush(backgroundColor);
-        } else {
-            painter->setBrush(Qt::NoBrush);
-        }
-
-        if (decorationConfig()->buttonShape() == InternalSettings::EnumButtonShape::ShapeSmallCircle) {
-            if (outlineColor.isValid()) {
-                painter->drawEllipse(QRectF(1, 1, 16, 16)); // have to shrink outlined circle otherwise it gets clipped
-            } else {
-                painter->drawEllipse(QRectF(0, 0, 18, 18));
-            }
-        } else {
-            qreal cornerRadius = 0;
-            if (decorationConfig()->buttonShape() == InternalSettings::EnumButtonShape::ShapeSmallRoundedSquare
-                || decorationConfig()->buttonShape() == InternalSettings::EnumButtonShape::ShapeFullHeightRoundedRectangle
-                || decorationConfig()->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegratedRoundedRectangle
-                || decorationConfig()->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegratedRoundedRectangleGrouped) {
-                if (decorationConfig()->buttonCornerRadius() == InternalSettings::EnumButtonCornerRadius::Custom) {
-                    cornerRadius = decorationConfig()->buttonCustomCornerRadius();
-                } else {
-                    cornerRadius = decorationConfig()->windowCornerRadius();
-                }
-            }
-
-            if (cornerRadius < 0.4 && decorationConfig()->windowCornerRadius() < 4)
-                painter->drawRect(QRectF(2, 2, 14, 14));
-            else
-                painter->drawRoundedRect(QRectF(2, 2, 14, 14), 20, 20, Qt::RelativeSize);
-        }
-    }
-
-    if (foregroundColor.isValid()) {
-        if (cutOutForeground) {
-            // take out the inner part
-            painter->setCompositionMode(QPainter::CompositionMode_DestinationOut);
-            painter->setBrush(Qt::NoBrush);
-            pen.setColor(Qt::black);
-        } else {
-            painter->setBrush(Qt::NoBrush);
-            pen.setColor(foregroundColor);
-        }
-
-        QString systemIconNameUnchecked;
-        QString systemIconNameChecked;
-        QString &systemIconName = buttonChecked ? systemIconNameChecked : systemIconNameUnchecked;
-
-        if (_decorationConfig->buttonIconStyle() == InternalSettings::EnumButtonIconStyle::StyleSystemIconTheme) {
-            SystemIconTheme::systemIconNames(buttonType, systemIconNameUnchecked, systemIconNameChecked);
-        }
-
-        painter->setPen(pen);
-
-        if (!systemIconName.isEmpty()) {
-            painter->setWindow(rect.toRect());
-            SystemIconTheme iconRenderer(painter,
-                                         rect.width(),
-                                         systemIconName,
-                                         decorationConfig(),
-                                         decorationConfig()->forceColorizeSystemIcons() ? QPalette() : palette);
-            iconRenderer.renderIcon();
-        } else {
-            auto [iconRenderer, localRenderingWidth] = RenderDecorationButtonIcon::factory(decorationConfig(), painter);
-            pen = painter->pen();
-            pen.setWidthF(PenWidth::Symbol * qMax(1.0, qreal(localRenderingWidth) / rect.width()));
-            painter->setPen(pen);
-
-            iconRenderer->setFromKstyle(true);
-            iconRenderer->setBoldButtonIcons(false);
-            iconRenderer->setForceEvenSquares(true);
-            iconRenderer->setLeftButtonGroup(rightToLeftDirection);
-            iconRenderer->renderIcon(buttonType, buttonChecked);
-        }
-    }
-
-    painter->restore();
-}
-
-//______________________________________________________________________________
 void Helper::renderEllipseShadow(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     if (!color.isValid()) {
@@ -2154,44 +1997,7 @@ QPixmap Helper::coloredIcon(const QIcon &icon, const QPalette &palette, const QS
 
 bool Helper::shouldDrawToolsArea(const QWidget *widget) const
 {
-    if (!widget) {
-        return false;
-    }
-
-    // commented out was the Breeze logic. For Klassy as we can set the borders to titlebar colour to avoid any such visual glitches
-    /*
-    static bool isAuto = false;
-    static QString borderSize;
-    if (!_cachedAutoValid) {
-        KConfigGroup kdecorationGroup(_kwinConfig->group(QStringLiteral("org.kde.kdecoration3")));
-        isAuto = kdecorationGroup.readEntry("BorderSizeAuto", true);
-        borderSize = kdecorationGroup.readEntry("BorderSize", "Normal");
-        _cachedAutoValid = true;
-    }
-    if (isAuto) {
-        auto window = widget->window();
-        if (qobject_cast<const QDialog *>(widget)) {
-            return true;
-        }
-        if (window) {
-            auto handle = window->windowHandle();
-            if (handle) {
-                auto toolbar = qobject_cast<const QToolBar *>(widget);
-                if (toolbar) {
-                    if (toolbar->isFloating()) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-        } else {
-            return false;
-        }
-    }
-    if (borderSize != "None" && borderSize != "NoSides") {
-        return false;
-    }*/
-    return true;
+    return widget;
 }
 
 Qt::Edges Helper::menuSeamlessEdges(const QWidget *widget)

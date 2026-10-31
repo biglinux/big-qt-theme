@@ -161,14 +161,14 @@ void ToolsAreaManager::configUpdated()
         _palette.setBrush(QPalette::Inactive, QPalette::WindowText, inactive.foreground());
     }
 
-    // add opacity from decoration, if in Header or added in Klassy settings
+    // the title bar's opacity, when the tools area continues the bar
     if (_colorSchemeHasHeaderColor || _helper->decorationConfig()->matchTitleBarToApplicationColor()) {
         if (_helper->decorationConfig()->applyOpacityToHeader() && !_helper->decorationConfig()->preventApplyOpacityToHeader()) {
             // override active with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Active, QPalette::Window, _helper->decorationColors()->active()->titleBarBase);
+            _palette.setColor(QPalette::Active, QPalette::Window, _helper->titleBarColor(true));
 
             // override inactive with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Inactive, QPalette::Window, _helper->decorationColors()->inactive()->titleBarBase);
+            _palette.setColor(QPalette::Inactive, QPalette::Window, _helper->titleBarColor(false));
 
             if (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
                 || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255) {

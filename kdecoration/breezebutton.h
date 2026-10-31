@@ -42,11 +42,6 @@ private Q_SLOTS:
 private:
     explicit Button(KDecoration3::DecorationButtonType type, Decoration *decoration, QObject *parent = nullptr);
 
-    //* the theme's symbolic icon for this button, empty where it has none
-    QIcon themeIcon() const;
-    //* the button drawn as Breeze draws it, in a 20 by 20 box
-    void drawFallbackIcon(QPainter *painter, const QRectF &box, const QColor &color) const;
-
     QVariantAnimation *m_animation;
     //* hover progress, 0 to 1
     qreal m_hover = 0;

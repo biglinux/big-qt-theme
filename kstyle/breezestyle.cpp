@@ -21,7 +21,7 @@
 #include "breezetoolsareamanager.h"
 #include "breezewidgetexplorer.h"
 #include "breezewindowmanager.h"
-#include "decorationcolors.h"
+#include "windowbuttonglyph.h"
 
 #include <KColorUtils>
 #include <KIconLoader>
@@ -46,6 +46,7 @@
 #include <QGraphicsView>
 #include <QGroupBox>
 #include <QHoverEvent>
+#include <QIconEngine>
 #include <QItemDelegate>
 #include <QLineEdit>
 #include <QListView>
@@ -73,8 +74,8 @@
 #include <memory>
 
 #if HAVE_QTDBUS
-#include "dbusupdatenotifier.h"
 #include <QDBusConnection>
+#include <QDBusVariant>
 #endif
 
 #include "breeze_logging.h"
@@ -553,6 +554,44 @@ QPalette buttonFramePalette(const QStyleOption *option, const QWidget *widget)
     return palette;
 }
 
+//* A window button's glyph, drawn at whatever size is asked for, in the
+//* palette's window text.
+class WindowButtonIconEngine : public QIconEngine
+{
+public:
+    WindowButtonIconEngine(Big::DecorationButtonType type, bool checked, const QPalette &palette)
+        : _type(type)
+        , _checked(checked)
+        , _palette(palette)
+    {
+    }
+
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State) override
+    {
+        const QColor color = _palette.color(mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active, QPalette::WindowText);
+        Big::paintWindowButtonGlyph(painter, rect, _type, _checked, color);
+    }
+
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+    {
+        QPixmap pixmap(size);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        paint(&painter, pixmap.rect(), mode, state);
+        return pixmap;
+    }
+
+    QIconEngine *clone() const override
+    {
+        return new WindowButtonIconEngine(*this);
+    }
+
+private:
+    Big::DecorationButtonType _type;
+    bool _checked;
+    QPalette _palette;
+};
+
 //* The default button is the dialog's primary action. It is filled
 //* with the accent, as GTK fills a suggested-action button, by handing the
 //* frame and the label the selection's pair.
@@ -649,15 +688,6 @@ Style::Style()
                  this,
                  SLOT(configurationChanged()));
 
-    // not needed
-    /*dbus.connect(QString(),
-                 QStringLiteral("/BigQtThemeDecoration"),
-                 QStringLiteral("org.biglinux.BigQtTheme.Style"),
-                 QStringLiteral("reparseConfiguration"),
-                 this,
-                 SLOT(configurationChanged()));
-    */
-
     dbus.connect(QString(),
                  QStringLiteral("/KGlobalSettings"),
                  QStringLiteral("org.kde.KGlobalSettings"),
@@ -665,9 +695,13 @@ Style::Style()
                  this,
                  SLOT(configurationChanged()));
 
-    connect(&g_dBusUpdateNotifier, &DBusUpdateNotifier::decorationSettingsUpdate, this, &Style::generateDecorationColorsOnDecorationColorSettingsUpdate);
-
-    // dbus.connect(QString(), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QStringLiteral("reloadConfig"), this, SLOT(configurationChanged()));
+    // Window buttons draw the icon theme's symbolic icons.
+    dbus.connect(QString(),
+                 QStringLiteral("/org/freedesktop/portal/desktop"),
+                 QStringLiteral("org.freedesktop.portal.Settings"),
+                 QStringLiteral("SettingChanged"),
+                 this,
+                 SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
 #endif
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -681,18 +715,17 @@ Style::Style()
     // call the slot directly; this initial call will set up things that also
     // need to be reset when the system palette changes
     loadConfiguration();
+}
 
 #if HAVE_QTDBUS
-    connect(&g_dBusUpdateNotifier,
-            &DBusUpdateNotifier::systemIconsUpdate,
-            this,
-            [this]() { // call this after loadConfiguration() as _helper->decorationConfig() needs to be initialized properly first
-                if (_helper->decorationConfig()->buttonIconStyle() == InternalSettings::EnumButtonIconStyle::StyleSystemIconTheme) {
-                    loadConfiguration();
-                }
-            });
-#endif
+//______________________________________________________________
+void Style::portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &)
+{
+    if (group == QLatin1String("org.gnome.desktop.interface") && key == QLatin1String("icon-theme")) {
+        scheduleConfigurationReload();
+    }
 }
+#endif
 
 //______________________________________________________________
 Style::~Style()
@@ -9593,13 +9626,12 @@ QIcon Style::toolBarExtensionIcon(StandardPixmap standardPixmap, const QStyleOpt
 //____________________________________________________________________________________
 QIcon Style::titleBarButtonIcon(StandardPixmap standardPixmap, const QStyleOption *option, const QWidget *widget) const
 {
-    // map standardPixmap to button type
     DecorationButtonType buttonType;
-    bool buttonChecked = false;
+    bool checked = false;
     switch (standardPixmap) {
     case SP_TitleBarNormalButton:
         buttonType = DecorationButtonType::Maximize;
-        buttonChecked = true;
+        checked = true;
         break;
     case SP_TitleBarMinButton:
         buttonType = DecorationButtonType::Minimize;
@@ -9611,160 +9643,13 @@ QIcon Style::titleBarButtonIcon(StandardPixmap standardPixmap, const QStyleOptio
     case SP_DockWidgetCloseButton:
         buttonType = DecorationButtonType::Close;
         break;
-
     default:
         return QIcon();
     }
 
-    // store palette
-    // due to Qt, it is not always safe to assume that either option, nor widget are defined
-    QPalette palette;
-    if (option) {
-        palette = option->palette;
-    } else if (widget) {
-        palette = widget->palette();
-    } else {
-        palette = QApplication::palette();
-    }
-
-    // generate a different DecorationColors for buttons on a toolbar. These set the titlebar background to the toolbar background, and use the inactive button
-    // states
-    DecorationColors decorationColorsToolbar(false, true);
-    palette.setCurrentColorGroup(QPalette::Active);
-    const QColor toolbarBase(palette.color(QPalette::Window));
-    const QColor toolbarText(KColorUtils::mix(toolbarBase, palette.color(QPalette::WindowText), 0.7));
-    // generate inactive decoration colours only
-    decorationColorsToolbar.generateDecorationColors(palette, _helper->decorationConfig(), QColor(), QColor(), toolbarText, toolbarBase, "", true, false);
-    DecorationButtonPalette decorationButtonPaletteToolbar(buttonType);
-    decorationButtonPaletteToolbar.generate(_helper->decorationConfig(),
-                                            _helper->decorationColors()->active(),
-                                            decorationColorsToolbar.inactive(),
-                                            true,
-                                            false); // generate inactive button colours only);
-
-    // active button states which are used for MDI titlebars only
-    DecorationButtonPalette decorationButtonPaletteMdi(buttonType);
-    decorationButtonPaletteMdi.generate(_helper->decorationConfig(),
-                                        _helper->decorationColors()->active(),
-                                        decorationColorsToolbar.inactive(),
-                                        true,
-                                        true); // generate active button colours only
-
-    // convenience class to map color to icon mode
-    struct IconData {
-        QIcon::Mode _mode;
-        QIcon::State _state;
-        QColor _foregroundColor;
-        bool _cutOutForeground;
-        QColor _backgroundColor;
-        QColor _outlineColor;
-    };
-
-    // map colors to icon states
-    const QList<IconData> iconTypes = {
-        // state off icons
-        {QIcon::Normal, // used for standard widgets and inactive MDI window titlebars (hence using inactive colours)
-         QIcon::Off,
-         decorationButtonPaletteToolbar.inactive()->foregroundNormal,
-         decorationButtonPaletteToolbar.inactive()->cutOutForegroundNormal,
-         decorationButtonPaletteToolbar.inactive()->backgroundNormal,
-         decorationButtonPaletteToolbar.inactive()->outlineNormal},
-
-        {QIcon::Selected, // used for active MDI window titlebars
-         QIcon::Off,
-         decorationButtonPaletteMdi.active()->foregroundNormal,
-         decorationButtonPaletteMdi.active()->cutOutForegroundNormal,
-         decorationButtonPaletteMdi.active()->backgroundNormal,
-         decorationButtonPaletteMdi.active()->outlineNormal},
-
-        {QIcon::Active, // hover colours, standard widgets and inactive MDI titlebars
-         QIcon::Off,
-         decorationButtonPaletteToolbar.inactive()->foregroundHover,
-         decorationButtonPaletteToolbar.inactive()->cutOutForegroundHover,
-         decorationButtonPaletteToolbar.inactive()->backgroundHover,
-         decorationButtonPaletteToolbar.inactive()->outlineHover},
-
-        {QIcon::Disabled,
-         QIcon::Off,
-         ColorTools::alphaMix(decorationButtonPaletteToolbar.inactive()->foregroundNormal, 0.2),
-         false,
-         ColorTools::alphaMix(decorationButtonPaletteToolbar.inactive()->backgroundNormal, 0.2),
-         ColorTools::alphaMix(decorationButtonPaletteToolbar.inactive()->outlineNormal, 0.2)},
-
-        // state on icons
-        {QIcon::Normal, // Pressed colours on a standard widget / inactive
-         QIcon::On,
-         decorationButtonPaletteToolbar.inactive()->foregroundPress,
-         decorationButtonPaletteToolbar.inactive()->cutOutForegroundPress,
-         decorationButtonPaletteToolbar.inactive()->backgroundPress,
-         decorationButtonPaletteToolbar.inactive()->outlinePress},
-
-        {QIcon::Selected, // Pressed colours on MDI active titlebar
-         QIcon::On,
-         decorationButtonPaletteMdi.active()->foregroundPress,
-         decorationButtonPaletteMdi.active()->cutOutForegroundPress,
-         decorationButtonPaletteMdi.active()->backgroundPress,
-         decorationButtonPaletteMdi.active()->outlinePress},
-
-        {QIcon::Active, // Same as Normal::On -- needed like this for compatibility in drawToolButtonLabelControl
-         QIcon::On,
-         decorationButtonPaletteToolbar.inactive()->foregroundPress,
-         decorationButtonPaletteToolbar.inactive()->cutOutForegroundPress,
-         decorationButtonPaletteToolbar.inactive()->backgroundPress,
-         decorationButtonPaletteToolbar.inactive()->outlinePress},
-
-        // This is unused elsewhere, so use instead for Hovered on an active MDI titlebar (drawTitleBarComplexControl modified to use this in Klassy)
-        {QIcon::Disabled,
-         QIcon::On,
-         decorationButtonPaletteMdi.active()->foregroundHover,
-         decorationButtonPaletteMdi.active()->cutOutForegroundHover,
-         decorationButtonPaletteMdi.active()->backgroundHover,
-         decorationButtonPaletteMdi.active()->outlineHover},
-
-    };
-
-    // default icon sizes
-    static const QList<int> iconSizes = {8, 16, 22, 32, 48};
-
-    // output icon
-    QIcon icon;
-
-    const auto direction = option ? option->direction : (widget ? widget->layoutDirection() : QGuiApplication::layoutDirection());
-    bool rightToLeft = direction == Qt::LayoutDirection::RightToLeft;
-
-    for (const IconData &iconData : iconTypes) {
-        for (const int &iconSize : iconSizes) {
-            // create pixmap
-            QPixmap pixmap(iconSize, iconSize);
-            pixmap.fill(Qt::transparent);
-
-            // create painter and render
-            QPainter painter(&pixmap);
-            _helper->renderDecorationButton(&painter,
-                                            pixmap.rect(),
-                                            buttonType,
-                                            buttonChecked,
-                                            iconData._foregroundColor,
-                                            iconData._cutOutForeground,
-                                            iconData._backgroundColor,
-                                            iconData._outlineColor,
-                                            palette,
-                                            rightToLeft);
-
-            painter.end();
-
-            // store
-            icon.addPixmap(pixmap, iconData._mode, iconData._state);
-        }
-    }
-
-    return icon;
-}
-
-void Style::generateDecorationColorsOnDecorationColorSettingsUpdate(QByteArray uuid)
-{
-    _helper->setGenerateDecorationColorsOnDecorationColorSettingsUpdateFlag(&uuid);
-    loadConfiguration();
+    // Qt may pass neither an option nor a widget.
+    const QPalette palette = option ? option->palette : widget ? widget->palette() : QApplication::palette();
+    return QIcon(new BigPrivate::WindowButtonIconEngine(buttonType, checked, palette));
 }
 
 //____________________________________________________________________

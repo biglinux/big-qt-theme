@@ -11,9 +11,7 @@
 #include "breezemetrics.h"
 #include "breezesettings.h"
 #include "breezestyle.h"
-#include "colortools.h"
 #include "config-breeze.h"
-#include "decorationcolors.h"
 
 #include <KConfigWatcher>
 #include <KSharedConfig>
@@ -58,13 +56,6 @@ public:
     QSharedPointer<InternalSettings> decorationConfig() const;
 
     KSharedConfigPtr colorSchemeConfig() const;
-
-    //*@name color utilities
-    //@{
-    void setGenerateDecorationColorsOnDecorationColorSettingsUpdateFlag(QByteArray *uuid)
-    {
-        _generateDecorationColorsOnDecorationColorSettingsUpdateUuid = *uuid;
-    }
 
     //* add alpha channel multiplier to color
     QColor alphaColor(QColor color, qreal alpha) const;
@@ -122,16 +113,10 @@ public:
         return alphaColor(darkestColor, opacity);
     }
 
-    //* titlebar color
-    const QColor &titleBarColor(bool active, bool systemColor = false) const
+    //* the title bar's colour, its alpha the bar's opacity
+    const QColor &titleBarColor(bool active) const
     {
-        return active ? (systemColor ? _systemActiveTitleBarColor : _decorationColors->active()->titleBarBase)
-                      : (systemColor ? _systemInactiveTitleBarColor : _decorationColors->inactive()->titleBarBase);
-    }
-
-    DecorationColors *decorationColors() const
-    {
-        return _decorationColors.get();
+        return active ? _activeTitleBarColor : _inactiveTitleBarColor;
     }
 
     qreal frameIntensityBias() const
@@ -327,18 +312,6 @@ public:
     void renderArrow(QPainter *, const QRectF &, const QColor &, ArrowOrientation) const;
     void renderDisclosureArrow(QPainter *, const QRectF &, const QColor &, ArrowOrientation) const;
 
-    //* generic button (for mdi decorations, tabs and dock widgets)
-    void renderDecorationButton(QPainter *painter,
-                                const QRectF &rect,
-                                DecorationButtonType buttonType,
-                                const bool buttonChecked,
-                                const QColor &foregroundColor,
-                                const bool cutOutForeground,
-                                const QColor &backgroundColor,
-                                const QColor &outlineColor,
-                                const QPalette &palette,
-                                const bool rightToLeftDirection) const;
-
     //* generic shadow for ellipses
     void renderEllipseShadow(QPainter *, const QRectF &, const QColor &) const;
 
@@ -415,7 +388,6 @@ private:
     KSharedConfig::Ptr _config;
 
     //* KWin configuration
-    KSharedConfig::Ptr _kwinConfig;
     KSharedConfigPtr _colorSchemeConfig;
 
     //* decoration configuration
@@ -434,15 +406,10 @@ private:
 
     //*@name windeco colors
     //@{
-    mutable std::unique_ptr<DecorationColors> _decorationColors;
-    QColor _systemActiveTitleBarColor;
-    QColor _systemActiveTitleBarTextColor;
-    QColor _systemInactiveTitleBarColor;
-    QColor _systemInactiveTitleBarTextColor;
+    QColor _activeTitleBarColor;
+    QColor _inactiveTitleBarColor;
     //@}
-    QByteArray _generateDecorationColorsOnDecorationColorSettingsUpdateUuid = "";
 
-    mutable bool _cachedAutoValid = false;
 
     qreal _contrastBias;
 

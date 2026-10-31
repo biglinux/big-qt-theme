@@ -40,6 +40,8 @@ namespace BigPrivate
 class TabBarData;
 }
 
+class QDBusVariant;
+
 namespace Big
 {
 
@@ -152,14 +154,14 @@ protected Q_SLOTS:
 
     //* update configuration
     void configurationChanged();
+#if HAVE_QTDBUS
+    void portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &value);
+#endif
 
     void loadGlobalAnimationSettings();
 
     //* standard icons
     QIcon standardIconImplementation(StandardPixmap, const QStyleOption *, const QWidget *) const;
-
-    //* set flag to regenerate cache of decorationColors and update configuration
-    void generateDecorationColorsOnDecorationColorSettingsUpdate(QByteArray uuid);
 
 protected:
     //* standard icons

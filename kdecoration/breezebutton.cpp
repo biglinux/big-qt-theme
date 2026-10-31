@@ -7,19 +7,20 @@
  */
 
 #include "breezebutton.h"
+#include "windowbuttonglyph.h"
 
 #include <KDecoration3/DecoratedWindow>
-#include <KIconLoader>
 
-#include <QIcon>
 #include <QPainter>
-#include <QPainterPath>
 #include <QVariantAnimation>
 
 namespace Big
 {
-// The common library has a DecorationButtonType of its own.
+// The common library has a DecorationButtonType of its own, a copy of
+// KDecoration's in the same order.
 using ButtonType = KDecoration3::DecorationButtonType;
+static_assert(int(ButtonType::Close) == int(DecorationButtonType::Close)
+              && int(ButtonType::ExcludeFromCapture) == int(DecorationButtonType::ExcludeFromCapture));
 
 namespace
 {
@@ -121,34 +122,6 @@ void Button::updateAnimationState(bool hovered)
     }
 }
 
-QIcon Button::themeIcon() const
-{
-    switch (type()) {
-    case ButtonType::Close:
-        return QIcon::fromTheme(QStringLiteral("window-close-symbolic"));
-    case ButtonType::Maximize:
-        return QIcon::fromTheme(isChecked() ? QStringLiteral("window-restore-symbolic") : QStringLiteral("window-maximize-symbolic"));
-    case ButtonType::Minimize:
-        return QIcon::fromTheme(QStringLiteral("window-minimize-symbolic"));
-    case ButtonType::OnAllDesktops:
-        return QIcon::fromTheme(isChecked() ? QStringLiteral("window-unpin-symbolic") : QStringLiteral("window-pin-symbolic"));
-    case ButtonType::KeepAbove:
-        return QIcon::fromTheme(QStringLiteral("window-keep-above-symbolic"));
-    case ButtonType::KeepBelow:
-        return QIcon::fromTheme(QStringLiteral("window-keep-below-symbolic"));
-    case ButtonType::Shade:
-        return QIcon::fromTheme(isChecked() ? QStringLiteral("window-unshade-symbolic") : QStringLiteral("window-shade-symbolic"));
-    case ButtonType::ContextHelp:
-        return QIcon::fromTheme(QStringLiteral("help-contextual-symbolic"));
-    case ButtonType::ApplicationMenu:
-        return QIcon::fromTheme(QStringLiteral("open-menu-symbolic"));
-    case ButtonType::ExcludeFromCapture:
-        return QIcon::fromTheme(QStringLiteral("view-private-symbolic"));
-    default:
-        return QIcon();
-    }
-}
-
 void Button::paint(QPainter *painter, const QRectF &repaintRegion)
 {
     Q_UNUSED(repaintRegion)
@@ -180,95 +153,8 @@ void Button::paint(QPainter *painter, const QRectF &repaintRegion)
 
     const qreal iconSize = d->buttonIcon();
     const QRectF iconRect(box.center() - QPointF(iconSize / 2, iconSize / 2), QSizeF(iconSize, iconSize));
-    const QIcon icon = themeIcon();
-    if (!icon.isNull()) {
-        // A symbolic icon is a mask: its own colours are replaced by the title's.
-        const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-        QImage mask = icon.pixmap(iconRect.size().toSize(), ratio).toImage();
-        mask.setDevicePixelRatio(ratio);
-        QPainter tinter(&mask);
-        tinter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        tinter.fillRect(mask.rect(), ink);
-        tinter.end();
-        painter->drawImage(iconRect, mask);
-    } else {
-        drawFallbackIcon(painter, iconRect, ink);
-    }
+    paintWindowButtonGlyph(painter, iconRect, static_cast<Big::DecorationButtonType>(type()), isChecked(), ink);
     painter->restore();
-}
-
-void Button::drawFallbackIcon(QPainter *painter, const QRectF &box, const QColor &color) const
-{
-    // Breeze's glyphs, drawn in an 18 by 18 square inside a 20 by 20 box.
-    painter->translate(box.topLeft());
-    painter->scale(box.width() / 20, box.height() / 20);
-    painter->translate(1, 1);
-
-    QPen pen(color);
-    pen.setCapStyle(Qt::RoundCap);
-    pen.setJoinStyle(Qt::MiterJoin);
-    pen.setWidthF(1.1 * qMax(qreal(1.0), 20 / box.width()));
-    painter->setPen(pen);
-    painter->setBrush(Qt::NoBrush);
-
-    switch (type()) {
-    case ButtonType::Close:
-        painter->drawLine(QPointF(5, 5), QPointF(13, 13));
-        painter->drawLine(QPointF(13, 5), QPointF(5, 13));
-        break;
-    case ButtonType::Maximize:
-        if (isChecked()) {
-            pen.setJoinStyle(Qt::RoundJoin);
-            painter->setPen(pen);
-            painter->drawPolygon(QVector<QPointF>{QPointF(4, 9), QPointF(9, 4), QPointF(14, 9), QPointF(9, 14)});
-        } else {
-            painter->drawPolyline(QVector<QPointF>{QPointF(4, 11), QPointF(9, 6), QPointF(14, 11)});
-        }
-        break;
-    case ButtonType::Minimize:
-        painter->drawPolyline(QVector<QPointF>{QPointF(4, 7), QPointF(9, 12), QPointF(14, 7)});
-        break;
-    case ButtonType::OnAllDesktops:
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(color);
-        painter->drawPolygon(QVector<QPointF>{QPointF(6.5, 8.5), QPointF(12, 3), QPointF(15, 6), QPointF(9.5, 11.5)});
-        painter->setPen(pen);
-        painter->drawLine(QPointF(5.5, 7.5), QPointF(10.5, 12.5));
-        painter->drawLine(QPointF(12, 6), QPointF(4.5, 13.5));
-        break;
-    case ButtonType::Shade:
-        painter->drawLine(QPointF(4, 5.5), QPointF(14, 5.5));
-        if (isChecked()) {
-            painter->drawPolyline(QVector<QPointF>{QPointF(4, 8), QPointF(9, 13), QPointF(14, 8)});
-        } else {
-            painter->drawPolyline(QVector<QPointF>{QPointF(4, 13), QPointF(9, 8), QPointF(14, 13)});
-        }
-        break;
-    case ButtonType::KeepBelow:
-        painter->drawPolyline(QVector<QPointF>{QPointF(4, 5), QPointF(9, 10), QPointF(14, 5)});
-        painter->drawPolyline(QVector<QPointF>{QPointF(4, 9), QPointF(9, 14), QPointF(14, 9)});
-        break;
-    case ButtonType::KeepAbove:
-        painter->drawPolyline(QVector<QPointF>{QPointF(4, 9), QPointF(9, 4), QPointF(14, 9)});
-        painter->drawPolyline(QVector<QPointF>{QPointF(4, 13), QPointF(9, 8), QPointF(14, 13)});
-        break;
-    case ButtonType::ApplicationMenu:
-        painter->drawRect(QRectF(3.5, 4.5, 11, 1));
-        painter->drawRect(QRectF(3.5, 8.5, 11, 1));
-        painter->drawRect(QRectF(3.5, 12.5, 11, 1));
-        break;
-    case ButtonType::ContextHelp: {
-        QPainterPath path;
-        path.moveTo(5, 6);
-        path.arcTo(QRectF(5, 3.5, 8, 5), 180, -180);
-        path.cubicTo(QPointF(12.5, 9.5), QPointF(9, 7.5), QPointF(9, 11.5));
-        painter->drawPath(path);
-        painter->drawRect(QRectF(9, 15, 0.5, 0.5));
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 } // namespace Big

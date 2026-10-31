@@ -1,34 +1,8 @@
 ################# breezestyle target #################
 set(breezecommon_LIB_SRCS
-    breeze.cpp
     breezeboxshadowrenderer.cpp
-    colortools.cpp
-    decorationbuttoncolors.cpp
-    decorationcolors.cpp
-    decorationexceptionlist.cpp
-    geometrytools.cpp
-    plasmatools.cpp
-    presetsmodel.cpp
-    renderdecorationbuttonicon.cpp
-    renderdecorationbuttonicon18by18.cpp
-    styleark.cpp
-    stylekisweet.cpp
-    stylekisweetdynamic.cpp
-    stylekitedynamic.cpp
-    stylematerialdynamic.cpp
-    styleoxygen.cpp
-    styletraditional.cpp
-    stylemetro.cpp
-    stylefluent.cpp
-    systemicontheme.cpp
+    windowbuttonglyph.cpp
 )
-
-if(HAVE_QTDBUS)
-    list(APPEND breezecommon_LIB_SRCS
-        dbusupdatenotifier.cpp
-        dbusmessages.h
-    )
-endif()
 
 kconfig_add_kcfg_files(breezecommon_LIB_SRCS breezesettings.kcfgc)
 
