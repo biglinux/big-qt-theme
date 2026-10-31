@@ -225,6 +225,8 @@ public:
 
     //* elevated relief, as AdwaitaMetrics::depthRecipe() describes it; strength
     //* below 1 mutes it for disabled and inactive controls
+    //* an entry's field: the surface under it, its fill and its focus ring, and its well under depth
+    void renderEntryFrame(QPainter *, const QRectF &, const QColor &surface, const QColor &background, const QPen &outline, bool enabled) const;
     void renderDepthCast(QPainter *, const QRectF &, Corners, qreal radius, qreal strength = 1.0) const;
     void renderDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength = 1.0) const;
     void renderDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength = 1.0, int deeper = 0) const;
@@ -397,11 +399,13 @@ private:
     void paintDepthCast(QPainter *, const QRectF &, Corners, qreal radius, qreal strength) const;
     void paintDepthRaised(QPainter *, const QRectF &, Corners, qreal radius, bool ring, qreal strength) const;
     void paintDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength, int deeper) const;
+    //* a rounded rect's fill and outline, from the cache when both are plain
+    void paintRoundedFrame(QPainter *, const QRectF &, Corners, qreal radius, const QBrush &fill, const QPen &outline) const;
     template<typename Paint>
     void paintCached(QPainter *, const QRectF &rect, qreal radius, int pad, const QString &key, Paint paint) const;
 
-    //* changes with the configuration, so cached relief from before is not reused
-    int _depthGeneration = 0;
+    //* changes with the configuration, so cached shapes from before are not reused
+    int _cacheGeneration = 0;
 
     //* configuration
     KSharedConfig::Ptr _config;

@@ -5190,32 +5190,12 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         ? wellTone
         : KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::EntryFillMix);
     const qreal focusProgress = mode == AnimationFocus && opacity != AnimationData::OpacityInvalid ? qBound(0.0, opacity, 1.0) : (hasFocus ? 1.0 : 0.0);
-    painter->save();
-    QPainterPath framePath;
-    framePath.addRoundedRect(QRectF(rect), AdwaitaMetrics::frameRadius(), AdwaitaMetrics::frameRadius());
-    painter->setClipPath(framePath, Qt::IntersectClip);
-    painter->fillRect(rect, surface);
-    if (!enabled) {
-        painter->setOpacity(painter->opacity() * AdwaitaMetrics::DisabledOpacity);
-    }
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setBrush(background);
-    QRectF frameRect(rect);
-    qreal radius = AdwaitaMetrics::frameRadius();
+    QPen outline(Qt::NoPen);
     if (focusProgress > 0) {
-        const auto outline = _renderer->alphaColor(palette.color(HighlightColor), AdwaitaMetrics::FocusOutlineAlpha * focusProgress);
-        painter->setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
-        frameRect = _renderer->strokedRect(frameRect, AdwaitaMetrics::FocusOutlineWidth);
-        radius = qMax(0.0, radius - AdwaitaMetrics::FocusOutlineWidth / 2.0);
-    } else {
-        painter->setPen(Qt::NoPen);
+        outline =
+            QPen(_renderer->alphaColor(palette.color(HighlightColor), AdwaitaMetrics::FocusOutlineAlpha * focusProgress), AdwaitaMetrics::FocusOutlineWidth);
     }
-    painter->drawRoundedRect(frameRect, radius, radius);
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
-        _renderer->renderDepthInset(painter, frameRect, AllCorners, radius, false, enabled ? 1.0 : 0.5);
-    }
-    painter->restore();
-
+    _renderer->renderEntryFrame(painter, QRectF(rect), surface, background, outline, enabled);
     return true;
 }
 

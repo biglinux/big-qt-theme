@@ -79,7 +79,7 @@ void Renderer::loadConfig()
     // Take a copy of the configuration flags the metrics header exposes, so
     // nothing on a paint or event path has to reach the config singleton.
     AdwaitaMetrics::refreshConfigurationCache();
-    ++_depthGeneration;
+    ++_cacheGeneration;
 
     _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor);
     _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor);
@@ -372,8 +372,7 @@ void Renderer::renderFrame(QPainter *painter, const QRectF &rect, const QColor &
         painter->setBrush(Qt::NoBrush);
     }
 
-    // render
-    painter->drawRoundedRect(frameRect, radius, radius);
+    paintRoundedFrame(painter, frameRect, AllCorners, radius, painter->brush(), painter->pen());
 }
 
 //______________________________________________________________________________
@@ -669,7 +668,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     if (depth && !inset && !flat && enabled && !linkedLeft && !linkedRight) {
         renderDepthCast(painter, frameRect, corners, radius, strength);
     }
-    painter->drawPath(roundedPath(frameRect, corners, radius));
+    paintRoundedFrame(painter, frameRect, corners, radius, bgBrush, painter->pen());
     if (depth && inset) {
         renderDepthInset(painter, frameRect, corners, radius, true, strength);
     } else if (depth) {
@@ -872,8 +871,40 @@ void Renderer::paintCached(QPainter *painter, const QRectF &rect, qreal radius, 
     const QRect aligned = area.toAlignedRect();
     const int cap = qCeil(radius) + 10;
     const qreal dpr = devicePixelRatio(painter);
-    if (painter->transform().type() > QTransform::TxTranslate || aligned.width() < 2 * (pad + cap) + 2 || dpr != std::round(dpr)) {
+    if (painter->transform().type() > QTransform::TxTranslate || dpr != std::round(dpr)) {
         paint(painter, rect);
+        return;
+    }
+    if (aligned.width() < 2 * (pad + cap) + 2) {
+        // Too narrow for three slices. A small one, a check box or a radio
+        // button, is kept whole: there are few such sizes.
+        if (aligned.width() > 64 || aligned.height() > 64) {
+            paint(painter, rect);
+            return;
+        }
+        const QPointF phase = area.topLeft() - aligned.topLeft();
+        const QString wholeKey = QStringLiteral("big-style %1 %2 %3x%4 %5,%6,%7,%8 @%9")
+                                     .arg(key)
+                                     .arg(_cacheGeneration)
+                                     .arg(aligned.width())
+                                     .arg(aligned.height())
+                                     .arg(phase.x())
+                                     .arg(phase.y())
+                                     .arg(rect.width())
+                                     .arg(rect.height())
+                                     .arg(dpr);
+        QPixmap whole;
+        if (!QPixmapCache::find(wholeKey, &whole)) {
+            whole = QPixmap((QSizeF(aligned.size()) * dpr).toSize());
+            whole.setDevicePixelRatio(dpr);
+            whole.fill(Qt::transparent);
+            QPainter cached(&whole);
+            cached.translate(-aligned.topLeft());
+            paint(&cached, rect);
+            cached.end();
+            QPixmapCache::insert(wholeKey, whole);
+        }
+        painter->drawPixmap(aligned.topLeft(), whole);
         return;
     }
 
@@ -886,9 +917,9 @@ void Renderer::paintCached(QPainter *painter, const QRectF &rect, qreal radius, 
     const int width = qCeil(narrowRight);
     const int middle = qFloor(left) + pad + cap + 1;
 
-    const QString fullKey = QStringLiteral("big-depth %1 %2 h%3 %4,%5,%6 @%7")
+    const QString fullKey = QStringLiteral("big-style %1 %2 h%3 %4,%5,%6 @%7")
                                 .arg(key)
-                                .arg(_depthGeneration)
+                                .arg(_cacheGeneration)
                                 .arg(aligned.height())
                                 .arg(left)
                                 .arg(narrow.top())
@@ -912,6 +943,84 @@ void Renderer::paintCached(QPainter *painter, const QRectF &rect, qreal radius, 
     painter->setRenderHint(QPainter::SmoothPixmapTransform, false);
     qDrawBorderPixmap(painter, aligned, margins, pixmap, QRect(QPoint(), pixmap.size()), margins * scale, QTileRules(Qt::StretchTile));
     painter->restore();
+}
+
+//______________________________________________________________________________
+void Renderer::paintRoundedFrame(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, const QBrush &fill, const QPen &outline) const
+{
+    const bool antialias = painter->testRenderHint(QPainter::Antialiasing);
+    const auto draw = [&](QPainter *target, const QRectF &shape) {
+        target->setRenderHint(QPainter::Antialiasing, antialias);
+        target->setBrush(fill);
+        target->setPen(outline);
+        if (corners == AllCorners) {
+            target->drawRoundedRect(shape, radius, radius);
+        } else {
+            target->drawPath(roundedPath(shape, corners, radius));
+        }
+    };
+    // A frame of plain colours under a pen no wider than a few pixels is the
+    // same along a row between its corners; anything else is drawn as it comes.
+    const bool plainFill = fill.style() == Qt::NoBrush || fill.style() == Qt::SolidPattern;
+    const bool plainPen =
+        outline.style() == Qt::NoPen || (outline.style() == Qt::SolidLine && outline.brush().style() == Qt::SolidPattern && outline.widthF() <= 4);
+    if (!plainFill || !plainPen) {
+        draw(painter, rect);
+        return;
+    }
+    const QString key = QStringLiteral("frame %1 %2 %3 %4 %5 %6 %7")
+                            .arg(int(corners))
+                            .arg(radius)
+                            .arg(fill.style() == Qt::NoBrush ? 0 : fill.color().rgba())
+                            .arg(outline.style() == Qt::NoPen ? 0 : outline.color().rgba())
+                            .arg(outline.style() == Qt::NoPen ? 0 : outline.widthF())
+                            .arg(antialias)
+                            .arg(int(outline.style()));
+    paintCached(painter, rect, radius, 3, key, draw);
+}
+
+//______________________________________________________________________________
+void Renderer::renderEntryFrame(QPainter *painter, const QRectF &rect, const QColor &surface, const QColor &background, const QPen &outline, bool enabled) const
+{
+    const qreal radius = AdwaitaMetrics::frameRadius();
+    QRectF frameRect(rect);
+    qreal frameRadius = radius;
+    if (outline.style() != Qt::NoPen) {
+        frameRect = strokedRect(frameRect, outline.widthF());
+        frameRadius = qMax(0.0, radius - outline.widthF() / 2.0);
+    }
+    const qreal opacity = enabled ? 1.0 : AdwaitaMetrics::DisabledOpacity;
+
+    // The surface fills the rounded field; over it the field's own fill and,
+    // with focus, its ring.
+    const QString key = QStringLiteral("entry %1 %2 %3 %4 %5 %6")
+                            .arg(surface.rgba())
+                            .arg(background.rgba())
+                            .arg(outline.style() == Qt::NoPen ? 0 : outline.color().rgba())
+                            .arg(outline.style() == Qt::NoPen ? 0 : outline.widthF())
+                            .arg(opacity)
+                            .arg(radius);
+    paintCached(painter, rect, radius, 1, key, [&](QPainter *target, const QRectF &field) {
+        target->save();
+        target->setRenderHint(QPainter::Antialiasing, true);
+        target->setPen(Qt::NoPen);
+        target->setBrush(surface);
+        target->drawRoundedRect(field, radius, radius);
+        target->setOpacity(target->opacity() * opacity);
+        target->setBrush(background);
+        target->setPen(outline);
+        const QRectF ring =
+            field.adjusted(frameRect.left() - rect.left(), frameRect.top() - rect.top(), frameRect.right() - rect.right(), frameRect.bottom() - rect.bottom());
+        target->drawRoundedRect(ring, frameRadius, frameRadius);
+        target->restore();
+    });
+
+    if (AdwaitaMetrics::functionalDepthEnabled()) {
+        painter->save();
+        painter->setOpacity(painter->opacity() * opacity);
+        renderDepthInset(painter, frameRect, AllCorners, frameRadius, false, enabled ? 1.0 : 0.5);
+        painter->restore();
+    }
 }
 
 //______________________________________________________________________________
@@ -1086,7 +1195,7 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
         }
         painter->setBrush(surface);
     }
-        painter->drawRoundedRect(frameRect, radius, radius);
+        paintRoundedFrame(painter, frameRect, AllCorners, radius, painter->brush(), painter->pen());
         break;
 
     case CheckPartial:
@@ -1100,7 +1209,7 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
         }
         painter->setBrush(adwaitaAccent);
     }
-        painter->drawRoundedRect(frameRect, radius, radius);
+        paintRoundedFrame(painter, frameRect, AllCorners, radius, painter->brush(), painter->pen());
         break;
 
     case CheckAnimated: {
@@ -1110,7 +1219,7 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
         adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
         painter->setBrush(adwaitaAccent);
     }
-        painter->drawRoundedRect(frameRect, radius, radius);
+        paintRoundedFrame(painter, frameRect, AllCorners, radius, painter->brush(), painter->pen());
         break;
     }
 
@@ -1252,7 +1361,7 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         }
         painter->setBrush(surface);
     }
-        painter->drawEllipse(frameRect);
+        paintRoundedFrame(painter, frameRect, AllCorners, frameRect.width() / 2, painter->brush(), painter->pen());
         break;
     case RadioOn: {
         if (sunken) {
@@ -1264,7 +1373,7 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         }
         painter->setBrush(adwaitaAccent);
     }
-        painter->drawEllipse(frameRect);
+        paintRoundedFrame(painter, frameRect, AllCorners, frameRect.width() / 2, painter->brush(), painter->pen());
         break;
     case RadioAnimated: {
         auto animatedOutline = palette.color(QPalette::WindowText);
@@ -1273,7 +1382,7 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
         painter->setBrush(adwaitaAccent);
     }
-        painter->drawEllipse(frameRect);
+        paintRoundedFrame(painter, frameRect, AllCorners, frameRect.width() / 2, painter->brush(), painter->pen());
         break;
     }
 
