@@ -20,7 +20,6 @@ set(breeze_PART_SRCS
     animations/breezebusyindicatorengine.cpp
     animations/breezedialdata.cpp
     animations/breezedialengine.cpp
-    animations/breezeenabledata.cpp
     animations/breezegenericdata.cpp
     animations/breezeheaderviewdata.cpp
     animations/breezeheaderviewengine.cpp

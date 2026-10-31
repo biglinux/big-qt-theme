@@ -153,7 +153,6 @@ enum BIGQTTHEMECOMMON_EXPORT AnimationMode {
     AnimationNone = 0,
     AnimationHover = 0x1,
     AnimationFocus = 0x2,
-    AnimationEnable = 0x4,
     AnimationPressed = 0x8,
 };
 

@@ -36,12 +36,6 @@ public:
     /** unregister all animations associated to a widget */
     void unregisterWidget(QObject *widget) const;
 
-    //* enability engine
-    [[nodiscard]] WidgetStateEngine &widgetEnabilityEngine() const
-    {
-        return *_widgetEnabilityEngine;
-    }
-
     //* abstractButton engine
     [[nodiscard]] WidgetStateEngine &widgetStateEngine() const
     {
@@ -125,9 +119,6 @@ private:
 
     //* headerview hover effect
     HeaderViewEngine *_headerViewEngine = nullptr;
-
-    //* widget enability engine
-    WidgetStateEngine *_widgetEnabilityEngine = nullptr;
 
     //* abstract button engine
     WidgetStateEngine *_widgetStateEngine = nullptr;

@@ -6,8 +6,6 @@
 
 #include "breezewidgetstateengine.h"
 
-#include "breezeenabledata.h"
-
 namespace Big
 {
 
@@ -18,14 +16,9 @@ bool WidgetStateEngine::registerWidget(QObject *target, AnimationModes modes)
         return false;
     }
     // Hover, focus and press animations are made on the widget's first change
-    // of state (updateState()): most widgets never change. Enabling is watched
-    // by its data, so that one is made now.
-    const AnimationModes lazy = modes & (AnimationHover | AnimationFocus | AnimationPressed);
-    if (lazy) {
-        _lazyModes[target] |= lazy;
-    }
-    if (modes & AnimationEnable && !_enableData.contains(target)) {
-        _enableData.insert(target, new EnableData(this, target, duration()), enabled());
+    // of state (updateState()): most widgets never change.
+    if (modes) {
+        _lazyModes[target] |= modes;
     }
 
     // connect destruction signal
@@ -90,8 +83,6 @@ DataMap<WidgetStateData>::Value WidgetStateEngine::data(const void *object, Anim
         return _hoverData.find(object).data();
     case AnimationFocus:
         return _focusData.find(object).data();
-    case AnimationEnable:
-        return _enableData.find(object).data();
     case AnimationPressed:
         return _pressedData.find(object).data();
     default:
@@ -108,8 +99,6 @@ DataMap<WidgetStateData> &WidgetStateEngine::dataMap(AnimationMode mode)
         return _hoverData;
     case AnimationFocus:
         return _focusData;
-    case AnimationEnable:
-        return _enableData;
     case AnimationPressed:
         return _pressedData;
     }

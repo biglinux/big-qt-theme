@@ -2458,20 +2458,6 @@ void Style::drawItemText(QPainter *painter,
         flags |= Qt::AlignVCenter;
     }
 
-    if (_animations->widgetEnabilityEngine().enabled()) {
-        /*
-         * check if painter engine is registered to WidgetEnabilityEngine, and animated
-         * if yes, merge the palettes. Note: void * is used here because we only care
-         * about the pointer value which is used as a key to look up a value in a map.
-         */
-        const void *key = painter->device();
-        if (_animations->widgetEnabilityEngine().isAnimated(key, AnimationEnable)) {
-            const QPalette copy(_renderer->disabledPalette(palette, _animations->widgetEnabilityEngine().opacity(key, AnimationEnable)));
-            return ParentStyleClass::drawItemText(painter, rect, flags, copy, enabled, text, textRole);
-        }
-    }
-
-    // fallback
     return ParentStyleClass::drawItemText(painter, rect, flags, palette, enabled, text, textRole);
 }
 

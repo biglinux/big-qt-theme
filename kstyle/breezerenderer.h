@@ -180,9 +180,6 @@ public:
     //* separator color
     QColor separatorColor(const QPalette &) const;
 
-    //* merge active and inactive palettes based on ratio, for smooth enable state change transition
-    QPalette disabledPalette(const QPalette &, qreal ratio) const;
-
     //@}
 
     //*@name rendering utilities

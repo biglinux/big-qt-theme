@@ -31,7 +31,6 @@ namespace Big
 Animations::Animations()
     : QObject()
 {
-    _widgetEnabilityEngine = new WidgetStateEngine(this);
     _busyIndicatorEngine = new BusyIndicatorEngine(this);
     _comboBoxEngine = new WidgetStateEngine(this);
     _toolButtonEngine = new WidgetStateEngine(this);
@@ -56,13 +55,11 @@ void Animations::setupEngines()
     const bool animationsEnabled(StyleConfigData::animationsEnabled());
     const int animationsDuration(StyleConfigData::animationsDuration());
 
-    _widgetEnabilityEngine->setEnabled(animationsEnabled);
     _comboBoxEngine->setEnabled(animationsEnabled);
     _toolButtonEngine->setEnabled(animationsEnabled);
     _spinBoxEngine->setEnabled(animationsEnabled);
     _toolBoxEngine->setEnabled(animationsEnabled);
 
-    _widgetEnabilityEngine->setDuration(animationsDuration);
     _comboBoxEngine->setDuration(animationsDuration);
     _toolButtonEngine->setDuration(animationsDuration);
     _spinBoxEngine->setDuration(animationsDuration);
@@ -96,8 +93,6 @@ void Animations::registerWidget(QObject *widget) const
         return;
     }
 
-    // all widgets are registered to the enability engine.
-    _widgetEnabilityEngine->registerWidget(widget, AnimationEnable);
     if (qobject_cast<QAbstractButton *>(widget)) {
         _widgetStateEngine->registerVisualFocus(widget);
     }
@@ -220,7 +215,6 @@ void Animations::unregisterWidget(QObject *widget) const
         return;
     }
 
-    _widgetEnabilityEngine->unregisterWidget(widget);
     _spinBoxEngine->unregisterWidget(widget);
     _comboBoxEngine->unregisterWidget(widget);
     _busyIndicatorEngine->unregisterWidget(widget);

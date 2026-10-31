@@ -215,20 +215,6 @@ QColor Renderer::separatorColor(const QPalette &palette) const
     return shadowColor(palette, opacity);
 }
 
-//______________________________________________________________________________
-QPalette Renderer::disabledPalette(const QPalette &source, qreal ratio) const
-{
-    QPalette copy(source);
-
-    const QList<QPalette::ColorRole> roles =
-        {QPalette::Window, QPalette::Highlight, QPalette::WindowText, QPalette::ButtonText, QPalette::Text, QPalette::Button};
-    for (const QPalette::ColorRole &role : roles) {
-        copy.setColor(role, KColorUtils::mix(source.color(QPalette::Active, role), source.color(QPalette::Disabled, role), 1.0 - ratio));
-    }
-
-    return copy;
-}
-
 //____________________________________________________________________
 QColor Renderer::alphaColor(QColor color, qreal alpha) const
 {

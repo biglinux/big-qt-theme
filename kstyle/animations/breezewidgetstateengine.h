@@ -63,9 +63,7 @@ public:
     /** precedence on focus */
     AnimationMode frameAnimationMode(const QObject *object)
     {
-        if (isAnimated(object, AnimationEnable)) {
-            return AnimationEnable;
-        } else if (isAnimated(object, AnimationFocus)) {
+        if (isAnimated(object, AnimationFocus)) {
             return AnimationFocus;
         } else if (isAnimated(object, AnimationHover)) {
             return AnimationHover;
@@ -78,9 +76,7 @@ public:
     /** precedence on focus */
     qreal frameOpacity(const QObject *object)
     {
-        if (isAnimated(object, AnimationEnable)) {
-            return data(object, AnimationEnable).data()->opacity();
-        } else if (isAnimated(object, AnimationFocus)) {
+        if (isAnimated(object, AnimationFocus)) {
             return data(object, AnimationFocus).data()->opacity();
         } else if (isAnimated(object, AnimationHover)) {
             return data(object, AnimationHover).data()->opacity();
@@ -93,9 +89,7 @@ public:
     /** precedence on mouseOver */
     AnimationMode buttonAnimationMode(const QObject *object)
     {
-        if (isAnimated(object, AnimationEnable)) {
-            return AnimationEnable;
-        } else if (isAnimated(object, AnimationHover)) {
+        if (isAnimated(object, AnimationHover)) {
             return AnimationHover;
         } else if (isAnimated(object, AnimationFocus)) {
             return AnimationFocus;
@@ -108,9 +102,7 @@ public:
     /** precedence on mouseOver */
     qreal buttonOpacity(const QObject *object)
     {
-        if (isAnimated(object, AnimationEnable)) {
-            return data(object, AnimationEnable).data()->opacity();
-        } else if (isAnimated(object, AnimationHover)) {
+        if (isAnimated(object, AnimationHover)) {
             return data(object, AnimationHover).data()->opacity();
         } else if (isAnimated(object, AnimationFocus)) {
             return data(object, AnimationFocus).data()->opacity();
@@ -125,7 +117,6 @@ public:
         BaseEngine::setEnabled(value);
         _hoverData.setEnabled(value);
         _focusData.setEnabled(value);
-        _enableData.setEnabled(value);
         _pressedData.setEnabled(value);
         _visualFocusData.setEnabled(value);
     }
@@ -136,7 +127,6 @@ public:
         BaseEngine::setDuration(value);
         _hoverData.setDuration(value);
         _focusData.setDuration(value);
-        _enableData.setDuration(value);
         _pressedData.setDuration(value / 2);
         _visualFocusData.setDuration(value);
     }
@@ -154,9 +144,6 @@ public Q_SLOTS:
             found = true;
         }
         if (_focusData.unregisterWidget(object)) {
-            found = true;
-        }
-        if (_enableData.unregisterWidget(object)) {
             found = true;
         }
         if (_pressedData.unregisterWidget(object)) {
@@ -182,7 +169,6 @@ private:
     //* maps
     DataMap<WidgetStateData> _hoverData;
     DataMap<WidgetStateData> _focusData;
-    DataMap<WidgetStateData> _enableData;
     DataMap<WidgetStateData> _pressedData;
     DataMap<WidgetStateData> _visualFocusData;
 
