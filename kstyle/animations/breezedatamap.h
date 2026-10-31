@@ -8,7 +8,7 @@
 
 #include "breeze.h"
 
-#include <QMap>
+#include <QHash>
 #include <QObject>
 #include <QPaintDevice>
 
@@ -18,19 +18,24 @@ namespace Big
 //* data map
 /** it maps an opaque pointer an associated QPointer<object> */
 template<typename T>
-class DataMap : public QMap<const void *, WeakPointer<T>>
+class DataMap : public QHash<const void *, WeakPointer<T>>
 {
 public:
     using Key = const void *;
     using Value = WeakPointer<T>;
 
     //* insertion
-    typename QMap<Key, Value>::iterator insert(const Key &key, const Value &value, bool enabled = true)
+    typename QHash<Key, Value>::iterator insert(const Key &key, const Value &value, bool enabled = true)
     {
         if (value) {
             value.data()->setEnabled(enabled);
         }
-        return QMap<Key, Value>::insert(key, value);
+        // find() remembers misses too
+        if (key == _lastKey) {
+            _lastKey = nullptr;
+            _lastValue.clear();
+        }
+        return QHash<Key, Value>::insert(key, value);
     }
 
     //* find value
@@ -43,8 +48,8 @@ public:
             return _lastValue;
         } else {
             Value out;
-            typename QMap<Key, Value>::iterator iter(QMap<Key, Value>::find(key));
-            if (iter != QMap<Key, Value>::end()) {
+            typename QHash<Key, Value>::iterator iter(QHash<Key, Value>::find(key));
+            if (iter != QHash<Key, Value>::end()) {
                 out = iter.value();
             }
             _lastKey = key;
@@ -70,8 +75,8 @@ public:
         }
 
         // find key in map
-        typename QMap<Key, Value>::iterator iter(QMap<Key, Value>::find(key));
-        if (iter == QMap<Key, Value>::end()) {
+        typename QHash<Key, Value>::iterator iter(QHash<Key, Value>::find(key));
+        if (iter == QHash<Key, Value>::end()) {
             return false;
         }
 
@@ -79,7 +84,7 @@ public:
         if (iter.value()) {
             iter.value().data()->deleteLater();
         }
-        QMap<Key, Value>::erase(iter);
+        QHash<Key, Value>::erase(iter);
 
         return true;
     }

@@ -11,6 +11,9 @@
 #include "breezedatamap.h"
 #include "breezewidgetstatedata.h"
 
+#include <QHash>
+#include <QSet>
+
 namespace Big
 {
 
@@ -162,6 +165,8 @@ public Q_SLOTS:
         if (_visualFocusData.unregisterWidget(object)) {
             found = true;
         }
+        _lazyModes.remove(object);
+        _lazyVisualFocus.remove(object);
         return found;
     }
 
@@ -180,5 +185,9 @@ private:
     DataMap<WidgetStateData> _enableData;
     DataMap<WidgetStateData> _pressedData;
     DataMap<WidgetStateData> _visualFocusData;
+
+    //* registered widgets whose data is made on their first change
+    QHash<const QObject *, AnimationModes> _lazyModes;
+    QSet<const QObject *> _lazyVisualFocus;
 };
 }

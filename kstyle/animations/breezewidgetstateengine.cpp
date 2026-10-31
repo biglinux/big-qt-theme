@@ -17,17 +17,15 @@ bool WidgetStateEngine::registerWidget(QObject *target, AnimationModes modes)
     if (!target) {
         return false;
     }
-    if (modes & AnimationHover && !_hoverData.contains(target)) {
-        _hoverData.insert(target, new WidgetStateData(this, target, duration()), enabled());
-    }
-    if (modes & AnimationFocus && !_focusData.contains(target)) {
-        _focusData.insert(target, new WidgetStateData(this, target, duration()), enabled());
+    // Hover, focus and press animations are made on the widget's first change
+    // of state (updateState()): most widgets never change. Enabling is watched
+    // by its data, so that one is made now.
+    const AnimationModes lazy = modes & (AnimationHover | AnimationFocus | AnimationPressed);
+    if (lazy) {
+        _lazyModes[target] |= lazy;
     }
     if (modes & AnimationEnable && !_enableData.contains(target)) {
         _enableData.insert(target, new EnableData(this, target, duration()), enabled());
-    }
-    if (modes & AnimationPressed && !_pressedData.contains(target)) {
-        _pressedData.insert(target, new WidgetStateData(this, target, duration()), enabled());
     }
 
     // connect destruction signal
@@ -39,10 +37,10 @@ bool WidgetStateEngine::registerWidget(QObject *target, AnimationModes modes)
 //____________________________________________________________
 bool WidgetStateEngine::registerVisualFocus(QObject *target)
 {
-    if (!target || _visualFocusData.contains(target)) {
+    if (!target) {
         return false;
     }
-    _visualFocusData.insert(target, new WidgetStateData(this, target, duration()), enabled());
+    _lazyVisualFocus.insert(target);
     connect(target, &QObject::destroyed, this, &WidgetStateEngine::unregisterWidget, Qt::UniqueConnection);
     return true;
 }
@@ -51,14 +49,30 @@ bool WidgetStateEngine::registerVisualFocus(QObject *target)
 bool WidgetStateEngine::updateState(const QObject *object, AnimationMode mode, bool value)
 {
     DataMap<WidgetStateData>::Value data(WidgetStateEngine::data(object, mode));
-    return (data && data.data()->updateState(value));
+    if (!data) {
+        // Nothing to animate until the state first turns on.
+        const auto lazy = _lazyModes.constFind(object);
+        if (!value || lazy == _lazyModes.cend() || !(*lazy & mode) || !enabled()) {
+            return false;
+        }
+        data = new WidgetStateData(this, const_cast<QObject *>(object), duration());
+        dataMap(mode).insert(object, data, enabled());
+    }
+    return data.data()->updateState(value);
 }
 
 //____________________________________________________________
 bool WidgetStateEngine::updateVisualFocus(const QObject *object, bool value)
 {
-    const auto data = _visualFocusData.find(object).data();
-    return data && data->updateState(value);
+    auto data = _visualFocusData.find(object).data();
+    if (!data) {
+        if (!value || !_lazyVisualFocus.contains(object) || !enabled()) {
+            return false;
+        }
+        data = new WidgetStateData(this, const_cast<QObject *>(object), duration());
+        _visualFocusData.insert(object, data, enabled());
+    }
+    return data->updateState(value);
 }
 
 //____________________________________________________________
