@@ -206,6 +206,13 @@
       <max>100</max>
     </entry>
 
+    <entry name="DimOpacity" type="Int">
+      <label>Weight of secondary text over its plane, in percent</label>
+      <default>55</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
     <entry name="WindowOpacity" type="Int">
       <label>Opacity of main windows and dialogs, in percent, for windows opened afterwards</label>
       <default>100</default>

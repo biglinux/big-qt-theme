@@ -573,7 +573,6 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const QColor parentTextColor = activePalette.windowText().color();
     const QColor buttonColor = activePalette.button().color();
     const QColor buttonTextColor = activePalette.buttonText().color();
-    const QColor adwaitaHighlightColor = activePalette.highlight().color();
     const auto colorDifference = [](const QColor &left, const QColor &right) {
         return qAbs(left.red() - right.red()) + qAbs(left.green() - right.green()) + qAbs(left.blue() - right.blue());
     };
@@ -603,7 +602,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
             overlayAlpha += (AdwaitaMetrics::PressedOverlayAlpha - overlayAlpha) * pressedProgress;
         }
         bgBrush = alphaColor(buttonTextColor, overlayAlpha);
-        penBrush = alphaColor(adwaitaHighlightColor, AdwaitaMetrics::FocusOutlineAlpha * focusProgress);
+        penBrush = alphaColor(focusColor(activePalette), focusProgress);
     } else {
         qreal overlayMix;
         // Under depth the relief shapes the raised face; hover and pressed
@@ -621,7 +620,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
         } else {
             bgBrush = alphaColor(buttonTextColor, overlayMix);
         }
-        penBrush = alphaColor(adwaitaHighlightColor, AdwaitaMetrics::FocusOutlineAlpha * focusProgress);
+        penBrush = alphaColor(focusColor(activePalette), focusProgress);
     }
 
     const bool depth = AdwaitaMetrics::functionalDepthEnabled();
@@ -1797,7 +1796,7 @@ void Renderer::renderTabBarTab(QPainter *painter,
     const qreal focusOpacity = focusAnimation != AnimationData::OpacityInvalid ? focusAnimation : (visualFocus ? 1.0 : 0.0);
     const bool hasSubtleOutline = selected && !AdwaitaMetrics::functionalDepthEnabled();
     const int outlineWidth = focusOpacity > 0 ? AdwaitaMetrics::FocusOutlineWidth : PenWidth::Frame;
-    painter->setPen(focusOpacity > 0 ? QPen(alphaColor(palette.color(QPalette::Highlight), AdwaitaMetrics::FocusOutlineAlpha * focusOpacity), outlineWidth)
+    painter->setPen(focusOpacity > 0       ? QPen(alphaColor(focusColor(palette), focusOpacity), outlineWidth)
                         : hasSubtleOutline ? QPen(alphaColor(textColor, AdwaitaMetrics::ButtonBorderAlpha), outlineWidth)
                                            : Qt::NoPen);
     if (focusOpacity > 0 || hasSubtleOutline) {

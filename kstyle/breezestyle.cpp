@@ -91,6 +91,13 @@ constexpr auto HighlightColor = QPalette::Accent;
 constexpr auto HighlightColor = QPalette::Highlight;
 #endif
 constexpr auto CalendarViewObjectName = "qt_calendar_calendarview";
+
+// Secondary text: BigStyle derives the weight that keeps it at 4.5:1 on every
+// plane it is read on.
+qreal dimmedOpacity()
+{
+    return Big::StyleConfigData::dimOpacity() / 100.0;
+}
 constexpr auto CalendarNavigationObjectName = "qt_calendar_navigationbar";
 constexpr auto CalendarBackgroundRoleProperty = "_bigCalendarNavigationBackgroundRole";
 constexpr auto CalendarForegroundRoleProperty = "_bigCalendarNavigationForegroundRole";
@@ -334,7 +341,7 @@ void drawCheckButtonFocusOutline(QPainter *painter, const Big::Renderer *rendere
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setBrush(Qt::NoBrush);
-    const auto outline = renderer->alphaColor(palette.color(QPalette::Highlight), Big::AdwaitaMetrics::FocusOutlineAlpha * opacity);
+    const auto outline = renderer->alphaColor(renderer->focusColor(palette), opacity);
     painter->setPen(QPen(outline, Big::AdwaitaMetrics::FocusOutlineWidth));
     const QRectF focusRect = renderer->strokedRect(rect, Big::AdwaitaMetrics::FocusOutlineWidth);
     const qreal radius = Big::Metrics::CheckBox_Radius + 3;
@@ -715,7 +722,7 @@ void updateTextSelectionPalette(QWidget *widget, bool focused)
     if (qobject_cast<const QLineEdit *>(widget)) {
         const QColor surface = widgetSurfaceColor(palette, widget);
         const QColor background = KColorUtils::mix(surface, palette.color(QPalette::Active, QPalette::Text), Big::AdwaitaMetrics::EntryFillMix);
-        const QColor placeholder = KColorUtils::mix(background, palette.color(QPalette::Active, QPalette::Text), Big::AdwaitaMetrics::DimmedOpacity);
+        const QColor placeholder = KColorUtils::mix(background, palette.color(QPalette::Active, QPalette::Text), dimmedOpacity());
         palette.setColor(QPalette::Active, QPalette::Base, background);
         palette.setColor(QPalette::Inactive, QPalette::Base, background);
         palette.setColor(QPalette::Active, QPalette::PlaceholderText, placeholder);
@@ -2298,7 +2305,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
             const bool enabled = option->state.testFlag(State_Enabled);
             const bool active = enabled && option->state.testFlag(State_Sunken);
             const bool hovered = enabled && option->state.testFlag(State_MouseOver);
-            qreal opacity = active ? 1.0 : hovered ? AdwaitaMetrics::HeaderTextHoverAlpha : AdwaitaMetrics::HeaderTextAlpha;
+            qreal opacity = active ? 1.0 : hovered ? (1.0 + dimmedOpacity()) / 2 : dimmedOpacity();
             if (!enabled) {
                 opacity *= AdwaitaMetrics::DisabledOpacity;
             }
@@ -3405,7 +3412,7 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
                 painter.save();
                 painter.setRenderHint(QPainter::Antialiasing, true);
                 painter.setBrush(Qt::NoBrush);
-                const auto outline = _renderer->alphaColor(paintPalette.color(QPalette::Highlight), AdwaitaMetrics::FocusOutlineAlpha * focusOpacity);
+                const auto outline = _renderer->alphaColor(_renderer->focusColor(paintPalette), focusOpacity);
                 painter.setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
                 const QRectF focusRect = _renderer->strokedRect(QRectF(option.rect), AdwaitaMetrics::FocusOutlineWidth);
                 painter.drawRoundedRect(focusRect, AdwaitaMetrics::cardRadius(), AdwaitaMetrics::cardRadius());
@@ -3470,8 +3477,7 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
             if (isAdwaitaFlat) {
                 const QFont descriptionFont = BigPrivate::scaledFont(button->font(), AdwaitaMetrics::SubtitleFontScale);
                 painter.setFont(descriptionFont);
-                descriptionPalette.setColor(QPalette::ButtonText,
-                                            _renderer->alphaColor(paintPalette.color(QPalette::ButtonText), AdwaitaMetrics::DimmedOpacity));
+                descriptionPalette.setColor(QPalette::ButtonText, _renderer->alphaColor(paintPalette.color(QPalette::ButtonText), dimmedOpacity()));
             }
             drawItemText(&painter,
                          textRect,
@@ -5422,8 +5428,7 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     const qreal focusProgress = mode == AnimationFocus && opacity != AnimationData::OpacityInvalid ? qBound(0.0, opacity, 1.0) : (hasFocus ? 1.0 : 0.0);
     QPen outline(Qt::NoPen);
     if (focusProgress > 0) {
-        outline =
-            QPen(_renderer->alphaColor(palette.color(HighlightColor), AdwaitaMetrics::FocusOutlineAlpha * focusProgress), AdwaitaMetrics::FocusOutlineWidth);
+        outline = QPen(_renderer->alphaColor(_renderer->focusColor(palette), focusProgress), AdwaitaMetrics::FocusOutlineWidth);
     }
     _renderer->renderEntryFrame(painter, QRectF(rect), surface, background, outline, enabled);
     return true;
@@ -5491,7 +5496,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
                                                  AdwaitaMetrics::SelectionVerticalInset,
                                                  -AdwaitaMetrics::SelectionHorizontalInset,
                                                  -AdwaitaMetrics::SelectionVerticalInset);
-        const auto outline = _renderer->alphaColor(option->palette.color(HighlightColor), AdwaitaMetrics::FocusOutlineAlpha);
+        const auto outline = _renderer->alphaColor(_renderer->focusColor(option->palette), 1.0);
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setBrush(Qt::NoBrush);
@@ -6378,7 +6383,7 @@ bool Style::drawIndicatorTabClosePrimitive(const QStyleOption *option, QPainter 
     }
     auto foreground = option->palette.color(QPalette::WindowText);
     const qreal visibility =
-        isSelectedTab ? AdwaitaMetrics::HeaderTextHoverAlpha + (1.0 - AdwaitaMetrics::HeaderTextHoverAlpha) * hoverProgress : hoverProgress;
+        isSelectedTab ? AdwaitaMetrics::TabCloseRestingAlpha + (1.0 - AdwaitaMetrics::TabCloseRestingAlpha) * hoverProgress : hoverProgress;
     foreground.setAlphaF(foreground.alphaF() * (enabled ? visibility : AdwaitaMetrics::DisabledOpacity));
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(Qt::NoPen);
@@ -7260,7 +7265,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             painter->setBrush(Qt::NoBrush);
             // 0.7 is from Kirigami ListSectionHeader.
             // Not using painter->setOpacity() because it disables text antialiasing.
-            painter->setPen(_renderer->alphaColor(labelColor, AdwaitaMetrics::DimmedOpacity));
+            painter->setPen(_renderer->alphaColor(labelColor, dimmedOpacity()));
             painter->drawText(textRect, flags, menuItemOption->text);
             // Make spacing between label and line the same as
             // the margin from the label to the left menu outline.
@@ -7456,7 +7461,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             QString accelerator(text.mid(tabPosition + 1));
             text = text.left(tabPosition);
             auto acceleratorPalette = palette;
-            const QColor acceleratorColor = _renderer->alphaColor(palette.color(QPalette::WindowText), AdwaitaMetrics::DimmedOpacity);
+            const QColor acceleratorColor = _renderer->alphaColor(palette.color(QPalette::WindowText), dimmedOpacity());
             for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
                 acceleratorPalette.setColor(group, role, acceleratorColor);
             }
@@ -7931,7 +7936,7 @@ bool Style::drawFocusFrame(const QStyleOption *option, QPainter *painter, const 
         focusFramePath.addRoundedRect(outerRect, outerRadius, outerRadius);
     }
 
-    auto outerColor = _renderer->alphaColor(option->palette.highlight().color(), AdwaitaMetrics::FocusOutlineAlpha);
+    auto outerColor = _renderer->alphaColor(_renderer->focusColor(option->palette), 1.0);
 
     painter->setRenderHint(QPainter::Antialiasing);
     painter->fillPath(focusFramePath, outerColor);
@@ -8416,7 +8421,7 @@ bool Style::drawToolBoxTabShapeControl(const QStyleOption *option, QPainter *pai
     if (focusProgress > 0) {
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
-        const auto outline = _renderer->alphaColor(palette.color(QPalette::Highlight), AdwaitaMetrics::FocusOutlineAlpha * focusProgress);
+        const auto outline = _renderer->alphaColor(_renderer->focusColor(palette), focusProgress);
         painter->setBrush(Qt::NoBrush);
         painter->setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
         const auto focusRect = _renderer->strokedRect(rect, AdwaitaMetrics::FocusOutlineWidth);
@@ -9124,7 +9129,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             painter->save();
             painter->setRenderHint(QPainter::Antialiasing, true);
             painter->setBrush(Qt::NoBrush);
-            const auto focusOutline = _renderer->alphaColor(palette.color(HighlightColor), AdwaitaMetrics::FocusOutlineAlpha * focusOpacity);
+            const auto focusOutline = _renderer->alphaColor(_renderer->focusColor(palette), focusOpacity);
             painter->setPen(QPen(focusOutline, AdwaitaMetrics::FocusOutlineWidth));
             painter->drawEllipse(_renderer->strokedRect(QRectF(handleRect), AdwaitaMetrics::FocusOutlineWidth));
             painter->restore();
@@ -9224,7 +9229,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
             painter->save();
             painter->setRenderHint(QPainter::Antialiasing, true);
             painter->setBrush(Qt::NoBrush);
-            const auto focusOutline = _renderer->alphaColor(palette.color(HighlightColor), AdwaitaMetrics::FocusOutlineAlpha * focusOpacity);
+            const auto focusOutline = _renderer->alphaColor(_renderer->focusColor(palette), focusOpacity);
             painter->setPen(QPen(focusOutline, AdwaitaMetrics::FocusOutlineWidth));
             painter->drawEllipse(_renderer->strokedRect(QRectF(handleRect), AdwaitaMetrics::FocusOutlineWidth));
             painter->restore();
