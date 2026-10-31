@@ -122,6 +122,18 @@ constexpr auto DockWindowFlagsProperty = "_bigAdwaitaDockWindowFlags";
 namespace BigPrivate
 {
 
+//* Set while the style itself changes a widget's palette, so the event filter
+//* can tell those changes from the application's.
+int stylePaletteChanges = 0;
+
+//* A palette the style derives from a snapshot of the widget's own.
+void setStylePalette(QWidget *widget, const QPalette &palette)
+{
+    ++stylePaletteChanges;
+    widget->setPalette(palette);
+    --stylePaletteChanges;
+}
+
 class PainterStateSaver
 {
 public:
@@ -542,7 +554,7 @@ void updateTextSelectionPalette(QWidget *widget, bool focused)
         // placeholder a second time makes disabled search fields unreadable.
         palette.setColor(QPalette::Disabled, QPalette::PlaceholderText, disabledText);
     }
-    widget->setPalette(palette);
+    setStylePalette(widget, palette);
 }
 
 QPalette buttonFramePalette(const QStyleOption *option, const QWidget *widget)
@@ -1087,7 +1099,7 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
             palette.setColor(group, QPalette::HighlightedText, palette.color(QPalette::Active, QPalette::WindowText));
         }
-        scrollArea->setPalette(palette);
+        BigPrivate::setStylePalette(scrollArea, palette);
     }
 
     // disable autofill background for flat (== NoFrame) scrollareas, with QPalette::Window as a background
@@ -1167,7 +1179,7 @@ void Style::updateSpinBoxEditorPalette(QAbstractSpinBox *spinBox) const
     editorPalette.setColor(QPalette::Disabled,
                            QPalette::Text,
                            KColorUtils::mix(disabledSurface, spinBoxPalette.color(QPalette::Active, QPalette::Text), AdwaitaMetrics::DisabledOpacity));
-    editor->setPalette(editorPalette);
+    BigPrivate::setStylePalette(editor, editorPalette);
 }
 
 //_______________________________________________________________
@@ -1183,7 +1195,7 @@ void Style::unpolish(QWidget *widget)
 
     const QVariant sidePanelPalette = widget->property(SidePanelPaletteProperty);
     if (sidePanelPalette.isValid()) {
-        widget->setPalette(sidePanelPalette.value<QPalette>());
+        BigPrivate::setStylePalette(widget, sidePanelPalette.value<QPalette>());
         widget->setProperty(SidePanelPaletteProperty, QVariant());
     }
 
@@ -1238,7 +1250,7 @@ void Style::unpolish(QWidget *widget)
 
     const QVariant textSelectionPalette = widget->property(TextSelectionPaletteProperty);
     if (textSelectionPalette.isValid()) {
-        widget->setPalette(textSelectionPalette.value<QPalette>());
+        BigPrivate::setStylePalette(widget, textSelectionPalette.value<QPalette>());
         widget->setProperty(TextSelectionPaletteProperty, QVariant());
     }
 
@@ -1271,7 +1283,7 @@ void Style::unpolish(QWidget *widget)
         if (auto editor = spinBox->findChild<QLineEdit *>(QString(), Qt::FindDirectChildrenOnly)) {
             const QVariant originalPalette = editor->property(SpinBoxEditorPaletteProperty);
             if (originalPalette.isValid()) {
-                editor->setPalette(originalPalette.value<QPalette>());
+                BigPrivate::setStylePalette(editor, originalPalette.value<QPalette>());
                 editor->setProperty(SpinBoxEditorPaletteProperty, QVariant());
             }
         }
@@ -2491,6 +2503,7 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     case QEvent::MouseButtonRelease:
     case QEvent::MouseMove:
     case QEvent::EnabledChange:
+    case QEvent::PaletteChange:
     case QEvent::ApplicationPaletteChange:
     case QEvent::DynamicPropertyChange:
         break;
@@ -2558,6 +2571,25 @@ bool Style::eventFilter(QObject *object, QEvent *event)
 
     if (object->isWidgetType()) {
         QWidget *widget = static_cast<QWidget *>(object);
+
+        // The application changed a palette the style derives one from: take
+        // the new one as the original and derive again.
+        if (event->type() == QEvent::PaletteChange && !BigPrivate::stylePaletteChanges) {
+            if (widget->property(TextSelectionPaletteProperty).isValid()) {
+                widget->setProperty(TextSelectionPaletteProperty, QVariant());
+                BigPrivate::updateTextSelectionPalette(widget, widget->hasFocus());
+            }
+            if (widget->property(SpinBoxEditorPaletteProperty).isValid()) {
+                widget->setProperty(SpinBoxEditorPaletteProperty, QVariant());
+                if (auto spinBox = qobject_cast<QAbstractSpinBox *>(widget->parentWidget())) {
+                    updateSpinBoxEditorPalette(spinBox);
+                }
+            }
+            if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget); scrollArea && scrollArea->property(SidePanelPaletteProperty).isValid()) {
+                scrollArea->setProperty(SidePanelPaletteProperty, QVariant());
+                polishScrollArea(scrollArea);
+            }
+        }
 
         auto entryActionEffect = qobject_cast<QGraphicsOpacityEffect *>(widget->graphicsEffect());
         if (entryActionEffect && widget->property(EntryActionEffectProperty).value<QObject *>() == entryActionEffect) {
@@ -3324,7 +3356,7 @@ void Style::loadConfiguration()
         const QVariant originalSelectionPalette = widget->property(TextSelectionPaletteProperty);
         if (originalSelectionPalette.isValid()) {
             const QPalette inheritedPalette = widget->parentWidget() ? widget->parentWidget()->palette() : qApp->palette();
-            widget->setPalette(originalSelectionPalette.value<QPalette>().resolve(inheritedPalette));
+            BigPrivate::setStylePalette(widget, originalSelectionPalette.value<QPalette>().resolve(inheritedPalette));
             widget->setProperty(TextSelectionPaletteProperty, QVariant());
         }
         BigPrivate::updateTextSelectionPalette(widget, widget->hasFocus());
@@ -3333,7 +3365,7 @@ void Style::loadConfiguration()
             if (auto editor = spinBox->findChild<QLineEdit *>(QString(), Qt::FindDirectChildrenOnly)) {
                 const QVariant originalEditorPalette = editor->property(SpinBoxEditorPaletteProperty);
                 if (originalEditorPalette.isValid()) {
-                    editor->setPalette(originalEditorPalette.value<QPalette>().resolve(spinBox->palette()));
+                    BigPrivate::setStylePalette(editor, originalEditorPalette.value<QPalette>().resolve(spinBox->palette()));
                     editor->setProperty(SpinBoxEditorPaletteProperty, QVariant());
                 }
             }
