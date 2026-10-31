@@ -994,8 +994,6 @@ void Style::polish(QWidget *widget)
     } else if (qobject_cast<QDialog *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
         addEventFilter(widget);
-    } else if (qobject_cast<QDialogButtonBox *>(widget)) {
-        addEventFilter(widget);
     } else if (auto pushButton = qobject_cast<QPushButton *>(widget)) {
         QDialog *dialog = nullptr;
         auto p = pushButton->parentWidget();
@@ -1061,7 +1059,7 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         scrollArea->viewport()->setAutoFillBackground(false);
     }
 
-    // force side panels as flat, on option
+    // Side panels are flat.
     const bool isKFilePlacesView = scrollArea->inherits("KFilePlacesView");
     if (scrollArea->inherits("KDEPrivate::KPageListView") || scrollArea->inherits("KDEPrivate::KPageTreeView") || (isKFilePlacesView)) {
         if (isKFilePlacesView && !scrollArea->property(SidePanelViewOwnedProperty).isValid()) {
@@ -2049,7 +2047,7 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
 
 bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
-    // Paint functions for QMainWindow and QDialog tools areas are moved to eventFilter() to allow translucent headers to be painted early enough
+    // Main windows and dialogs paint their tools area in eventFilter(), early enough for a translucent header.
 
     if (widget && widget->inherits("KMultiTabBar")) {
         enum class Position {
@@ -2874,7 +2872,7 @@ bool Style::eventFilterMainWindow(QMainWindow *mw, QEvent *event)
     if (event->type() == QEvent::Paint && mw && mw->window() == mw) {
         QPainter painter(mw);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
-        drawMainWindow(&painter, mw, true);
+        drawMainWindow(&painter, mw);
     }
     return ParentStyleClass::eventFilter(mw, event);
 }
@@ -2885,12 +2883,12 @@ bool Style::eventFilterDialog(QDialog *dialog, QEvent *event)
     if (event->type() == QEvent::Paint) {
         QPainter painter(dialog);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
-        drawDialog(&painter, dialog, true);
+        drawDialog(&painter, dialog);
     }
     return ParentStyleClass::eventFilter(dialog, event);
 }
 
-void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw, const bool drawWindowBackground) const
+void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
 {
     QColor windowColor = mw->palette().color(mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -2904,22 +2902,18 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw, const bool 
 
     auto rect = _toolsAreaManager->toolsAreaRect(*mw);
     if (rect.height() == 0) {
-        if (drawWindowBackground) {
-            auto bg = mw->rect();
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(windowColor);
-            painter->drawRect(bg);
-        }
+        auto bg = mw->rect();
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(windowColor);
+        painter->drawRect(bg);
     } else {
-        if (drawWindowBackground) {
-            auto bg = mw->rect();
-            auto rect = _toolsAreaManager->toolsAreaRect(*mw);
-            bg.setTop(rect.height() - 1);
+        auto bg = mw->rect();
+        auto rect = _toolsAreaManager->toolsAreaRect(*mw);
+        bg.setTop(rect.height() - 1);
 
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(windowColor);
-            painter->drawRect(bg);
-        }
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(windowColor);
+        painter->drawRect(bg);
         drawToolsAreaBackground(painter, mw, rect);
     }
 }
@@ -2955,7 +2949,7 @@ void Style::blurBehindTranslucentWindow(const QWidget *window) const
     KWindowEffects::enableBlurBehind(window->windowHandle(), true, region);
 }
 
-void Style::drawDialog(QPainter *painter, const QDialog *dialog, const bool drawDialogBackground) const
+void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
 {
     QColor windowColor = dialog->palette().color(dialog->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
     painter->setCompositionMode(QPainter::CompositionMode_Source);
@@ -2988,24 +2982,20 @@ void Style::drawDialog(QPainter *painter, const QDialog *dialog, const bool draw
             // Add contentsMargins + separator
             rect.setHeight(rect.height() + 1 + vLayout->contentsMargins().top());
 
-            if (drawDialogBackground) {
-                auto bg = dialog->rect();
-                bg.setTop(rect.height());
+            auto bg = dialog->rect();
+            bg.setTop(rect.height());
 
-                painter->setPen(Qt::NoPen);
-                painter->setBrush(windowColor);
-                painter->drawRect(bg);
-            }
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(windowColor);
+            painter->drawRect(bg);
             drawToolsAreaBackground(painter, dialog, rect);
         } else {
-            if (drawDialogBackground) {
-                auto bg = dialog->rect();
-                painter->setPen(Qt::NoPen);
-                painter->setBrush(windowColor);
-                painter->drawRect(bg);
-            }
+            auto bg = dialog->rect();
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(windowColor);
+            painter->drawRect(bg);
         }
-    } else if (drawDialogBackground) {
+    } else {
         auto bg = dialog->rect();
 
         painter->setPen(Qt::NoPen);
@@ -3207,7 +3197,7 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
             const auto pixmapSize(button->icon().actualSize(button->iconSize()));
             const int pixmapY = isAdwaitaFlat || button->description().isEmpty() ? (button->height() - pixmapSize.height()) / 2 : offset.y();
             const QRect pixmapRect(QPoint(offset.x(), pixmapY), pixmapSize);
-            const qreal dpr = painter.device() ? painter.device()->devicePixelRatioF() : qApp->devicePixelRatio();
+            const qreal dpr = _helper->devicePixelRatio(&painter);
             const QPixmap pixmap(_helper->coloredIcon(button->icon(),
                                                       paintPalette,
                                                       pixmapSize,
@@ -3441,7 +3431,7 @@ void Style::loadConfiguration()
 
     // These modes change control sizes, which a widget asks for again only on
     // a style change.
-    const int sizingModes = 1 | (AdwaitaMetrics::isAdwaitaCompactMode() ? 2 : 0) | (AdwaitaMetrics::functionalDepthEnabled() ? 4 : 0);
+    const int sizingModes = (AdwaitaMetrics::isAdwaitaCompactMode() ? 1 : 0) | (AdwaitaMetrics::functionalDepthEnabled() ? 2 : 0);
     if (_sizingModes != -1 && sizingModes != _sizingModes) {
         for (QWidget *widget : qApp->allWidgets()) {
             QEvent styleChange(QEvent::StyleChange);
@@ -6510,7 +6500,7 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
             iconMode = QIcon::Normal;
         }
 
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+        const qreal dpr = _helper->devicePixelRatio(painter);
         const auto pixmap = _helper->coloredIcon(buttonOption->icon, contentPalette, iconSize, dpr, iconMode, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
     }
@@ -6739,7 +6729,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
                 iconMode = QIcon::Normal;
             }
 
-            const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+            const qreal dpr = _helper->devicePixelRatio(painter);
             const QPixmap pixmap = _helper->coloredIcon(toolButtonOption->icon, contentPalette, iconSize, dpr, iconMode, iconState);
             drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
         }
@@ -6792,7 +6782,7 @@ bool Style::drawCheckBoxLabelControl(const QStyleOption *option, QPainter *paint
     // render icon
     if (!buttonOption->icon.isNull()) {
         const QIcon::Mode mode(enabled ? QIcon::Normal : QIcon::Disabled);
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+        const qreal dpr = _helper->devicePixelRatio(painter);
         const QPixmap pixmap(_helper->coloredIcon(buttonOption->icon, buttonOption->palette, buttonOption->iconSize, dpr, mode));
         drawItemPixmap(painter, rect, iconFlags, pixmap);
 
@@ -6885,7 +6875,7 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
                 mode = QIcon::Normal;
             }
 
-            const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+            const qreal dpr = _helper->devicePixelRatio(painter);
             const QPixmap pixmap = _helper->coloredIcon(cb->currentIcon, labelPalette, cb->iconSize, dpr, mode);
             auto iconRect(editRect);
             iconRect.setWidth(cb->iconSize.width() + 4);
@@ -6971,7 +6961,7 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
             iconState = sunken ? QIcon::On : QIcon::Off;
         }
 
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+        const qreal dpr = _helper->devicePixelRatio(painter);
         const auto pixmap = _helper->coloredIcon(menuItemOption->icon, menuItemOption->palette, iconRect.size(), dpr, iconMode, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
 
@@ -7201,7 +7191,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
 
         // icon state
         const QIcon::State iconState(sunken ? QIcon::On : QIcon::Off);
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+        const qreal dpr = _helper->devicePixelRatio(painter);
         const QPixmap pixmap = _helper->coloredIcon(menuItemOption->icon, palette, iconRect.size(), dpr, mode, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
     }
@@ -7471,18 +7461,11 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
 
     const bool mouseOver(enabled && (state & State_MouseOver));
 
-    // check focus from relevant parent
-    const QWidget *parent(scrollBarParent(widget));
-    const bool hasFocus(enabled && ((widget && widget->hasFocus()) || (parent && parent->hasFocus())));
-
     // enable animation state
     const bool handleActive(sliderOption->activeSubControls & SC_ScrollBarSlider);
     _animations->scrollBarEngine().updateState(widget, AnimationHover, mouseOver && handleActive);
     _animations->scrollBarEngine().updateState(widget, AnimationFocus, state.testFlag(State_Sunken) && handleActive);
 
-    const auto mode(_animations->scrollBarEngine().animationMode(widget, SC_ScrollBarSlider));
-    const qreal opacity(_animations->scrollBarEngine().opacity(widget, SC_ScrollBarSlider));
-    auto color = _helper->scrollBarHandleColor(palette, mouseOver, hasFocus, opacity, mode);
     const bool isHovered = mouseOver && handleActive;
     const bool isPressed = state.testFlag(State_Sunken) && handleActive;
     const qreal animatedHoverOpacity = _animations->scrollBarEngine().WidgetStateEngine::opacity(widget, AnimationHover);
@@ -7492,9 +7475,7 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     const qreal hoverAlpha =
         AdwaitaMetrics::ScrollBarHandleAlpha + (AdwaitaMetrics::ScrollBarHandleHoverAlpha - AdwaitaMetrics::ScrollBarHandleAlpha) * hoverProgress;
     const qreal handleAlpha = hoverAlpha + (AdwaitaMetrics::ScrollBarHandlePressedAlpha - hoverAlpha) * pressedProgress;
-    color = _helper->alphaColor(palette.color(QPalette::WindowText), handleAlpha);
-
-    _helper->renderScrollBarHandle(painter, handleRect, color);
+    _helper->renderScrollBarHandle(painter, handleRect, _helper->alphaColor(palette.color(QPalette::WindowText), handleAlpha));
     return true;
 }
 
@@ -7890,7 +7871,7 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
             }
             const QPixmap icon(tab.icon.pixmap(requestedIconSize,
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-                                               painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio(),
+                                               _helper->devicePixelRatio(painter),
 #endif
                                                tab.state & State_Enabled ? QIcon::Normal : QIcon::Disabled,
                                                tab.state & State_Selected ? QIcon::On : QIcon::Off));
@@ -8156,7 +8137,7 @@ bool Style::drawToolBoxTabLabelControl(const QStyleOption *option, QPainter *pai
         auto iconRect = QRect(contentsRect.left(), contentsRect.center().y() - iconSize / 2, iconSize, iconSize);
         iconRect = visualRect(option, iconRect);
         const auto mode = enabled ? QIcon::Normal : QIcon::Disabled;
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+        const qreal dpr = _helper->devicePixelRatio(painter);
         const auto pixmap = _helper->coloredIcon(toolBoxOption->icon, palette, iconRect.size(), dpr, mode);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
         contentsRect.adjust(iconSize + Metrics::ToolBox_TabItemSpacing, 0, 0, 0);
@@ -9210,7 +9191,7 @@ bool Style::drawTitleBarComplexControl(const QStyleOptionComplex *option, QPaint
         iconState = QIcon::Off;
 
         // get pixmap and render
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+        const qreal dpr = _helper->devicePixelRatio(painter);
         const QPixmap pixmap = _helper->coloredIcon(icon, option->palette, iconSize, dpr, iconMode, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
     }
@@ -9326,30 +9307,6 @@ qreal Style::dialAngle(const QStyleOptionSlider *sliderOption, int value) const
     }
 
     return angle;
-}
-
-//______________________________________________________________________________
-const QWidget *Style::scrollBarParent(const QWidget *widget) const
-{
-    // check widget and parent
-    if (!(widget && widget->parentWidget())) {
-        return nullptr;
-    }
-
-    // try cast to scroll area. Must test both parent and grandparent
-    QAbstractScrollArea *scrollArea;
-    if (!(scrollArea = qobject_cast<QAbstractScrollArea *>(widget->parentWidget()))) {
-        scrollArea = qobject_cast<QAbstractScrollArea *>(widget->parentWidget()->parentWidget());
-    }
-
-    // check scrollarea
-    if (scrollArea && (widget == scrollArea->verticalScrollBar() || widget == scrollArea->horizontalScrollBar())) {
-        return scrollArea;
-    } else if (widget->parentWidget()->inherits("KTextEditor::View")) {
-        return widget->parentWidget();
-    } else {
-        return nullptr;
-    }
 }
 
 //____________________________________________________________________________________

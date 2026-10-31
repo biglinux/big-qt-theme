@@ -7,7 +7,6 @@
 
 #include "breezehelper.h"
 
-
 #include "breeze.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
@@ -81,9 +80,6 @@ void Helper::loadConfig()
     _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor);
     _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor);
     _buttonFocusBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::FocusColor);
-    _buttonHoverBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::HoverColor);
-    _windowNegativeTextBrush = KStatefulBrush(KColorScheme::Window, KColorScheme::NegativeText);
-    _viewNegativeTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NegativeText);
     _viewNeutralTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NeutralText);
 
     _config->reparseConfiguration();
@@ -206,87 +202,6 @@ QColor Helper::arrowColor(const QPalette &palette, bool mouseOver, bool hasFocus
     }
 
     return outline;
-}
-
-//____________________________________________________________________
-QColor Helper::sliderOutlineColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
-{
-    QColor outline(KColorUtils::mix(palette.color(QPalette::Button), palette.color(QPalette::ButtonText), frameIntensityBias()));
-
-    // hover takes precedence over focus
-    if (mode == AnimationHover) {
-        const QColor hover(hoverColor(palette));
-        const QColor focus(focusColor(palette));
-        if (hasFocus) {
-            outline = KColorUtils::mix(focus, hover, opacity);
-        } else {
-            outline = KColorUtils::mix(outline, hover, opacity);
-        }
-
-    } else if (mouseOver) {
-        outline = hoverColor(palette);
-
-    } else if (mode == AnimationFocus) {
-        const QColor focus(focusColor(palette));
-        outline = KColorUtils::mix(outline, focus, opacity);
-
-    } else if (hasFocus) {
-        outline = focusColor(palette);
-    }
-
-    return outline;
-}
-
-//____________________________________________________________________
-QColor Helper::scrollBarHandleColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
-{
-    QColor color(alphaColor(palette.color(QPalette::WindowText), 0.5));
-
-    // hover takes precedence over focus
-    if (mode == AnimationHover) {
-        const QColor hover(hoverColor(palette));
-        const QColor focus(focusColor(palette));
-        if (hasFocus) {
-            color = KColorUtils::mix(focus, hover, opacity);
-        } else {
-            color = KColorUtils::mix(color, hover, opacity);
-        }
-
-    } else if (mouseOver) {
-        color = hoverColor(palette);
-
-    } else if (mode == AnimationFocus) {
-        const QColor focus(focusColor(palette));
-        color = KColorUtils::mix(color, focus, opacity);
-
-    } else if (hasFocus) {
-        color = focusColor(palette);
-    }
-
-    return color;
-}
-
-//______________________________________________________________________________
-QColor Helper::checkBoxIndicatorColor(const QPalette &palette, bool mouseOver, bool active, qreal opacity, AnimationMode mode) const
-{
-    QColor color(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::WindowText), 0.6));
-    if (mode == AnimationHover) {
-        const QColor focus(focusColor(palette));
-        const QColor hover(hoverColor(palette));
-        if (active) {
-            color = KColorUtils::mix(focus, hover, opacity);
-        } else {
-            color = KColorUtils::mix(color, hover, opacity);
-        }
-
-    } else if (mouseOver) {
-        color = hoverColor(palette);
-
-    } else if (active) {
-        color = focusColor(palette);
-    }
-
-    return color;
 }
 
 //______________________________________________________________________________
@@ -1386,25 +1301,6 @@ void Helper::initSliderStyleOption(const QSlider *slider, QStyleOptionSlider *op
     // Can't fetch activeSubControls, because it's private API
 }
 
-// After QScrollBar::initStyleOption in qtbase's qscrollbar.cpp.
-void Helper::initScrollBarStyleOption(const QScrollBar *scrollBar, QStyleOptionSlider *option) const
-{
-    option->initFrom(scrollBar);
-    option->subControls = QStyle::SC_None;
-    option->activeSubControls = QStyle::SC_None;
-    option->orientation = scrollBar->orientation();
-    option->minimum = scrollBar->minimum();
-    option->maximum = scrollBar->maximum();
-    option->sliderPosition = scrollBar->sliderPosition();
-    option->sliderValue = scrollBar->value();
-    option->singleStep = scrollBar->singleStep();
-    option->pageStep = scrollBar->pageStep();
-    option->upsideDown = scrollBar->invertedAppearance();
-    if (scrollBar->orientation() == Qt::Horizontal) {
-        option->state |= QStyle::State_Horizontal;
-    }
-}
-
 //______________________________________________________________________________
 QRectF Helper::pathForSliderHandleFocusFrame(QPainterPath &focusFramePath, const QRectF &rect, int hmargin, int vmargin) const
 {
@@ -1984,11 +1880,6 @@ QPixmap Helper::coloredIcon(const QIcon &icon, const QPalette &palette, const QS
         }
     }
     return pixmap;
-}
-
-bool Helper::shouldDrawToolsArea(const QWidget *widget) const
-{
-    return widget;
 }
 
 Qt::Edges Helper::menuSeamlessEdges(const QWidget *widget)

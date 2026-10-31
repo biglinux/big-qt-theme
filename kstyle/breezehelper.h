@@ -107,12 +107,6 @@ public:
         return _viewFocusBrush.brush(palette).color();
     }
 
-    //* mouse over color for buttons
-    QColor buttonHoverColor(const QPalette &palette) const
-    {
-        return _buttonHoverBrush.brush(palette).color();
-    }
-
     //* focus color for buttons
     QColor buttonFocusColor(const QPalette &palette) const
     {
@@ -183,18 +177,6 @@ public:
 
     //* arrow outline color, using animations
     QColor arrowColor(const QPalette &, bool mouseOver, bool hasFocus, qreal opacity = AnimationData::OpacityInvalid, AnimationMode = AnimationNone) const;
-
-    //* slider outline color, using animations
-    QColor
-    sliderOutlineColor(const QPalette &, bool mouseOver, bool hasFocus, qreal opacity = AnimationData::OpacityInvalid, AnimationMode = AnimationNone) const;
-
-    //* scrollbar handle color, using animations
-    QColor
-    scrollBarHandleColor(const QPalette &, bool mouseOver, bool hasFocus, qreal opacity = AnimationData::OpacityInvalid, AnimationMode = AnimationNone) const;
-
-    //* checkbox indicator, using animations
-    QColor
-    checkBoxIndicatorColor(const QPalette &, bool mouseOver, bool active, qreal opacity = AnimationData::OpacityInvalid, AnimationMode = AnimationNone) const;
 
     //* separator color
     QColor separatorColor(const QPalette &) const;
@@ -294,7 +276,6 @@ public:
 
     //* reimplementation of protected method
     void initSliderStyleOption(const QSlider *, QStyleOptionSlider *) const;
-    void initScrollBarStyleOption(const QScrollBar *scrollBar, QStyleOptionSlider *option) const;
 
     //* slider focus frame
     QRectF pathForSliderHandleFocusFrame(QPainterPath &, const QRectF &, int hmargin, int vmargin) const;
@@ -371,9 +352,6 @@ public:
     //* returns true if a given widget supports alpha channel
     bool hasAlphaChannel(const QWidget *) const;
 
-    //* returns true if the tools area should be drawn
-    bool shouldDrawToolsArea(const QWidget *) const;
-
     //@}
 
     //* frame radius
@@ -430,9 +408,6 @@ private:
     KStatefulBrush _viewFocusBrush;
     KStatefulBrush _viewHoverBrush;
     KStatefulBrush _buttonFocusBrush;
-    KStatefulBrush _buttonHoverBrush;
-    KStatefulBrush _windowNegativeTextBrush;
-    KStatefulBrush _viewNegativeTextBrush;
     KStatefulBrush _viewNeutralTextBrush;
     //@}
 
@@ -441,7 +416,6 @@ private:
     QColor _activeTitleBarColor;
     QColor _inactiveTitleBarColor;
     //@}
-
 
     qreal _contrastBias;
 

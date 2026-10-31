@@ -100,13 +100,13 @@ TileSet::TileSet(const QPixmap &source, int w1, int h1, int w2, int h2)
 //___________________________________________________________
 void TileSet::render(const QRect &constRect, QPainter *painter, Tiles tiles) const
 {
-    const bool oldHint(painter->testRenderHint(QPainter::SmoothPixmapTransform));
-    painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
-
     // check initialization
     if (_pixmaps.size() < 9) {
         return;
     }
+
+    const bool oldHint(painter->testRenderHint(QPainter::SmoothPixmapTransform));
+    painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     // copy source rect
     QRect rect(constRect);

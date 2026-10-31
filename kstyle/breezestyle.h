@@ -163,12 +163,12 @@ protected Q_SLOTS:
     void portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &value);
 #endif
 
+protected:
     void loadGlobalAnimationSettings();
 
     //* standard icons
     QIcon standardIconImplementation(StandardPixmap, const QStyleOption *, const QWidget *) const;
 
-protected:
     //* standard icons
     QIcon standardIcon(StandardPixmap pixmap, const QStyleOption *option = nullptr, const QWidget *widget = nullptr) const override
     {
@@ -354,17 +354,13 @@ private:
     //* return dial angle based on option and value
     qreal dialAngle(const QStyleOptionSlider *, int) const;
 
-    //* returns relevant scrollbar parent
-    /** needed to detect parent focus */
-    const QWidget *scrollBarParent(const QWidget *) const;
-
     //@}
 
     //* translucent background
     void setTranslucentBackground(QWidget *) const;
 
-    void drawMainWindow(QPainter *painter, const QMainWindow *mw, const bool drawWindowBackground) const;
-    void drawDialog(QPainter *painter, const QDialog *dialog, const bool drawDialogBackground) const;
+    void drawMainWindow(QPainter *painter, const QMainWindow *mw) const;
+    void drawDialog(QPainter *painter, const QDialog *dialog) const;
     void blurBehindTranslucentWindow(const QWidget *window) const;
     void drawToolsAreaBackground(QPainter *painter, const QWidget *w, const QRect &rect) const;
 
@@ -470,7 +466,7 @@ private:
     bool _configurationReparsePending = false;
     bool _configurationLoaded = false;
 
-    //* the Adwaita, compact and depth modes the widgets were last sized for
+    //* the compact and depth modes the widgets were last sized for
     int _sizingModes = -1;
 
     std::shared_ptr<Helper> _helper;

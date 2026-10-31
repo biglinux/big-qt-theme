@@ -33,8 +33,8 @@
     <entry name="DepthEdgeAlpha" type="Int">
       <label>Opacity of the edge that identifies a control</label>
       <default>42</default>
-      <min>0</min>
-      <max>100</max>
+        <min>0</min>
+        <max>100</max>
     </entry>
 
     <entry name="DepthRingAlpha" type="Int">
@@ -216,6 +216,8 @@
     <!-- progress bar animation durations -->
     <entry name="ProgressBarBusyStepDuration" type="Int">
       <default>800</default>
+      <min>16</min>
+      <max>5000</max>
     </entry>
 
     <!-- scrollbar -->
@@ -333,6 +335,8 @@
 
     <entry name="SplitterProxyWidth" type="Int">
       <default>12</default>
+      <min>1</min>
+      <max>64</max>
     </entry>
 
     <!-- debugging -->
@@ -347,6 +351,8 @@
     <!-- transparency -->
     <entry name="MenuOpacity" type="Int">
         <default>100</default>
+        <min>0</min>
+        <max>100</max>
     </entry>
 
   </group>
