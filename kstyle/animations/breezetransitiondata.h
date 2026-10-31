@@ -1,12 +1,10 @@
-//////////////////////////////////////////////////////////////////////////////
-// breezetransitiondata.h
-// data container for generic transitions
-// -------------------
-//
-// SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
-//
-// SPDX-License-Identifier: MIT
-//////////////////////////////////////////////////////////////////////////////
+/*
+ * Data container for generic transitions.
+ *
+ * SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
+ *
+ * SPDX-License-Identifier: MIT
+ */
 
 #pragma once
 
@@ -101,14 +99,13 @@ private:
     //* enability
     bool _enabled = true;
 
-    //* used to avoid recursion when grabbing widgets
+    //* set while grabbing widgets, against recursion
     bool _recursiveCheck = false;
 
-    //* timer used to detect slow rendering
+    //* times rendering, to tell when it is slow
     QElapsedTimer _clock;
 
-    //* max render time
-    /*! used to detect slow rendering */
+    //* the render time, in milliseconds, beyond which rendering is slow
     int _maxRenderTime = 200;
 
     //* animation handling

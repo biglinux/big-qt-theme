@@ -1,22 +1,22 @@
 #pragma once
 
-#include "breezehelper.h"
+#include "breezerenderer.h"
 #include "breezestyle.h"
 #include <KSharedConfig>
 #include <QObject>
 
 namespace Big
 {
-class ToolsAreaManager;
+class ToolsArea;
 
-//* signal manager for the tools area
-class ToolsAreaManager : public QObject
+//* The tools area under a title bar: which tool bars form it, and its palette.
+class ToolsArea : public QObject
 {
     Q_OBJECT
 
 private:
     void doTranslucency(QMainWindow *win, bool on);
-    std::shared_ptr<Helper> _helper;
+    std::shared_ptr<Renderer> _renderer;
     struct WindowToolBars {
         const QMainWindow *window;
         QVector<QPointer<QToolBar>> toolBars;
@@ -37,8 +37,8 @@ protected:
     bool tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget);
 
 public:
-    explicit ToolsAreaManager(std::shared_ptr<Helper> helper);
-    ~ToolsAreaManager();
+    explicit ToolsArea(std::shared_ptr<Renderer> renderer);
+    ~ToolsArea();
 
     void configUpdated();
 

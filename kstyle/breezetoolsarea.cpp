@@ -1,4 +1,4 @@
-#include "breezetoolsareamanager.h"
+#include "breezetoolsarea.h"
 #include "breezepropertynames.h"
 
 #include <QCoreApplication>
@@ -14,17 +14,17 @@
 
 namespace Big
 {
-ToolsAreaManager::ToolsAreaManager(std::shared_ptr<Helper> helper)
+ToolsArea::ToolsArea(std::shared_ptr<Renderer> renderer)
     : QObject()
-    , _helper(helper)
+    , _renderer(renderer)
 {
 }
 
-ToolsAreaManager::~ToolsAreaManager()
+ToolsArea::~ToolsArea()
 {
 }
 
-void ToolsAreaManager::appendIfNotAlreadyExists(const QMainWindow *window, const QPointer<QToolBar> &toolBar)
+void ToolsArea::appendIfNotAlreadyExists(const QMainWindow *window, const QPointer<QToolBar> &toolBar)
 {
     const auto windowIt = std::find_if(_windows.begin(), _windows.end(), [window](const WindowToolBars &windowToolBars) {
         return window == windowToolBars.window;
@@ -41,7 +41,7 @@ void ToolsAreaManager::appendIfNotAlreadyExists(const QMainWindow *window, const
     }
 }
 
-void ToolsAreaManager::removeWindowToolBar(const QMainWindow *window, const QPointer<QToolBar> &toolBar)
+void ToolsArea::removeWindowToolBar(const QMainWindow *window, const QPointer<QToolBar> &toolBar)
 {
     const auto windowIt = std::find_if(_windows.begin(), _windows.end(), [window](const WindowToolBars &windowToolBars) {
         return window == windowToolBars.window;
@@ -51,14 +51,14 @@ void ToolsAreaManager::removeWindowToolBar(const QMainWindow *window, const QPoi
     }
 }
 
-void ToolsAreaManager::removeWindow(const QMainWindow *window)
+void ToolsArea::removeWindow(const QMainWindow *window)
 {
     std::erase_if(_windows, [window](const WindowToolBars &windowToolBars) {
         return window == windowToolBars.window;
     });
 }
 
-void ToolsAreaManager::doTranslucency(QMainWindow *win, bool on)
+void ToolsArea::doTranslucency(QMainWindow *win, bool on)
 {
     QVariant wasTranslucent = win->property("_big_was_translucent");
 
@@ -81,7 +81,7 @@ void ToolsAreaManager::doTranslucency(QMainWindow *win, bool on)
     }
 }
 
-QRect ToolsAreaManager::toolsAreaRect(const QMainWindow &window) const
+QRect ToolsArea::toolsAreaRect(const QMainWindow &window) const
 
 {
     int itemHeight = window.menuWidget() ? window.menuWidget()->height() : 0;
@@ -102,7 +102,7 @@ QRect ToolsAreaManager::toolsAreaRect(const QMainWindow &window) const
     return QRect(0, 0, window.width(), itemHeight);
 }
 
-bool ToolsAreaManager::tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget)
+bool ToolsArea::tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget)
 {
     Q_ASSERT(!widget.isNull());
     doTranslucency(const_cast<QMainWindow *>(window.data()), _translucent);
@@ -122,18 +122,18 @@ bool ToolsAreaManager::tryRegisterToolBar(QPointer<const QMainWindow> window, QP
     return false;
 }
 
-void ToolsAreaManager::configUpdated()
+void ToolsArea::configUpdated()
 {
-    _palette = KColorScheme::createApplicationPalette(_helper->colorSchemeConfig());
+    _palette = KColorScheme::createApplicationPalette(_renderer->colorSchemeConfig());
 
-    _colorSchemeHasHeaderColor = KColorScheme::isColorSetSupported(_helper->colorSchemeConfig(), KColorScheme::Header);
+    _colorSchemeHasHeaderColor = KColorScheme::isColorSetSupported(_renderer->colorSchemeConfig(), KColorScheme::Header);
 
     bool translucent = false;
 
     if (_colorSchemeHasHeaderColor) {
-        KColorScheme active = KColorScheme(QPalette::Active, KColorScheme::Header, _helper->colorSchemeConfig());
-        KColorScheme inactive = KColorScheme(QPalette::Inactive, KColorScheme::Header, _helper->colorSchemeConfig());
-        KColorScheme disabled = KColorScheme(QPalette::Disabled, KColorScheme::Header, _helper->colorSchemeConfig());
+        KColorScheme active = KColorScheme(QPalette::Active, KColorScheme::Header, _renderer->colorSchemeConfig());
+        KColorScheme inactive = KColorScheme(QPalette::Inactive, KColorScheme::Header, _renderer->colorSchemeConfig());
+        KColorScheme disabled = KColorScheme(QPalette::Disabled, KColorScheme::Header, _renderer->colorSchemeConfig());
 
         _palette.setBrush(QPalette::Active, QPalette::Window, active.background());
         _palette.setBrush(QPalette::Active, QPalette::WindowText, active.foreground());
@@ -145,12 +145,12 @@ void ToolsAreaManager::configUpdated()
 
     // the title bar's opacity, when the tools area continues the bar
     if (_colorSchemeHasHeaderColor) {
-        if (_helper->decorationConfig()->applyOpacityToHeader()) {
+        if (_renderer->decorationConfig()->applyOpacityToHeader()) {
             // override active with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Active, QPalette::Window, _helper->titleBarColor(true));
+            _palette.setColor(QPalette::Active, QPalette::Window, _renderer->titleBarColor(true));
 
             // override inactive with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Inactive, QPalette::Window, _helper->titleBarColor(false));
+            _palette.setColor(QPalette::Inactive, QPalette::Window, _renderer->titleBarColor(false));
 
             if (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
                 || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255) {
@@ -184,22 +184,21 @@ void ToolsAreaManager::configUpdated()
     }
 }
 
-void ToolsAreaManager::becomeOpaque()
+void ToolsArea::becomeOpaque()
 {
     for (auto windowToolBar : _windows) {
         doTranslucency(const_cast<QMainWindow *>(windowToolBar.window), false);
     }
 }
 
-void ToolsAreaManager::becomeTransparent()
+void ToolsArea::becomeTransparent()
 {
     for (auto windowToolBar : _windows) {
         doTranslucency(const_cast<QMainWindow *>(windowToolBar.window), true);
     }
 }
 
-
-void ToolsAreaManager::registerWidget(QWidget *widget)
+void ToolsArea::registerWidget(QWidget *widget)
 {
     Q_ASSERT(widget);
     auto ptr = QPointer<QWidget>(widget);
@@ -241,7 +240,7 @@ void ToolsAreaManager::registerWidget(QWidget *widget)
     tryRegisterToolBar(mainWindow, widget);
 }
 
-void ToolsAreaManager::unregisterWidget(QWidget *widget)
+void ToolsArea::unregisterWidget(QWidget *widget)
 {
     Q_ASSERT(widget);
 
@@ -271,7 +270,7 @@ void ToolsAreaManager::unregisterWidget(QWidget *widget)
     }
 }
 
-bool Big::ToolsAreaManager::hasHeaderColors()
+bool Big::ToolsArea::hasHeaderColors()
 {
     return _colorSchemeHasHeaderColor;
 }

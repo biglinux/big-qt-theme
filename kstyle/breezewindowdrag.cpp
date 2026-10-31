@@ -1,5 +1,5 @@
 /*
- * breezewindowmanager.cpp
+ * breezewindowdrag.cpp
  * pass some window mouse press/release/move event actions to window manager
  * Largely inspired from BeSpin style
  *
@@ -9,9 +9,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later OR MIT
  */
 
-#include "breezewindowmanager.h"
-#include "breezehelper.h"
+#include "breezewindowdrag.h"
 #include "breezepropertynames.h"
+#include "breezerenderer.h"
 
 #include <QComboBox>
 #include <QDialog>
@@ -68,7 +68,7 @@ class AppEventFilter : public QObject
 {
 public:
     //* constructor
-    explicit AppEventFilter(WindowManager *parent)
+    explicit AppEventFilter(WindowDrag *parent)
         : QObject(parent)
         , _parent(parent)
     {
@@ -124,18 +124,18 @@ protected:
 
 private:
     // lifetime: _parent IS the parent QObject. When it is destructed, so is the filter.
-    WindowManager *_parent = nullptr;
+    WindowDrag *_parent = nullptr;
 };
 
 //_____________________________________________________________
-WindowManager::WindowManager()
+WindowDrag::WindowDrag()
     : QObject()
 {
     _appEventFilter = new AppEventFilter(this);
 }
 
 //_____________________________________________________________
-void WindowManager::initialize()
+void WindowDrag::initialize()
 {
     // Watches the whole application; initialize() runs once one exists.
     qApp->removeEventFilter(_appEventFilter);
@@ -150,7 +150,7 @@ void WindowManager::initialize()
 }
 
 //_____________________________________________________________
-void WindowManager::registerWidget(QWidget *widget)
+void WindowDrag::registerWidget(QWidget *widget)
 {
     if (isBlackListed(widget) || isDraggable(widget) || widget->inherits("QQuickWidget")) {
         /*
@@ -166,7 +166,7 @@ void WindowManager::registerWidget(QWidget *widget)
 
 #if BREEZE_HAVE_QTQUICK
 //_____________________________________________________________
-void WindowManager::registerQuickItem(QQuickItem *item)
+void WindowDrag::registerQuickItem(QQuickItem *item)
 {
     if (!item) {
         return;
@@ -183,7 +183,7 @@ void WindowManager::registerQuickItem(QQuickItem *item)
 #endif
 
 //_____________________________________________________________
-void WindowManager::unregisterWidget(QWidget *widget)
+void WindowDrag::unregisterWidget(QWidget *widget)
 {
     if (widget) {
         widget->removeEventFilter(this);
@@ -191,7 +191,7 @@ void WindowManager::unregisterWidget(QWidget *widget)
 }
 
 //_____________________________________________________________
-void WindowManager::initializeWhiteList()
+void WindowDrag::initializeWhiteList()
 {
     _whiteList = Util::makeT<ExceptionSet>({ExceptionId(QStringLiteral("MplayerWindow")),
                                             ExceptionId(QStringLiteral("ViewSliders@kmix")),
@@ -207,7 +207,7 @@ void WindowManager::initializeWhiteList()
 }
 
 //_____________________________________________________________
-void WindowManager::initializeBlackList()
+void WindowDrag::initializeBlackList()
 {
     _blackList = Util::makeT<ExceptionSet>(
         {ExceptionId(QStringLiteral("CustomTrackView@kdenlive")), ExceptionId(QStringLiteral("MuseScore")), ExceptionId(QStringLiteral("KGameCanvasWidget"))});
@@ -222,7 +222,7 @@ void WindowManager::initializeBlackList()
 }
 
 //_____________________________________________________________
-bool WindowManager::eventFilter(QObject *object, QEvent *event)
+bool WindowDrag::eventFilter(QObject *object, QEvent *event)
 {
     if (!enabled()) {
         return false;
@@ -260,7 +260,7 @@ bool WindowManager::eventFilter(QObject *object, QEvent *event)
 }
 
 //_____________________________________________________________
-void WindowManager::timerEvent(QTimerEvent *event)
+void WindowDrag::timerEvent(QTimerEvent *event)
 {
     if (event->timerId() == _dragTimer.timerId()) {
         _dragTimer.stop();
@@ -281,7 +281,7 @@ void WindowManager::timerEvent(QTimerEvent *event)
 }
 
 //_____________________________________________________________
-bool WindowManager::mousePressEvent(QObject *object, QEvent *event)
+bool WindowDrag::mousePressEvent(QObject *object, QEvent *event)
 {
     // cast event and check buttons/modifiers
     auto mouseEvent = static_cast<QMouseEvent *>(event);
@@ -388,7 +388,7 @@ bool WindowManager::mousePressEvent(QObject *object, QEvent *event)
 }
 
 //_____________________________________________________________
-bool WindowManager::mouseMoveEvent(QObject *object, QEvent *event)
+bool WindowDrag::mouseMoveEvent(QObject *object, QEvent *event)
 {
     Q_UNUSED(object);
 
@@ -433,7 +433,7 @@ bool WindowManager::mouseMoveEvent(QObject *object, QEvent *event)
 }
 
 //_____________________________________________________________
-bool WindowManager::mouseReleaseEvent(QObject *object, QEvent *event)
+bool WindowDrag::mouseReleaseEvent(QObject *object, QEvent *event)
 {
     Q_UNUSED(object);
     Q_UNUSED(event);
@@ -442,7 +442,7 @@ bool WindowManager::mouseReleaseEvent(QObject *object, QEvent *event)
 }
 
 //_____________________________________________________________
-bool WindowManager::isDraggable(QWidget *widget)
+bool WindowDrag::isDraggable(QWidget *widget)
 {
     // check widget
     if (!widget) {
@@ -518,7 +518,7 @@ bool WindowManager::isDraggable(QWidget *widget)
 }
 
 //_____________________________________________________________
-bool WindowManager::isBlackListed(QWidget *widget)
+bool WindowDrag::isBlackListed(QWidget *widget)
 {
     // check against noAnimations property
     const auto propertyValue(widget->property(PropertyNames::noWindowGrab));
@@ -547,7 +547,7 @@ bool WindowManager::isBlackListed(QWidget *widget)
 }
 
 //_____________________________________________________________
-bool WindowManager::isWhiteListed(QWidget *widget) const
+bool WindowDrag::isWhiteListed(QWidget *widget) const
 {
     const auto appName(qApp->applicationName());
     for (const ExceptionId &id : std::as_const(_whiteList)) {
@@ -563,7 +563,7 @@ bool WindowManager::isWhiteListed(QWidget *widget) const
 }
 
 //_____________________________________________________________
-bool WindowManager::canDrag(QWidget *widget)
+bool WindowDrag::canDrag(QWidget *widget)
 {
     // check if enabled
     if (!enabled()) {
@@ -592,7 +592,7 @@ bool WindowManager::canDrag(QWidget *widget)
 }
 
 //_____________________________________________________________
-bool WindowManager::canDrag(QWidget *widget, QWidget *child, const QPoint &position)
+bool WindowDrag::canDrag(QWidget *widget, QWidget *child, const QPoint &position)
 {
     // retrieve child at given position and check cursor again
     if (child && child->cursor().shape() != Qt::ArrowCursor) {
@@ -750,7 +750,7 @@ bool WindowManager::canDrag(QWidget *widget, QWidget *child, const QPoint &posit
 }
 
 //____________________________________________________________
-void WindowManager::resetDrag()
+void WindowDrag::resetDrag()
 {
     _target.clear();
 #if BREEZE_HAVE_QTQUICK
@@ -766,7 +766,7 @@ void WindowManager::resetDrag()
 }
 
 //____________________________________________________________
-void WindowManager::startDrag(QWindow *window)
+void WindowDrag::startDrag(QWindow *window)
 {
     if (!(enabled() && window)) {
         return;
@@ -793,7 +793,7 @@ void WindowManager::startDrag(QWindow *window)
 }
 
 //____________________________________________________________
-bool WindowManager::isDockWidgetTitle(const QWidget *widget) const
+bool WindowDrag::isDockWidgetTitle(const QWidget *widget) const
 {
     if (!widget) {
         return false;

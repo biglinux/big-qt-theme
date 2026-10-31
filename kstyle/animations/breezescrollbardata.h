@@ -234,11 +234,11 @@ private:
     }
 
     //* stores sub control data
-    class Data
+    class Fade
     {
     public:
         //* constructor
-        Data()
+        Fade()
             : _hovered(false)
             , _opacity(AnimationData::OpacityInvalid)
         {
@@ -258,13 +258,13 @@ private:
     };
 
     //* add line data (down arrow)
-    Data _addLineData;
+    Fade _addLineData;
 
     //* subtract line data (up arrow)
-    Data _subLineData;
+    Fade _subLineData;
 
     //* groove data
-    Data _grooveData;
+    Fade _grooveData;
 
     //* mouse position
     QPoint _position;

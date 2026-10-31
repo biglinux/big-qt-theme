@@ -27,13 +27,14 @@ namespace Big
 {
 class AppEventFilter;
 
-class WindowManager : public QObject
+//* Moves a window when it is dragged by an empty area of a widget.
+class WindowDrag : public QObject
 {
     Q_OBJECT
 
 public:
     //* constructor
-    explicit WindowManager();
+    explicit WindowDrag();
 
     //* initialize
     /** read relevant options from config */
@@ -54,8 +55,7 @@ public:
     bool eventFilter(QObject *, QEvent *) override;
 
 protected:
-    //* timer event,
-    /** used to start drag if button is pressed for a long enough time */
+    //* starts the drag once the button has been held long enough
     void timerEvent(QTimerEvent *) override;
 
     //* mouse press event
@@ -281,7 +281,7 @@ private:
 
 //____________________________________________________________________
 template<typename T>
-T WindowManager::findParent(const QWidget *widget) const
+T WindowDrag::findParent(const QWidget *widget) const
 {
     if (!widget) {
         return nullptr;

@@ -262,7 +262,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertLess(color_distance(default_fill, HIGHLIGHT), 24)
         self.assertGreater(color_distance(default_fill, self.center_color(neutral)), 60)
 
-    def test_button_role_does_not_infer_suggested_appearance(self) -> None:
+    def test_button_role_keeps_neutral_look(self) -> None:
         neutral = self.render_button(default=False)
         destructive_role_only = self.render_button(
             default=False, role=QDialogButtonBox.ButtonRole.DestructiveRole
@@ -343,7 +343,7 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         self.assertEqual(size.height(), 38)
 
-    def test_elevated_button_text_is_centered_on_the_visible_face(self) -> None:
+    def test_elevated_button_text_centred_on_face(self) -> None:
         if not self.has_depth:
             return
 
@@ -356,7 +356,7 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
 
-    def test_elevated_tool_button_text_is_centered_on_the_visible_face(self) -> None:
+    def test_elevated_tool_button_text_centred(self) -> None:
         if not self.has_depth:
             return
 
@@ -364,7 +364,7 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
 
-    def test_elevated_combo_text_is_centered_on_the_visible_face(self) -> None:
+    def test_elevated_combo_text_centred_on_face(self) -> None:
         if not self.has_depth:
             return
 
@@ -372,7 +372,7 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         self.assertAlmostEqual(self.marker_vertical_center(image), 12.5, delta=0.25)
 
-    def test_elevated_combo_arrow_is_centered_on_the_visible_face(self) -> None:
+    def test_elevated_combo_arrow_centred_on_face(self) -> None:
         if not self.has_depth:
             return
 

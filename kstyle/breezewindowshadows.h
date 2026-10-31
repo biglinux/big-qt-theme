@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "breezehelper.h"
+#include "breezerenderer.h"
 #include "breezetileset.h"
 
 #include <KWindowShadow>
@@ -69,17 +69,17 @@ struct CompositeShadowParams {
     }
 };
 
-//* handle shadow pixmaps passed to window manager via X property
-class ShadowHelper : public QObject
+//* The shadows menus, tooltips and floating docks ask the compositor for.
+class WindowShadows : public QObject
 {
     Q_OBJECT
 
 public:
     //* constructor
-    explicit ShadowHelper(const std::shared_ptr<Helper> &helper);
+    explicit WindowShadows(const std::shared_ptr<Renderer> &renderer);
 
     //* destructor
-    ~ShadowHelper() override;
+    ~WindowShadows() override;
 
     //* shadow params from size enum
     static CompositeShadowParams lookupShadowParams(int shadowSizeEnum);
@@ -106,9 +106,9 @@ public:
     //* return device pixel ratio for the window containing the widget
     static qreal devicePixelRatio(QWidget *);
 
-    std::shared_ptr<Helper> helper()
+    std::shared_ptr<Renderer> renderer()
     {
-        return _helper;
+        return _renderer;
     }
 
 protected Q_SLOTS:
@@ -151,8 +151,8 @@ protected:
     QMargins shadowMargins(QWidget *) const;
 
 private:
-    //* helper
-    std::shared_ptr<Helper> _helper;
+    //* renderer
+    std::shared_ptr<Renderer> _renderer;
 
     //* registered widgets
     QSet<QWidget *> _widgets;

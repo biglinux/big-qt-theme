@@ -7,10 +7,10 @@
 #include "breezemdiwindowshadow.h"
 
 #include "breezeboxshadowrenderer.h"
-#include "breezehelper.h"
 #include "breezemetrics.h"
+#include "breezerenderer.h"
 #include "breezesettings.h"
-#include "breezeshadowhelper.h"
+#include "breezewindowshadows.h"
 
 #include <QMdiArea>
 #include <QMdiSubWindow>
@@ -21,10 +21,10 @@ namespace Big
 {
 
 //____________________________________________________________________
-MdiWindowShadow::MdiWindowShadow(QWidget *parent, const TileSet &shadowTiles, ShadowHelper *shadowHelper)
+MdiWindowShadow::MdiWindowShadow(QWidget *parent, const TileSet &shadowTiles, WindowShadows *windowShadows)
     : QWidget(parent)
     , _shadowTiles(shadowTiles)
-    , _shadowHelper(shadowHelper)
+    , _windowShadows(windowShadows)
 {
     setAttribute(Qt::WA_OpaquePaintEvent, false);
     setAttribute(Qt::WA_TransparentForMouseEvents, true);
@@ -39,7 +39,7 @@ void MdiWindowShadow::updateGeometry()
     }
 
     // metrics
-    const CompositeShadowParams params = ShadowHelper::lookupShadowParams(_shadowHelper->helper()->decorationConfig()->shadowSize(true));
+    const CompositeShadowParams params = WindowShadows::lookupShadowParams(_windowShadows->renderer()->decorationConfig()->shadowSize(true));
     if (params.isNone()) {
         return;
     }
@@ -233,12 +233,12 @@ void MdiWindowShadowFactory::installShadow(QObject *object)
         return;
     }
 
-    if (!_shadowHelper) {
+    if (!_windowShadows) {
         return;
     }
 
     // create new shadow
-    auto windowShadow(new MdiWindowShadow(widget->parentWidget(), _shadowHelper->shadowTiles(widget), _shadowHelper));
+    auto windowShadow(new MdiWindowShadow(widget->parentWidget(), _windowShadows->shadowTiles(widget), _windowShadows));
     windowShadow->setWidget(widget);
 }
 

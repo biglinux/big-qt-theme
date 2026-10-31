@@ -122,11 +122,11 @@ public:
 
 private:
     //* container for needed animation data
-    class Data
+    class Fade
     {
     public:
         //* default constructor
-        Data()
+        Fade()
             : _state(false)
             , _opacity(0)
         {
@@ -146,9 +146,9 @@ private:
     };
 
     //* up arrow data
-    Data _upArrowData;
+    Fade _upArrowData;
 
     //* down arrow data
-    Data _downArrowData;
+    Fade _downArrowData;
 };
 }

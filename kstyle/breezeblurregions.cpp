@@ -1,19 +1,17 @@
-//////////////////////////////////////////////////////////////////////////////
-// breezeblurhelper.cpp
-// handle regions passed to kwin for blurring
-// -------------------
-//
-// SPDX-FileCopyrightText: 2018 Alex Nemeth <alex.nemeth329@gmail.com>
-//
-// Largely rewritten from Oxygen widget style
-// SPDX-FileCopyrightText: 2007 Thomas Luebking <thomas.luebking@web.de>
-// SPDX-FileCopyrightText: 2010 Hugo Pereira Da Costa <hugo.pereira@free.fr>
-//
-// SPDX-License-Identifier: MIT
-//////////////////////////////////////////////////////////////////////////////
+/*
+ * Handle regions passed to kwin for blurring.
+ *
+ * SPDX-FileCopyrightText: 2018 Alex Nemeth <alex.nemeth329@gmail.com>
+ *
+ * Largely rewritten from Oxygen widget style
+ * SPDX-FileCopyrightText: 2007 Thomas Luebking <thomas.luebking@web.de>
+ * SPDX-FileCopyrightText: 2010 Hugo Pereira Da Costa <hugo.pereira@free.fr>
+ *
+ * SPDX-License-Identifier: MIT
+ */
 
-#include "breezeblurhelper.h"
-#include "breezehelper.h"
+#include "breezeblurregions.h"
+#include "breezerenderer.h"
 #include "breezestyleconfigdata.h"
 
 #include <KWindowEffects>
@@ -25,14 +23,14 @@
 namespace Big
 {
 //___________________________________________________________
-BlurHelper::BlurHelper(const std::shared_ptr<Helper> &helper)
+BlurRegions::BlurRegions(const std::shared_ptr<Renderer> &renderer)
     : QObject()
-    , _helper(helper)
+    , _renderer(renderer)
 {
 }
 
 //___________________________________________________________
-void BlurHelper::registerWidget(QWidget *widget)
+void BlurRegions::registerWidget(QWidget *widget)
 {
     // install event filter
     addEventFilter(widget);
@@ -42,14 +40,14 @@ void BlurHelper::registerWidget(QWidget *widget)
 }
 
 //___________________________________________________________
-void BlurHelper::unregisterWidget(QWidget *widget)
+void BlurRegions::unregisterWidget(QWidget *widget)
 {
     // remove event filter
     widget->removeEventFilter(this);
 }
 
 //___________________________________________________________
-bool BlurHelper::eventFilter(QObject *object, QEvent *event)
+bool BlurRegions::eventFilter(QObject *object, QEvent *event)
 {
     switch (event->type()) {
     case QEvent::Hide:
@@ -75,7 +73,7 @@ bool BlurHelper::eventFilter(QObject *object, QEvent *event)
 }
 
 //___________________________________________________________
-void BlurHelper::update(QWidget *widget) const
+void BlurRegions::update(QWidget *widget) const
 {
     /*
     directly from bespin code. Supposedly prevent playing with some 'pseudo-widgets'
@@ -89,10 +87,10 @@ void BlurHelper::update(QWidget *widget) const
 
     QRegion region;
     if (const auto menu = qobject_cast<QMenu *>(widget)) {
-        region = _helper->menuFrameRegion(menu);
+        region = _renderer->menuFrameRegion(menu);
     }
     // BigStyle's blur switch governs menus too.
-    const bool enabled = _helper->decorationConfig()->blurTransparentTitleBars();
+    const bool enabled = _renderer->decorationConfig()->blurTransparentTitleBars();
     KWindowEffects::enableBlurBehind(widget->windowHandle(), enabled, region);
 
     // force update

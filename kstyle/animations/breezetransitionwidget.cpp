@@ -1,12 +1,10 @@
-//////////////////////////////////////////////////////////////////////////////
-// breezetransitionwidget.cpp
-// stores event filters and maps widgets to transitions for transitions
-// -------------------
-//
-// SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
-//
-// SPDX-License-Identifier: MIT
-//////////////////////////////////////////////////////////////////////////////
+/*
+ * Stores event filters and maps widgets to transitions for transitions.
+ *
+ * SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
+ *
+ * SPDX-License-Identifier: MIT
+ */
 
 #include "breezetransitionwidget.h"
 

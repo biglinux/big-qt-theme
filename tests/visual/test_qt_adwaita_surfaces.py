@@ -255,7 +255,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         )
         self.assertEqual(dock.mask(), original_mask)
 
-    def test_compact_menu_selection_is_inset_on_popover_surface(self) -> None:
+    def test_compact_menu_selection_is_inset(self) -> None:
         if not self.is_compact:
             return
 
@@ -336,7 +336,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             # and the button size are unchanged, so hit targets are too.
             self.assertEqual(tool_bar_metrics, (6, 12))
 
-    def test_toolbar_icon_button_is_not_implicitly_circular(self) -> None:
+    def test_round_toolbar_button_needs_request(self) -> None:
         def render_button(is_explicitly_round: bool) -> QImage:
             tool_bar = QToolBar()
             button = QToolButton(tool_bar)
@@ -504,7 +504,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         option.palette.setColor(QPalette.ColorRole.Link, QColor("#1b6acb"))
         return side_panel, option
 
-    def test_side_panel_selection_uses_neutral_adwaita_state_colors(self) -> None:
+    def test_side_panel_selection_is_neutral(self) -> None:
         if self.current_tint:
             return
         side_panel, option = self.side_panel_fixture()

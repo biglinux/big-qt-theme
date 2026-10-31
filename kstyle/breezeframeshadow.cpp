@@ -26,7 +26,7 @@ FrameShadowFactory::FrameShadowFactory()
 }
 
 //____________________________________________________________________________________
-bool FrameShadowFactory::registerWidget(QWidget *widget, const std::shared_ptr<Helper> &helper)
+bool FrameShadowFactory::registerWidget(QWidget *widget, const std::shared_ptr<Renderer> &renderer)
 {
     if (!widget) {
         return false;
@@ -79,7 +79,7 @@ bool FrameShadowFactory::registerWidget(QWidget *widget, const std::shared_ptr<H
     connect(widget, &QObject::destroyed, this, &FrameShadowFactory::widgetDestroyed);
 
     // install shadow
-    installShadows(widget, helper);
+    installShadows(widget, renderer);
 
     return true;
 }
@@ -113,15 +113,15 @@ bool FrameShadowFactory::eventFilter(QObject *object, QEvent *event)
 }
 
 //____________________________________________________________________________________
-void FrameShadowFactory::installShadows(QWidget *widget, const std::shared_ptr<Helper> &helper)
+void FrameShadowFactory::installShadows(QWidget *widget, const std::shared_ptr<Renderer> &renderer)
 {
     removeShadows(widget);
 
     widget->installEventFilter(this);
 
     widget->installEventFilter(&_addEventFilter);
-    installShadow(widget, helper, SideTop);
-    installShadow(widget, helper, SideBottom);
+    installShadow(widget, renderer, SideTop);
+    installShadow(widget, renderer, SideBottom);
     widget->removeEventFilter(&_addEventFilter);
 }
 
@@ -185,10 +185,10 @@ void FrameShadowFactory::updateState(const QWidget *widget, bool focus, bool hov
 }
 
 //____________________________________________________________________________________
-void FrameShadowFactory::installShadow(QWidget *widget, const std::shared_ptr<Helper> &helper, Side area) const
+void FrameShadowFactory::installShadow(QWidget *widget, const std::shared_ptr<Renderer> &renderer, Side area) const
 {
     FrameShadow *shadow(nullptr);
-    shadow = new FrameShadow(area, helper);
+    shadow = new FrameShadow(area, renderer);
     shadow->setParent(widget);
     shadow->hide();
 }
@@ -200,11 +200,11 @@ void FrameShadowFactory::widgetDestroyed(QObject *object)
 }
 
 //____________________________________________________________________________________
-FrameShadow::FrameShadow(Side area, const std::shared_ptr<Helper> &helper)
-    : _helper(helper)
+FrameShadow::FrameShadow(Side area, const std::shared_ptr<Renderer> &renderer)
+    : _renderer(renderer)
     , _area(area)
 {
-    Q_ASSERT(helper);
+    Q_ASSERT(renderer);
 
     setAttribute(Qt::WA_OpaquePaintEvent, false);
 
@@ -310,9 +310,9 @@ void FrameShadow::paintEvent(QPaintEvent *event)
     painter.setClipRegion(event->region());
     painter.setRenderHint(QPainter::Antialiasing);
 
-    const QColor outline(_helper->frameOutlineColor(palette(), _mouseOver, _hasFocus, _opacity, _mode));
+    const QColor outline(_renderer->frameOutlineColor(palette(), _mouseOver, _hasFocus, _opacity, _mode));
     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-    _helper->renderFrame(&painter, rect, QColor(), outline);
+    _renderer->renderFrame(&painter, rect, QColor(), outline);
 }
 
 //____________________________________________________________________________________

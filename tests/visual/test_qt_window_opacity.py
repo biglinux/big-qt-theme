@@ -38,7 +38,7 @@ class WindowOpacityTest(unittest.TestCase):
 
         self.assertEqual(alpha, 153 if self.translucent else 255)
 
-    def test_sidebar_shows_its_own_opacity_over_the_window(self) -> None:
+    def test_sidebar_shows_its_own_opacity(self) -> None:
         window = QMainWindow()
         side_panel = KFilePlacesView()
         palette = side_panel.viewport().palette()

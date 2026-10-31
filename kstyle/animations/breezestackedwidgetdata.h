@@ -1,12 +1,10 @@
-//////////////////////////////////////////////////////////////////////////////
-// breezestackedwidgetdata.h
-// data container for QStackedWidget transition
-// -------------------
-//
-// SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
-//
-// SPDX-License-Identifier: MIT
-//////////////////////////////////////////////////////////////////////////////
+/*
+ * Data container for QStackedWidget transition.
+ *
+ * SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
+ *
+ * SPDX-License-Identifier: MIT
+ */
 
 #pragma once
 

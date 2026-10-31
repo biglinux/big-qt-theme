@@ -20,7 +20,7 @@
 namespace Big
 {
 
-//* temporary widget used to perform smooth transition between one widget state and another
+//* A temporary widget that fades between two states of another.
 class TransitionWidget : public QWidget
 {
     Q_OBJECT

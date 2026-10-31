@@ -63,18 +63,18 @@ struct TabState {
     bool reverseLayout = false;
 };
 
-//* breeze style helper class.
-/** contains utility functions used at multiple places in both breeze style and breeze window decoration */
-class Helper : public QObject
+//* The style's colours and the painting of its controls, shared by the
+//* style and its shadow, blur and tools area parts.
+class Renderer : public QObject
 {
     Q_OBJECT
 
 public:
     //* constructor
-    explicit Helper(KSharedConfig::Ptr);
+    explicit Renderer(KSharedConfig::Ptr);
 
     //* destructor
-    virtual ~Helper()
+    virtual ~Renderer()
     {
     }
 
@@ -122,7 +122,6 @@ public:
     //* shadow
     QColor shadowColor(const QPalette &palette, qreal opacity = 0.125) const
     {
-
         const QColor paletteColors[] = {
             palette.color(QPalette::Shadow),
             palette.color(QPalette::Dark),
@@ -419,7 +418,7 @@ private:
 
     qreal _contrastBias;
 
-    friend class ToolsAreaManager;
+    friend class ToolsArea;
 };
 
 }

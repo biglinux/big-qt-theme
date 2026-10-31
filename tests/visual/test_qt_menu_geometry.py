@@ -26,7 +26,7 @@ class MenuGeometryTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
 
-    def test_reserved_shortcut_width_does_not_shrink_intrinsic_item_width(
+    def test_shortcut_column_keeps_item_width(
         self,
     ) -> None:
         menu = QMenu()

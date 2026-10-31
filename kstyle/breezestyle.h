@@ -8,8 +8,8 @@
 #pragma once
 
 #include "breeze.h"
-#include "breezehelper.h"
 #include "breezemetrics.h"
+#include "breezerenderer.h"
 #include "config-breeze.h"
 
 #if BREEZE_HAVE_KSTYLE
@@ -47,15 +47,15 @@ namespace Big
 
 class Animations;
 class FrameShadowFactory;
-class Helper;
+class Renderer;
 class MdiWindowShadowFactory;
 class Mnemonics;
-class ShadowHelper;
+class WindowShadows;
 class SplitterFactory;
 class WidgetExplorer;
-class WindowManager;
-class BlurHelper;
-class ToolsAreaManager;
+class WindowDrag;
+class BlurRegions;
+class ToolsArea;
 
 //* convenience typedef for base class
 #if !BREEZE_HAVE_KSTYLE
@@ -469,17 +469,17 @@ private:
     //* the compact and depth modes the widgets were last sized for
     int _sizingModes = -1;
 
-    std::shared_ptr<Helper> _helper;
+    std::shared_ptr<Renderer> _renderer;
 
-    std::unique_ptr<ShadowHelper> _shadowHelper;
+    std::unique_ptr<WindowShadows> _windowShadows;
     std::unique_ptr<Animations> _animations;
     std::unique_ptr<Mnemonics> _mnemonics;
-    std::unique_ptr<BlurHelper> _blurHelper;
-    std::unique_ptr<WindowManager> _windowManager;
+    std::unique_ptr<BlurRegions> _blurRegions;
+    std::unique_ptr<WindowDrag> _windowDrag;
     std::unique_ptr<FrameShadowFactory> _frameShadowFactory;
     std::unique_ptr<MdiWindowShadowFactory> _mdiWindowShadowFactory;
     std::unique_ptr<SplitterFactory> _splitterFactory;
-    std::unique_ptr<ToolsAreaManager> _toolsAreaManager;
+    std::unique_ptr<ToolsArea> _toolsArea;
     std::unique_ptr<WidgetExplorer> _widgetExplorer;
     std::unique_ptr<BigPrivate::TabBarData> _tabBarData;
 

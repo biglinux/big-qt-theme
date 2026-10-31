@@ -130,7 +130,7 @@ class AdwaitaDepthTest(unittest.TestCase):
         painter.end()
         return image
 
-    def test_polish_does_not_mutate_semantic_palette(self) -> None:
+    def test_polish_keeps_semantic_palette(self) -> None:
         button = QPushButton("Action")
         expected = self.palette()
         button.setPalette(expected)

@@ -8,7 +8,7 @@
 
 #include "breeze.h"
 #include "breezeaddeventfilter.h"
-#include "breezehelper.h"
+#include "breezerenderer.h"
 
 #include <QEvent>
 #include <QObject>
@@ -31,7 +31,7 @@ public:
     explicit FrameShadowFactory();
 
     //* register widget
-    bool registerWidget(QWidget *, const std::shared_ptr<Helper> &helper);
+    bool registerWidget(QWidget *, const std::shared_ptr<Renderer> &renderer);
 
     //* unregister
     void unregisterWidget(QWidget *);
@@ -53,7 +53,7 @@ public:
 
 protected:
     //* install shadows on given widget
-    void installShadows(QWidget *, const std::shared_ptr<Helper> &helper);
+    void installShadows(QWidget *, const std::shared_ptr<Renderer> &renderer);
 
     //* remove shadows from widget
     void removeShadows(QWidget *);
@@ -65,7 +65,7 @@ protected:
     void update(QObject *) const;
 
     //* install shadow on given side
-    void installShadow(QWidget *, const std::shared_ptr<Helper> &helper, Side area) const;
+    void installShadow(QWidget *, const std::shared_ptr<Renderer> &renderer, Side area) const;
 
 protected Q_SLOTS:
 
@@ -88,7 +88,7 @@ class FrameShadow : public QWidget
 
 public:
     //* constructor
-    FrameShadow(Side, const std::shared_ptr<Helper> &helper);
+    FrameShadow(Side, const std::shared_ptr<Renderer> &renderer);
 
     //* update geometry
     virtual void updateGeometry(QRect);
@@ -104,8 +104,8 @@ protected:
     QWidget *viewport() const;
 
 private:
-    //* helper
-    std::shared_ptr<Helper> _helper;
+    //* renderer
+    std::shared_ptr<Renderer> _renderer;
 
     //* shadow area
     Side _area;

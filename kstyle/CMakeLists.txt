@@ -39,19 +39,19 @@ set(breeze_PART_SRCS
     animations/breezewidgetstatedata.cpp
     debug/breezewidgetexplorer.cpp
     breezeaddeventfilter.cpp
-    breezeblurhelper.cpp
+    breezeblurregions.cpp
     breezeframeshadow.cpp
-    breezehelper.cpp
+    breezerenderer.cpp
     breezemdiwindowshadow.cpp
     breezemnemonics.cpp
     breezepropertynames.cpp
-    breezeshadowhelper.cpp
+    breezewindowshadows.cpp
     breezesplitterproxy.cpp
     breezestyle.cpp
     breezestyleplugin.cpp
     breezetileset.cpp
-    breezewindowmanager.cpp
-    breezetoolsareamanager.cpp
+    breezewindowdrag.cpp
+    breezetoolsarea.cpp
 )
 
 kconfig_add_kcfg_files(breeze_PART_SRCS breezestyleconfigdata.kcfgc)

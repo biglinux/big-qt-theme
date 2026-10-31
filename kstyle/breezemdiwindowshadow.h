@@ -19,7 +19,7 @@
 namespace Big
 {
 
-class ShadowHelper;
+class WindowShadows;
 
 //* frame shadow
 /** this allows the shadow to be painted over the widgets viewport */
@@ -29,7 +29,7 @@ class MdiWindowShadow : public QWidget
 
 public:
     //* constructor
-    explicit MdiWindowShadow(QWidget *parent, const TileSet &shadowTiles, ShadowHelper *shadowHelper);
+    explicit MdiWindowShadow(QWidget *parent, const TileSet &shadowTiles, WindowShadows *windowShadows);
 
     //* update geometry
     void updateGeometry();
@@ -60,11 +60,11 @@ private:
     //* tileset rect, used for painting
     QRect _shadowTilesRect;
 
-    //* tileset used to draw shadow
+    //* the shadow's tiles
     TileSet _shadowTiles;
 
-    //* shadow helper used to generate the shadows
-    QPointer<ShadowHelper> _shadowHelper;
+    //* where the shadow's tiles come from
+    QPointer<WindowShadows> _windowShadows;
 };
 
 //* shadow manager
@@ -76,10 +76,10 @@ public:
     //* constructor
     explicit MdiWindowShadowFactory();
 
-    //* set shadow helper
-    void setShadowHelper(ShadowHelper *shadowHelper)
+    //* set shadow renderer
+    void setWindowShadows(WindowShadows *windowShadows)
     {
-        _shadowHelper = shadowHelper;
+        _windowShadows = windowShadows;
     }
 
     //* register widget
@@ -151,7 +151,7 @@ private:
     //* set of registered widgets
     QSet<const QObject *> _registeredWidgets;
 
-    //* shadow helper used to generate the shadows
-    QPointer<ShadowHelper> _shadowHelper;
+    //* where the shadow's tiles come from
+    QPointer<WindowShadows> _windowShadows;
 };
 }

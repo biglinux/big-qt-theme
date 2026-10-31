@@ -5,12 +5,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include "breezeshadowhelper.h"
+#include "breezewindowshadows.h"
 
 #include "breezeboxshadowrenderer.h"
-#include "breezehelper.h"
 #include "breezemetrics.h"
 #include "breezepropertynames.h"
+#include "breezerenderer.h"
 #include "breezesettings.h"
 
 #include <KWindowSystem>
@@ -47,7 +47,7 @@ namespace Big
 {
 
 //_____________________________________________________
-CompositeShadowParams ShadowHelper::lookupShadowParams(int shadowSizeEnum)
+CompositeShadowParams WindowShadows::lookupShadowParams(int shadowSizeEnum)
 {
     switch (shadowSizeEnum) {
     case InternalSettings::EnumShadowSize::ShadowNone:
@@ -67,28 +67,28 @@ CompositeShadowParams ShadowHelper::lookupShadowParams(int shadowSizeEnum)
 }
 
 //_____________________________________________________
-ShadowHelper::ShadowHelper(const std::shared_ptr<Helper> &helper)
+WindowShadows::WindowShadows(const std::shared_ptr<Renderer> &renderer)
     : QObject()
-    , _helper(helper)
+    , _renderer(renderer)
 {
-    Q_ASSERT(helper);
+    Q_ASSERT(renderer);
 }
 
 //_______________________________________________________
-ShadowHelper::~ShadowHelper()
+WindowShadows::~WindowShadows()
 {
     qDeleteAll(_shadows);
 }
 
 //______________________________________________
-void ShadowHelper::reset()
+void WindowShadows::reset()
 {
     _tiles.clear();
     _shadowTiles = TileSet();
 }
 
 //_______________________________________________________
-bool ShadowHelper::registerWidget(QWidget *widget, bool force)
+bool WindowShadows::registerWidget(QWidget *widget, bool force)
 {
     // make sure widget is not already registered
     if (_widgets.contains(widget)) {
@@ -109,13 +109,13 @@ bool ShadowHelper::registerWidget(QWidget *widget, bool force)
     widget->installEventFilter(this);
 
     // connect destroy signal
-    connect(widget, &QObject::destroyed, this, &ShadowHelper::widgetDeleted);
+    connect(widget, &QObject::destroyed, this, &WindowShadows::widgetDeleted);
 
     return true;
 }
 
 //_______________________________________________________
-void ShadowHelper::unregisterWidget(QWidget *widget)
+void WindowShadows::unregisterWidget(QWidget *widget)
 {
     if (_widgets.remove(widget)) {
         // uninstall the event filter
@@ -130,7 +130,7 @@ void ShadowHelper::unregisterWidget(QWidget *widget)
 }
 
 //_______________________________________________________
-void ShadowHelper::loadConfig()
+void WindowShadows::loadConfig()
 {
     // reset
     reset();
@@ -142,9 +142,9 @@ void ShadowHelper::loadConfig()
 }
 
 //_______________________________________________________
-bool ShadowHelper::eventFilter(QObject *object, QEvent *event)
+bool WindowShadows::eventFilter(QObject *object, QEvent *event)
 {
-    if (Helper::isX11()) {
+    if (Renderer::isX11()) {
         // check event type
         if (event->type() != QEvent::WinIdChange) {
             return false;
@@ -178,11 +178,11 @@ bool ShadowHelper::eventFilter(QObject *object, QEvent *event)
 }
 
 //_______________________________________________________
-TileSet ShadowHelper::shadowTiles(QWidget *widget)
+TileSet WindowShadows::shadowTiles(QWidget *widget)
 {
     bool active = true;
 
-    CompositeShadowParams params = lookupShadowParams(_helper->decorationConfig()->shadowSize(active));
+    CompositeShadowParams params = lookupShadowParams(_renderer->decorationConfig()->shadowSize(active));
 
     if (params.isNone()) {
         return TileSet();
@@ -199,13 +199,13 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
         return c;
     };
 
-    const QColor color = _helper->decorationConfig()->shadowColor(active);
-    const qreal strength = static_cast<qreal>(_helper->decorationConfig()->shadowStrength(active)) / 255.0;
+    const QColor color = _renderer->decorationConfig()->shadowColor(active);
+    const qreal strength = static_cast<qreal>(_renderer->decorationConfig()->shadowStrength(active)) / 255.0;
 
     const QSize boxSize =
         BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
 
-    const qreal frameRadius = _helper->frameRadius();
+    const qreal frameRadius = _renderer->frameRadius();
 
     BoxShadowRenderer shadowRenderer;
     shadowRenderer.setBorderRadius(frameRadius);
@@ -245,45 +245,45 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
 }
 
 //_______________________________________________________
-void ShadowHelper::widgetDeleted(QObject *object)
+void WindowShadows::widgetDeleted(QObject *object)
 {
     QWidget *widget(static_cast<QWidget *>(object));
     _widgets.remove(widget);
 }
 
 //_______________________________________________________
-void ShadowHelper::windowDeleted(QObject *object)
+void WindowShadows::windowDeleted(QObject *object)
 {
     QWindow *window(static_cast<QWindow *>(object));
     _shadows.remove(window);
 }
 
 //_______________________________________________________
-bool ShadowHelper::isMenu(QWidget *widget) const
+bool WindowShadows::isMenu(QWidget *widget) const
 {
     return qobject_cast<QMenu *>(widget);
 }
 
 //_______________________________________________________
-bool ShadowHelper::isToolTip(QWidget *widget) const
+bool WindowShadows::isToolTip(QWidget *widget) const
 {
     return widget->inherits("QTipLabel") || (widget->windowFlags() & Qt::WindowType_Mask) == Qt::ToolTip;
 }
 
 //_______________________________________________________
-bool ShadowHelper::isDockWidget(QWidget *widget) const
+bool WindowShadows::isDockWidget(QWidget *widget) const
 {
     return qobject_cast<QDockWidget *>(widget);
 }
 
 //_______________________________________________________
-bool ShadowHelper::isToolBar(QWidget *widget) const
+bool WindowShadows::isToolBar(QWidget *widget) const
 {
     return qobject_cast<QToolBar *>(widget);
 }
 
 //_______________________________________________________
-bool ShadowHelper::acceptWidget(QWidget *widget) const
+bool WindowShadows::acceptWidget(QWidget *widget) const
 {
     // flags
     if (widget->property(PropertyNames::netWMSkipShadow).toBool()) {
@@ -318,7 +318,7 @@ bool ShadowHelper::acceptWidget(QWidget *widget) const
 }
 
 //______________________________________________
-const QVector<KWindowShadowTile::Ptr> &ShadowHelper::createShadowTiles()
+const QVector<KWindowShadowTile::Ptr> &WindowShadows::createShadowTiles()
 {
     // make sure size is valid
     if (_tiles.isEmpty()) {
@@ -337,7 +337,7 @@ const QVector<KWindowShadowTile::Ptr> &ShadowHelper::createShadowTiles()
 }
 
 //______________________________________________
-KWindowShadowTile::Ptr ShadowHelper::createTile(const QPixmap &source)
+KWindowShadowTile::Ptr WindowShadows::createTile(const QPixmap &source)
 {
     KWindowShadowTile::Ptr tile = KWindowShadowTile::Ptr::create();
     tile->setImage(source.toImage());
@@ -345,7 +345,7 @@ KWindowShadowTile::Ptr ShadowHelper::createTile(const QPixmap &source)
 }
 
 //_______________________________________________________
-void ShadowHelper::installShadows(QWidget *widget)
+void WindowShadows::installShadows(QWidget *widget)
 {
     if (!widget) {
         return;
@@ -384,7 +384,7 @@ void ShadowHelper::installShadows(QWidget *widget)
         shadow = new KWindowShadow(window);
 
         // connect destroy signal
-        connect(window, &QWindow::destroyed, this, &ShadowHelper::windowDeleted);
+        connect(window, &QWindow::destroyed, this, &WindowShadows::windowDeleted);
     }
 
     if (shadow->isCreated()) {
@@ -405,9 +405,9 @@ void ShadowHelper::installShadows(QWidget *widget)
 }
 
 //_______________________________________________________
-QMargins ShadowHelper::shadowMargins(QWidget *widget) const
+QMargins WindowShadows::shadowMargins(QWidget *widget) const
 {
-    CompositeShadowParams params = lookupShadowParams(_helper->decorationConfig()->shadowSize(true));
+    CompositeShadowParams params = lookupShadowParams(_renderer->decorationConfig()->shadowSize(true));
     if (params.isNone()) {
         return QMargins();
     }
@@ -451,15 +451,15 @@ QMargins ShadowHelper::shadowMargins(QWidget *widget) const
 }
 
 //_______________________________________________________
-void ShadowHelper::uninstallShadows(QWidget *widget)
+void WindowShadows::uninstallShadows(QWidget *widget)
 {
     delete _shadows.take(widget->windowHandle());
 }
 
 //_______________________________________________________
-qreal ShadowHelper::devicePixelRatio(QWidget *widget)
+qreal WindowShadows::devicePixelRatio(QWidget *widget)
 {
     // On Wayland, the compositor will upscale the shadow tiles if necessary.
-    return Helper::isWayland() ? 1 : widget->devicePixelRatioF();
+    return Renderer::isWayland() ? 1 : widget->devicePixelRatioF();
 }
 }

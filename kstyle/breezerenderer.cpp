@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include "breezehelper.h"
+#include "breezerenderer.h"
 
 #include "breeze.h"
 #include "breezepropertynames.h"
@@ -46,7 +46,7 @@ static const qreal highlightBackgroundAlpha = Metrics::Blend_Value;
 static const auto radioCheckSunkenDarkeningFactor = 110;
 
 //____________________________________________________________________
-Helper::Helper(KSharedConfig::Ptr config)
+Renderer::Renderer(KSharedConfig::Ptr config)
     : QObject()
     , _config(std::move(config))
     , _decorationConfig(new InternalSettings())
@@ -54,24 +54,24 @@ Helper::Helper(KSharedConfig::Ptr config)
 }
 
 //____________________________________________________________________
-KSharedConfig::Ptr Helper::config() const
+KSharedConfig::Ptr Renderer::config() const
 {
     return _config;
 }
 
 //____________________________________________________________________
-QSharedPointer<InternalSettings> Helper::decorationConfig() const
+QSharedPointer<InternalSettings> Renderer::decorationConfig() const
 {
     return _decorationConfig;
 }
 
-KSharedConfigPtr Helper::colorSchemeConfig() const
+KSharedConfigPtr Renderer::colorSchemeConfig() const
 {
     return _colorSchemeConfig;
 }
 
 //____________________________________________________________________
-void Helper::loadConfig()
+void Renderer::loadConfig()
 {
     // Take a copy of the configuration flags the metrics header exposes, so
     // nothing on a paint or event path has to reach the config singleton.
@@ -127,7 +127,7 @@ QColor transparentize(const QColor &color, qreal amount)
 }
 
 //____________________________________________________________________
-QColor Helper::frameOutlineColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
+QColor Renderer::frameOutlineColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
 {
     QColor outline(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::WindowText), frameIntensityBias()));
 
@@ -157,13 +157,13 @@ QColor Helper::frameOutlineColor(const QPalette &palette, bool mouseOver, bool h
 }
 
 //____________________________________________________________________
-QColor Helper::frameBackgroundColor(const QPalette &palette, QPalette::ColorGroup group) const
+QColor Renderer::frameBackgroundColor(const QPalette &palette, QPalette::ColorGroup group) const
 {
     return KColorUtils::mix(palette.color(group, QPalette::Window), palette.color(group, QPalette::Base), Metrics::Blend_Value);
 }
 
 //____________________________________________________________________
-QColor Helper::arrowColor(const QPalette &palette, QPalette::ColorGroup group, QPalette::ColorRole role) const
+QColor Renderer::arrowColor(const QPalette &palette, QPalette::ColorGroup group, QPalette::ColorRole role) const
 {
     switch (role) {
     case QPalette::Text:
@@ -178,7 +178,7 @@ QColor Helper::arrowColor(const QPalette &palette, QPalette::ColorGroup group, Q
 }
 
 //____________________________________________________________________
-QColor Helper::arrowColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
+QColor Renderer::arrowColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
 {
     QColor outline(arrowColor(palette, QPalette::WindowText));
     if (mode == AnimationHover) {
@@ -205,14 +205,14 @@ QColor Helper::arrowColor(const QPalette &palette, bool mouseOver, bool hasFocus
 }
 
 //______________________________________________________________________________
-QColor Helper::separatorColor(const QPalette &palette) const
+QColor Renderer::separatorColor(const QPalette &palette) const
 {
     const qreal opacity = palette.color(QPalette::Window).lightnessF() < 0.5 ? 0.36 : 0.07;
     return shadowColor(palette, opacity);
 }
 
 //______________________________________________________________________________
-QPalette Helper::disabledPalette(const QPalette &source, qreal ratio) const
+QPalette Renderer::disabledPalette(const QPalette &source, qreal ratio) const
 {
     QPalette copy(source);
 
@@ -226,7 +226,7 @@ QPalette Helper::disabledPalette(const QPalette &source, qreal ratio) const
 }
 
 //____________________________________________________________________
-QColor Helper::alphaColor(QColor color, qreal alpha) const
+QColor Renderer::alphaColor(QColor color, qreal alpha) const
 {
     if (alpha >= 0 && alpha < 1.0) {
         color.setAlphaF(alpha * color.alphaF());
@@ -235,7 +235,7 @@ QColor Helper::alphaColor(QColor color, qreal alpha) const
 }
 
 //______________________________________________________________________________
-void Helper::renderFocusRect(QPainter *painter, const QRectF &rect, const QBrush &brush, const QColor &outline, Sides sides, qreal radiusOverride) const
+void Renderer::renderFocusRect(QPainter *painter, const QRectF &rect, const QBrush &brush, const QColor &outline, Sides sides, qreal radiusOverride) const
 {
     painter->save();
     painter->setRenderHints(QPainter::Antialiasing);
@@ -274,7 +274,7 @@ void Helper::renderFocusRect(QPainter *painter, const QRectF &rect, const QBrush
 }
 
 //______________________________________________________________________________
-void Helper::renderFocusLine(QPainter *painter, const QRectF &rect, const QColor &color) const
+void Renderer::renderFocusLine(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     if (!color.isValid()) {
         return;
@@ -291,7 +291,7 @@ void Helper::renderFocusLine(QPainter *painter, const QRectF &rect, const QColor
 }
 
 //______________________________________________________________________________
-void Helper::renderFrameWithSides(QPainter *painter, const QRectF &rect, const QColor &color, Qt::Edges edges, const QColor &outline) const
+void Renderer::renderFrameWithSides(QPainter *painter, const QRectF &rect, const QColor &color, Qt::Edges edges, const QColor &outline) const
 {
     painter->save();
 
@@ -342,7 +342,7 @@ void Helper::renderFrameWithSides(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, qreal radius) const
+void Renderer::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, qreal radius) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
 
@@ -373,7 +373,7 @@ void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &co
 }
 
 //______________________________________________________________________________
-void Helper::renderSidePanelFrame(QPainter *painter, const QRectF &rect, const QColor &outline, Side side) const
+void Renderer::renderSidePanelFrame(QPainter *painter, const QRectF &rect, const QColor &outline, Side side) const
 {
     // check color
     if (!outline.isValid()) {
@@ -415,13 +415,13 @@ void Helper::renderSidePanelFrame(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderMenuFrame(QPainter *painter,
-                             const QRectF &rect,
-                             const QColor &color,
-                             const QColor &outline,
-                             bool roundCorners,
-                             Qt::Edges seamlessEdges,
-                             qreal radiusOverride) const
+void Renderer::renderMenuFrame(QPainter *painter,
+                               const QRectF &rect,
+                               const QColor &color,
+                               const QColor &outline,
+                               bool roundCorners,
+                               Qt::Edges seamlessEdges,
+                               qreal radiusOverride) const
 {
     painter->save();
 
@@ -486,7 +486,7 @@ void Helper::renderMenuFrame(QPainter *painter,
     painter->restore();
 }
 
-QRegion Helper::menuFrameRegion(const QMenu *widget)
+QRegion Renderer::menuFrameRegion(const QMenu *widget)
 {
     if (!widget) {
         return {};
@@ -520,13 +520,13 @@ QRegion Helper::menuFrameRegion(const QMenu *widget)
 }
 
 //______________________________________________________________________________
-void Helper::renderButtonFrame(QPainter *painter,
-                               const QRectF &rect,
-                               const QPalette &palette,
-                               const ButtonFrameState &stateProperties,
-                               qreal bgAnimation,
-                               qreal penAnimation,
-                               qreal focusAnimation) const
+void Renderer::renderButtonFrame(QPainter *painter,
+                                 const QRectF &rect,
+                                 const QPalette &palette,
+                                 const ButtonFrameState &stateProperties,
+                                 qreal bgAnimation,
+                                 qreal penAnimation,
+                                 qreal focusAnimation) const
 {
     bool enabled = stateProperties.enabled;
     bool visualFocus = stateProperties.visualFocus;
@@ -706,7 +706,7 @@ QColor edgeTone(qreal alpha)
 }
 
 //______________________________________________________________________________
-void Helper::paintInsetShadow(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, QPointF offset, int blur, const QColor &color) const
+void Renderer::paintInsetShadow(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, QPointF offset, int blur, const QColor &color) const
 {
     // CSS `inset <x> <y> <blur>` under a clip to the face: the strip the face
     // loses when shifted, softened by one strip per pixel of blur.
@@ -735,7 +735,7 @@ void Helper::paintInsetShadow(QPainter *painter, const QRectF &rect, Corners cor
 }
 
 //______________________________________________________________________________
-void Helper::paintCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, int offset, int blur, int spread, const QColor &color) const
+void Renderer::paintCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, int offset, int blur, int spread, const QColor &color) const
 {
     // CSS `0 <offset> <blur> <spread>`: one rounded rectangle per pixel of blur.
     const int first = spread - blur / 2;
@@ -749,7 +749,7 @@ void Helper::paintCast(QPainter *painter, const QRectF &rect, Corners corners, q
 }
 
 //______________________________________________________________________________
-void Helper::renderDepthCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal strength) const
+void Renderer::renderDepthCast(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal strength) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
     const qreal contact = recipe.castAlpha * strength;
@@ -774,7 +774,7 @@ void Helper::renderDepthCast(QPainter *painter, const QRectF &rect, Corners corn
 }
 
 //______________________________________________________________________________
-void Helper::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool ring, qreal strength) const
+void Renderer::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool ring, qreal strength) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
     if (recipe.recessed) {
@@ -826,7 +826,7 @@ void Helper::renderDepthRaised(QPainter *painter, const QRectF &rect, Corners co
 }
 
 //______________________________________________________________________________
-void Helper::renderDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
+void Renderer::renderDepthInset(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, bool pressed, qreal strength, int deeper) const
 {
     const auto &recipe = AdwaitaMetrics::depthRecipe();
     const int wall = (pressed ? 3 : 2) + deeper;
@@ -855,7 +855,7 @@ void Helper::renderDepthInset(QPainter *painter, const QRectF &rect, Corners cor
 }
 
 //______________________________________________________________________________
-void Helper::renderDepthRing(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal alpha) const
+void Renderer::renderDepthRing(QPainter *painter, const QRectF &rect, Corners corners, qreal radius, qreal alpha) const
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -869,7 +869,7 @@ void Helper::renderDepthRing(QPainter *painter, const QRectF &rect, Corners corn
 }
 
 //______________________________________________________________________________
-void Helper::renderDepthShelf(QPainter *painter, const QRectF &rect) const
+void Renderer::renderDepthShelf(QPainter *painter, const QRectF &rect) const
 {
     // The light falls across the top of the bar over a fixed distance, so a
     // tall toolbar is the ramp and then its plane. A style primitive cannot
@@ -891,7 +891,7 @@ void Helper::renderDepthShelf(QPainter *painter, const QRectF &rect) const
 }
 
 //______________________________________________________________________________
-void Helper::renderTabWidgetFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, Corners corners) const
+void Renderer::renderTabWidgetFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, Corners corners) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
 
@@ -921,7 +921,7 @@ void Helper::renderTabWidgetFrame(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderSelection(QPainter *painter, const QRectF &rect, const QColor &color, qreal radiusOverride) const
+void Renderer::renderSelection(QPainter *painter, const QRectF &rect, const QColor &color, qreal radiusOverride) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
@@ -931,7 +931,7 @@ void Helper::renderSelection(QPainter *painter, const QRectF &rect, const QColor
 }
 
 //______________________________________________________________________________
-void Helper::renderSeparator(QPainter *painter, const QRectF &rect, const QColor &color, bool vertical) const
+void Renderer::renderSeparator(QPainter *painter, const QRectF &rect, const QColor &color, bool vertical) const
 {
     painter->setRenderHint(QPainter::Antialiasing, false);
     painter->setBrush(Qt::NoBrush);
@@ -948,14 +948,14 @@ void Helper::renderSeparator(QPainter *painter, const QRectF &rect, const QColor
 }
 
 //______________________________________________________________________________
-void Helper::renderCheckBoxBackground(QPainter *painter,
-                                      const QRectF &rect,
-                                      const QPalette &palette,
-                                      CheckBoxState state,
-                                      bool mouseOver,
-                                      bool neutalHighlight,
-                                      bool sunken,
-                                      qreal animation) const
+void Renderer::renderCheckBoxBackground(QPainter *painter,
+                                        const QRectF &rect,
+                                        const QPalette &palette,
+                                        CheckBoxState state,
+                                        bool mouseOver,
+                                        bool neutalHighlight,
+                                        bool sunken,
+                                        qreal animation) const
 {
     painter->save();
 
@@ -1031,7 +1031,7 @@ void Helper::renderCheckBoxBackground(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderCheckBox(QPainter *painter, const QRectF &rect, const QPalette &palette, CheckBoxState state, CheckBoxState target, qreal animation) const
+void Renderer::renderCheckBox(QPainter *painter, const QRectF &rect, const QPalette &palette, CheckBoxState state, CheckBoxState target, qreal animation) const
 {
     painter->save();
 
@@ -1116,14 +1116,14 @@ void Helper::renderCheckBox(QPainter *painter, const QRectF &rect, const QPalett
 }
 
 //______________________________________________________________________________
-void Helper::renderRadioButtonBackground(QPainter *painter,
-                                         const QRectF &rect,
-                                         const QPalette &palette,
-                                         RadioButtonState state,
-                                         bool mouseOver,
-                                         bool neutalHighlight,
-                                         bool sunken,
-                                         qreal animation) const
+void Renderer::renderRadioButtonBackground(QPainter *painter,
+                                           const QRectF &rect,
+                                           const QPalette &palette,
+                                           RadioButtonState state,
+                                           bool mouseOver,
+                                           bool neutalHighlight,
+                                           bool sunken,
+                                           qreal animation) const
 {
     painter->save();
 
@@ -1194,7 +1194,7 @@ void Helper::renderRadioButtonBackground(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderRadioButton(QPainter *painter, const QRectF &rect, const QPalette &palette, RadioButtonState state, qreal animation) const
+void Renderer::renderRadioButton(QPainter *painter, const QRectF &rect, const QPalette &palette, RadioButtonState state, qreal animation) const
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1231,7 +1231,7 @@ void Helper::renderRadioButton(QPainter *painter, const QRectF &rect, const QPal
 }
 
 //______________________________________________________________________________
-void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &fg) const
+void Renderer::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &fg) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1254,7 +1254,7 @@ void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QCo
 }
 
 //______________________________________________________________________________
-void Helper::renderDialGroove(QPainter *painter, const QRectF &rect, const QColor &fg, qreal first, qreal last) const
+void Renderer::renderDialGroove(QPainter *painter, const QRectF &rect, const QColor &fg, qreal first, qreal last) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1277,7 +1277,7 @@ void Helper::renderDialGroove(QPainter *painter, const QRectF &rect, const QColo
 }
 
 //______________________________________________________________________________
-void Helper::initSliderStyleOption(const QSlider *slider, QStyleOptionSlider *option) const
+void Renderer::initSliderStyleOption(const QSlider *slider, QStyleOptionSlider *option) const
 {
     option->initFrom(slider);
     option->subControls = QStyle::SC_None;
@@ -1302,7 +1302,7 @@ void Helper::initSliderStyleOption(const QSlider *slider, QStyleOptionSlider *op
 }
 
 //______________________________________________________________________________
-QRectF Helper::pathForSliderHandleFocusFrame(QPainterPath &focusFramePath, const QRectF &rect, int hmargin, int vmargin) const
+QRectF Renderer::pathForSliderHandleFocusFrame(QPainterPath &focusFramePath, const QRectF &rect, int hmargin, int vmargin) const
 {
     // Mimics path and adjustments of renderSliderHandle
     QRectF frameRect(rect);
@@ -1316,7 +1316,7 @@ QRectF Helper::pathForSliderHandleFocusFrame(QPainterPath &focusFramePath, const
 }
 
 //______________________________________________________________________________
-void Helper::renderSliderHandle(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, const QColor &shadow, bool sunken) const
+void Renderer::renderSliderHandle(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, const QColor &shadow, bool sunken) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1349,7 +1349,7 @@ void Helper::renderSliderHandle(QPainter *painter, const QRectF &rect, const QCo
 }
 
 //______________________________________________________________________________
-void Helper::renderProgressBarGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
+void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1372,13 +1372,13 @@ void Helper::renderProgressBarGroove(QPainter *painter, const QRectF &rect, cons
 }
 
 //______________________________________________________________________________
-void Helper::renderProgressBarBusyContents(QPainter *painter,
-                                           const QRectF &rect,
-                                           const QColor &first,
-                                           const QColor &second,
-                                           bool horizontal,
-                                           bool reverse,
-                                           int progress) const
+void Renderer::renderProgressBarBusyContents(QPainter *painter,
+                                             const QRectF &rect,
+                                             const QColor &first,
+                                             const QColor &second,
+                                             bool horizontal,
+                                             bool reverse,
+                                             int progress) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1429,7 +1429,7 @@ void Helper::renderProgressBarBusyContents(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderScrollBarHandle(QPainter *painter, const QRectF &rect, const QColor &fg) const
+void Renderer::renderScrollBarHandle(QPainter *painter, const QRectF &rect, const QColor &fg) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1451,7 +1451,7 @@ void Helper::renderScrollBarHandle(QPainter *painter, const QRectF &rect, const 
     return;
 }
 
-void Helper::renderScrollBarGroove(QPainter *painter, const QRectF &rect, const QColor &color) const
+void Renderer::renderScrollBarGroove(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     // check for negative size, possible with squeezed controls
     if (!rect.isValid()) {
@@ -1478,7 +1478,7 @@ void Helper::renderScrollBarGroove(QPainter *painter, const QRectF &rect, const 
 }
 
 //______________________________________________________________________________
-void Helper::renderScrollBarBorder(QPainter *painter, const QRectF &rect, const QColor &color) const
+void Renderer::renderScrollBarBorder(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     // content
     if (color.isValid()) {
@@ -1489,14 +1489,14 @@ void Helper::renderScrollBarBorder(QPainter *painter, const QRectF &rect, const 
 }
 
 //______________________________________________________________________________
-void Helper::renderTabBarTab(QPainter *painter,
-                             const QRectF &rect,
-                             const QPalette &palette,
-                             const TabState &stateProperties,
-                             Corners corners,
-                             qreal hoverAnimation,
-                             qreal pressedAnimation,
-                             qreal focusAnimation) const
+void Renderer::renderTabBarTab(QPainter *painter,
+                               const QRectF &rect,
+                               const QPalette &palette,
+                               const TabState &stateProperties,
+                               Corners corners,
+                               qreal hoverAnimation,
+                               qreal pressedAnimation,
+                               qreal focusAnimation) const
 {
     bool enabled = stateProperties.enabled;
     bool visualFocus = stateProperties.visualFocus;
@@ -1592,14 +1592,14 @@ void Helper::renderTabBarTab(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderArrow(QPainter *painter, const QRectF &rect, const QColor &color, ArrowOrientation orientation) const
+void Renderer::renderArrow(QPainter *painter, const QRectF &rect, const QColor &color, ArrowOrientation orientation) const
 {
     renderDisclosureArrow(painter, rect, color, orientation);
     return;
 }
 
 //______________________________________________________________________________
-void Helper::renderDisclosureArrow(QPainter *painter, const QRectF &rect, const QColor &color, ArrowOrientation orientation) const
+void Renderer::renderDisclosureArrow(QPainter *painter, const QRectF &rect, const QColor &color, ArrowOrientation orientation) const
 {
     const auto center = rect.center();
     const qreal halfWidth = qMin(4.0, qMin(rect.width(), rect.height()) / 2.0);
@@ -1638,7 +1638,7 @@ void Helper::renderDisclosureArrow(QPainter *painter, const QRectF &rect, const 
 }
 
 //______________________________________________________________________________
-void Helper::renderEllipseShadow(QPainter *painter, const QRectF &rect, const QColor &color) const
+void Renderer::renderEllipseShadow(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     if (!color.isValid()) {
         return;
@@ -1667,12 +1667,12 @@ void Helper::renderEllipseShadow(QPainter *painter, const QRectF &rect, const QC
     painter->restore();
 }
 
-void Helper::renderViewItemPosition(QPainter *painter,
-                                    const QStyleOptionViewItem::ViewItemPosition &pos,
-                                    const Qt::LayoutDirection direction,
-                                    const QRectF &rect,
-                                    const QBrush &bg,
-                                    const QColor &outline) const
+void Renderer::renderViewItemPosition(QPainter *painter,
+                                      const QStyleOptionViewItem::ViewItemPosition &pos,
+                                      const Qt::LayoutDirection direction,
+                                      const QRectF &rect,
+                                      const QBrush &bg,
+                                      const QColor &outline) const
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
@@ -1708,21 +1708,21 @@ void Helper::renderViewItemPosition(QPainter *painter,
 }
 
 //______________________________________________________________________________
-bool Helper::isX11()
+bool Renderer::isX11()
 {
     static const bool s_isX11 = KWindowSystem::isPlatformX11();
     return s_isX11;
 }
 
 //______________________________________________________________________________
-bool Helper::isWayland()
+bool Renderer::isWayland()
 {
     static const bool s_isWayland = KWindowSystem::isPlatformWayland();
     return s_isWayland;
 }
 
 //______________________________________________________________________________
-QRectF Helper::strokedRect(const QRectF &rect, const qreal penWidth) const
+QRectF Renderer::strokedRect(const QRectF &rect, const qreal penWidth) const
 {
     /* With a pen stroke width of 1, the rectangle should have each of its
      * sides moved inwards by half a pixel. This allows the stroke to be
@@ -1734,7 +1734,7 @@ QRectF Helper::strokedRect(const QRectF &rect, const qreal penWidth) const
     return rect.adjusted(adjustment, adjustment, -adjustment, -adjustment);
 }
 
-QMargins Helper::itemViewItemMargins(const QStyleOptionViewItem *option) const
+QMargins Renderer::itemViewItemMargins(const QStyleOptionViewItem *option) const
 {
     QMargins margins(Metrics::ItemView_ItemMarginLeft, Metrics::ItemView_ItemMarginTop, Metrics::ItemView_ItemMarginRight, Metrics::ItemView_ItemMarginBottom);
     if (!option) {
@@ -1775,7 +1775,7 @@ QMargins Helper::itemViewItemMargins(const QStyleOptionViewItem *option) const
 }
 
 //______________________________________________________________________________
-QPainterPath Helper::roundedPath(const QRectF &rect, Corners corners, qreal radius) const
+QPainterPath Renderer::roundedPath(const QRectF &rect, Corners corners, qreal radius) const
 {
     QPainterPath path;
 
@@ -1834,7 +1834,7 @@ QPainterPath Helper::roundedPath(const QRectF &rect, Corners corners, qreal radi
 }
 
 //________________________________________________________________________________________________________
-bool Helper::compositingActive() const
+bool Renderer::compositingActive() const
 {
     if (isX11()) {
 #if __has_include(<KX11Extras>)
@@ -1846,14 +1846,14 @@ bool Helper::compositingActive() const
 }
 
 //____________________________________________________________________
-bool Helper::hasAlphaChannel(const QWidget *widget) const
+bool Renderer::hasAlphaChannel(const QWidget *widget) const
 {
     return compositingActive() && widget && widget->testAttribute(Qt::WA_TranslucentBackground);
 }
 
 //______________________________________________________________________________________
 
-QPixmap Helper::coloredIcon(const QIcon &icon, const QPalette &palette, const QSize &size, qreal devicePixelRatio, QIcon::Mode mode, QIcon::State state)
+QPixmap Renderer::coloredIcon(const QIcon &icon, const QPalette &palette, const QSize &size, qreal devicePixelRatio, QIcon::Mode mode, QIcon::State state)
 {
     QIcon renderedIcon = icon;
     if (icon.name().endsWith(QLatin1String("-symbolic"))) {
@@ -1882,7 +1882,7 @@ QPixmap Helper::coloredIcon(const QIcon &icon, const QPalette &palette, const QS
     return pixmap;
 }
 
-Qt::Edges Helper::menuSeamlessEdges(const QWidget *widget)
+Qt::Edges Renderer::menuSeamlessEdges(const QWidget *widget)
 {
     if (widget) {
         auto edges = widget->property(PropertyNames::menuSeamlessEdges).value<Qt::Edges>();
@@ -1895,7 +1895,7 @@ Qt::Edges Helper::menuSeamlessEdges(const QWidget *widget)
     return Qt::Edges();
 }
 
-qreal Helper::devicePixelRatio(QPainter *painter) const
+qreal Renderer::devicePixelRatio(QPainter *painter) const
 {
     return painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
 }

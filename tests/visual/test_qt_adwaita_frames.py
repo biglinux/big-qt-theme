@@ -218,13 +218,13 @@ class AdwaitaFrameTest(unittest.TestCase):
             3.0,
         )
 
-    def test_adwaita_entry_placeholder_stays_legible_on_raised_surface(self) -> None:
+    def test_entry_placeholder_legible_on_raised_surface(self) -> None:
         self.assert_placeholder_contrast(is_enabled=True)
 
     def test_adwaita_disabled_entry_placeholder_stays_legible(self) -> None:
         self.assert_placeholder_contrast(is_enabled=False)
 
-    def test_adwaita_side_panel_does_not_add_a_redundant_frame(self) -> None:
+    def test_side_panel_has_one_frame(self) -> None:
         frame = QListView()
         frame.setProperty("_kde_side_panel_view", True)
         frame.resize(40, 40)

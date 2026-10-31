@@ -3,11 +3,10 @@
 
 """Paint a window full of widgets and require it to survive.
 
-Every other script here renders one control through drawPrimitive with an
-option it builds by hand. That never exercises a real window: a defect that
-only appears once Qt lays out and paints an actual widget tree goes straight
-past them, and one did -- the soft cast corrupted the heap on small controls,
-and three installs shipped before a window was ever opened.
+The other scripts render one control through drawPrimitive with an option
+built by hand. A defect that appears only once Qt lays out and paints a real
+widget tree, such as heap corruption from the cast on small controls, needs a
+window.
 """
 
 from __future__ import annotations
@@ -116,7 +115,7 @@ class WidgetPaintSmokeTest(unittest.TestCase):
         window.setCentralWidget(central)
         return window
 
-    def test_a_full_widget_tree_paints_without_corrupting_the_heap(self) -> None:
+    def test_full_widget_tree_paints_cleanly(self) -> None:
         window = self.build_window()
         window.show()
         self.application.processEvents()

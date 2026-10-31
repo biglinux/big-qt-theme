@@ -20,7 +20,7 @@ SpinBoxData::SpinBoxData(QObject *parent, QObject *target, int duration)
 }
 
 //______________________________________________
-bool SpinBoxData::Data::updateState(bool value)
+bool SpinBoxData::Fade::updateState(bool value)
 {
     if (_state == value) {
         return false;

@@ -122,11 +122,11 @@ public:
 
 private:
     //* container for needed animation data
-    class Data
+    class Fade
     {
     public:
         //* default constructor
-        Data()
+        Fade()
             : _opacity(0)
             , _index(-1)
         {
@@ -138,9 +138,9 @@ private:
     };
 
     //* current tab animation data (for hover enter animations)
-    Data _current;
+    Fade _current;
 
     //* previous tab animations data (for hover leave animations)
-    Data _previous;
+    Fade _previous;
 };
 }

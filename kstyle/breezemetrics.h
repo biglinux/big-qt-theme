@@ -295,7 +295,7 @@ namespace Metrics
 
 // frames
 static constexpr int Frame_FrameWidth = 2;
-extern qreal Frame_FrameRadius; // set in Helper::loadConfig
+extern qreal Frame_FrameRadius; // set in Renderer::loadConfig
 
 // layout
 static constexpr int Layout_TopLevelMarginWidth = 10;
@@ -339,7 +339,7 @@ static constexpr int MenuButton_IndicatorWidth = 20;
 static constexpr int CheckBox_Size = 20;
 static constexpr int CheckBox_FocusMarginWidth = 2;
 static constexpr int CheckBox_ItemSpacing = 4;
-extern qreal CheckBox_Radius; // set in Helper::loadConfig
+extern qreal CheckBox_Radius; // set in Renderer::loadConfig
 
 // menubar items
 static constexpr int MenuBarItem_MarginWidth = 10;
@@ -413,8 +413,7 @@ static constexpr int Splitter_SplitterWidth = 1;
 // shadow dimensions
 static constexpr int Shadow_Overlap = 2;
 
-// Value used to blend background and foreground,
-// used for hover effects and similar.
+// The share of foreground blended into background for hover effects and the like.
 static constexpr qreal Blend_Value = 0.3;
 
 static constexpr qreal Focus_LightenColorValue = 110;

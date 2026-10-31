@@ -51,7 +51,7 @@ public:
     /**
      * Calculate the minimum size of the box.
      *
-     * This helper computes the minimum size of the box so the shadow behind it has
+     * This renderer computes the minimum size of the box so the shadow behind it has
      * full its strength.
      *
      * @param radius The blur radius of the shadow.
@@ -61,7 +61,7 @@ public:
     /**
      * Calculate the minimum size of the shadow texture.
      *
-     * This helper computes the minimum size of the resulting texture so the shadow
+     * This renderer computes the minimum size of the resulting texture so the shadow
      * is not clipped.
      *
      * @param boxSize The size of the box.
