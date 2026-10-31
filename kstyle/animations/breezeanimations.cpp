@@ -98,7 +98,7 @@ void Animations::registerWidget(QObject *widget) const
 
     // all widgets are registered to the enability engine.
     _widgetEnabilityEngine->registerWidget(widget, AnimationEnable);
-    if (AdwaitaMetrics::isAdwaitaMode() && qobject_cast<QAbstractButton *>(widget)) {
+    if (qobject_cast<QAbstractButton *>(widget)) {
         _widgetStateEngine->registerVisualFocus(widget);
     }
 
@@ -110,13 +110,12 @@ void Animations::registerWidget(QObject *widget) const
     if (!elementType.isEmpty()) {
         if (elementType == QLatin1String("checkbox") || elementType == QLatin1String("radiobutton")) {
             _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
-        } else if (AdwaitaMetrics::isAdwaitaMode() && elementType == QLatin1String("button")) {
+        } else if (elementType == QLatin1String("button")) {
             _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus);
             _widgetStateEngine->registerVisualFocus(widget);
-        } else if (AdwaitaMetrics::isAdwaitaMode()
-                   && (elementType == QLatin1String("edit") || elementType == QLatin1String("spinbox") || elementType == QLatin1String("combobox"))) {
+        } else if (elementType == QLatin1String("edit") || elementType == QLatin1String("spinbox") || elementType == QLatin1String("combobox")) {
             _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
-        } else if (AdwaitaMetrics::isAdwaitaMode() && elementType == QLatin1String("tab")) {
+        } else if (elementType == QLatin1String("tab")) {
             _tabBarEngine->registerWidget(widget, true);
         }
         return;
@@ -142,12 +141,8 @@ void Animations::registerWidget(QObject *widget) const
 
     // groupboxes
     else if (QGroupBox *groupBox = qobject_cast<QGroupBox *>(widget)) {
-        if (groupBox->isCheckable() || AdwaitaMetrics::isAdwaitaMode()) {
-            _widgetStateEngine->registerWidget(groupBox, AnimationHover | AnimationFocus);
-        }
-        if (AdwaitaMetrics::isAdwaitaMode()) {
-            _widgetStateEngine->registerVisualFocus(groupBox);
-        }
+        _widgetStateEngine->registerWidget(groupBox, AnimationHover | AnimationFocus);
+        _widgetStateEngine->registerVisualFocus(groupBox);
     }
 
     // sliders
@@ -155,14 +150,10 @@ void Animations::registerWidget(QObject *widget) const
         _scrollBarEngine->registerWidget(scrollBar, AnimationHover | AnimationFocus);
     } else if (auto slider = qobject_cast<QSlider *>(widget)) {
         _widgetStateEngine->registerWidget(slider, AnimationHover | AnimationFocus);
-        if (AdwaitaMetrics::isAdwaitaMode()) {
-            _widgetStateEngine->registerVisualFocus(slider);
-        }
+        _widgetStateEngine->registerVisualFocus(slider);
     } else if (auto dial = qobject_cast<QDial *>(widget)) {
         _dialEngine->registerWidget(dial, AnimationHover | AnimationFocus);
-        if (AdwaitaMetrics::isAdwaitaMode()) {
-            _dialEngine->registerVisualFocus(dial);
-        }
+        _dialEngine->registerVisualFocus(dial);
     }
 
     // progress bar
@@ -174,10 +165,8 @@ void Animations::registerWidget(QObject *widget) const
     else if (auto comboBox = qobject_cast<QComboBox *>(widget)) {
         _comboBoxEngine->registerWidget(widget, AnimationHover);
         _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
-        if (AdwaitaMetrics::isAdwaitaMode()) {
-            _widgetStateEngine->registerWidget(comboBox, AnimationHover | AnimationFocus);
-            _widgetStateEngine->registerVisualFocus(comboBox);
-        }
+        _widgetStateEngine->registerWidget(comboBox, AnimationHover | AnimationFocus);
+        _widgetStateEngine->registerVisualFocus(comboBox);
     }
 
     // spinbox
@@ -208,7 +197,7 @@ void Animations::registerWidget(QObject *widget) const
 
     // tabbar
     else if (auto tabBar = qobject_cast<QTabBar *>(widget)) {
-        _tabBarEngine->registerWidget(tabBar, AdwaitaMetrics::isAdwaitaMode());
+        _tabBarEngine->registerWidget(tabBar, true);
     }
 
     // scrollarea

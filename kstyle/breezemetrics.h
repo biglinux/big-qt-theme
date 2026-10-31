@@ -149,12 +149,6 @@ static constexpr int ActionRowItemSpacing = 6;
 //* Copies of the configuration this header exposes, refreshed whenever the
 //* style loads its configuration. Plain values stay readable during static
 //* destruction, when Qt still delivers events and StyleConfigData may be gone.
-inline bool &adwaitaModeCache()
-{
-    static bool value = false;
-    return value;
-}
-
 inline bool &adwaitaCompactModeCache()
 {
     static bool value = false;
@@ -211,7 +205,6 @@ inline qreal &windowOpacityCache()
 
 inline void refreshConfigurationCache()
 {
-    adwaitaModeCache() = StyleConfigData::adwaitaMode();
     adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
     depthCache() = StyleConfigData::depthMode() != 0;
     depthRecipeCache() = {
@@ -240,19 +233,14 @@ inline void refreshConfigurationCache()
     windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
 }
 
-inline bool isAdwaitaMode()
-{
-    return adwaitaModeCache();
-}
-
 inline bool isAdwaitaCompactMode()
 {
-    return isAdwaitaMode() && adwaitaCompactModeCache();
+    return adwaitaCompactModeCache();
 }
 
 inline bool functionalDepthEnabled()
 {
-    return isAdwaitaMode() && depthCache();
+    return depthCache();
 }
 
 inline const DepthRecipe &depthRecipe()

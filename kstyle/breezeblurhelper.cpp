@@ -91,8 +91,8 @@ void BlurHelper::update(QWidget *widget) const
     if (const auto menu = qobject_cast<QMenu *>(widget)) {
         region = _helper->menuFrameRegion(menu);
     }
-    // In Adwaita mode BigStyle's blur switch governs menus too.
-    const bool enabled = !AdwaitaMetrics::isAdwaitaMode() || _helper->decorationConfig()->blurTransparentTitleBars();
+    // BigStyle's blur switch governs menus too.
+    const bool enabled = _helper->decorationConfig()->blurTransparentTitleBars();
     KWindowEffects::enableBlurBehind(widget->windowHandle(), enabled, region);
 
     // force update

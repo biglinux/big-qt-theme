@@ -154,11 +154,8 @@ class AdwaitaDepthTest(unittest.TestCase):
         default = self.render_button(default=True)
         center = neutral.rect().center()
         default_fill = default.pixelColor(center)
-        if os.environ["EXPECTED_ADWAITA"] == "1":
-            self.assertLess(color_distance(default_fill, ACCENT), 40)
-            self.assertGreater(color_distance(default_fill, neutral.pixelColor(center)), 120)
-        else:
-            self.assertLess(color_distance(neutral.pixelColor(center), default_fill), 4)
+        self.assertLess(color_distance(default_fill, ACCENT), 40)
+        self.assertGreater(color_distance(default_fill, neutral.pixelColor(center)), 120)
 
     def test_resting_face_is_lit_from_above(self) -> None:
         if not self.has_depth:

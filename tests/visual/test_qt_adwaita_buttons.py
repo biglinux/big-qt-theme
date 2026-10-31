@@ -48,23 +48,12 @@ def image_distance(left: QImage, right: QImage) -> float:
     return total / (left.width() * left.height())
 
 
-def interior_image_distance(left: QImage, right: QImage) -> float:
-    total = 0.0
-    count = 0
-    for y in range(10, left.height() - 10):
-        for x in range(12, left.width() - 12):
-            total += color_distance(left.pixelColor(x, y), right.pixelColor(x, y))
-            count += 1
-    return total / count
-
-
 class AdwaitaButtonTest(unittest.TestCase):
-    """Verify mode-gated default, destructive, focus, and content states."""
+    """Verify default, destructive, focus, and content states."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
-        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
         if cls.application.style().objectName().lower() != "big":
             raise AssertionError("test requires the style plugin under validation")
@@ -265,16 +254,13 @@ class AdwaitaButtonTest(unittest.TestCase):
         return max(samples, default=0.0)
 
     def test_default_button_fills_with_the_accent(self) -> None:
-        """Adwaita mode paints the primary action as GTK paints suggested-action."""
+        """The primary action is painted as GTK paints suggested-action."""
         neutral = self.render_button(default=False)
         default = self.render_button(default=True)
         default_fill = self.center_color(default)
 
-        if self.is_adwaita:
-            self.assertLess(color_distance(default_fill, HIGHLIGHT), 24)
-            self.assertGreater(color_distance(default_fill, self.center_color(neutral)), 60)
-        else:
-            self.assertLess(image_distance(neutral, default), 4)
+        self.assertLess(color_distance(default_fill, HIGHLIGHT), 24)
+        self.assertGreater(color_distance(default_fill, self.center_color(neutral)), 60)
 
     def test_button_role_does_not_infer_suggested_appearance(self) -> None:
         neutral = self.render_button(default=False)
@@ -287,22 +273,17 @@ class AdwaitaButtonTest(unittest.TestCase):
         default = self.render_button(default=True)
         default_focused = self.render_button(default=True, focused=True)
 
-        if self.is_adwaita:
-            self.assertGreater(self.edge_difference(default, default_focused), 12)
-            self.assertLess(
-                color_distance(self.center_color(default), self.center_color(default_focused)), 4
-            )
+        self.assertGreater(self.edge_difference(default, default_focused), 12)
+        self.assertLess(
+            color_distance(self.center_color(default), self.center_color(default_focused)), 4
+        )
 
     def test_disabled_default_keeps_its_accent_dimmed(self) -> None:
         neutral = self.render_button(default=False, enabled=False)
         default = self.render_button(default=True, enabled=False)
         distance = color_distance(self.center_color(neutral), self.center_color(default))
-        if self.is_adwaita:
-            self.assertGreater(distance, 12)
-        else:
-            self.assertLess(distance, 4)
-        if self.is_adwaita:
-            self.assertGreater(self.edge_difference(neutral, default), 4)
+        self.assertGreater(distance, 12)
+        self.assertGreater(self.edge_difference(neutral, default), 4)
 
     def test_flat_default_stays_neutral_while_idle(self) -> None:
         neutral = self.render_button(default=False, flat=True)
@@ -310,11 +291,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertLess(image_distance(neutral, default), 4)
 
     def test_default_button_label_takes_the_accent_label(self) -> None:
-        neutral = self.render_button(default=False, text="Enter")
         default = self.render_button(default=True, text="Enter")
-        if not self.is_adwaita:
-            self.assertLess(interior_image_distance(neutral, default), 4)
-            return
         # The label is drawn in the accent's own text colour, never the window's.
         interior = [
             default.pixelColor(x, y)
@@ -325,9 +302,6 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertGreater(min(color_distance(pixel, TEXT) for pixel in interior), 60)
 
     def test_neutral_button_face_follows_the_mode(self) -> None:
-        if not self.is_adwaita:
-            return
-
         raised = self.render_button(default=False)
         flat = self.render_button(default=False, flat=True)
         # Under depth a resting face is the palette's button colour, which
@@ -342,9 +316,6 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertLess(color_distance(self.center_color(flat), WINDOW), 4)
 
     def test_explicit_semantic_button_surface_remains_opaque(self) -> None:
-        if not self.is_adwaita:
-            return
-
         semantic = self.render_button(
             default=False,
             button_color=HIGHLIGHT,
@@ -355,7 +326,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertGreater(color_distance(fill, WINDOW), 100)
 
     def test_elevated_button_uses_balanced_depth_height(self) -> None:
-        if not (self.is_adwaita and self.has_depth):
+        if not self.has_depth:
             return
 
         button = QPushButton("Action")
@@ -373,7 +344,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertEqual(size.height(), 38)
 
     def test_elevated_button_text_is_centered_on_the_visible_face(self) -> None:
-        if not (self.is_adwaita and self.has_depth):
+        if not self.has_depth:
             return
 
         image = self.render_button(
@@ -386,7 +357,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
 
     def test_elevated_tool_button_text_is_centered_on_the_visible_face(self) -> None:
-        if not (self.is_adwaita and self.has_depth):
+        if not self.has_depth:
             return
 
         image = self.render_text_tool_button(height=38)
@@ -394,7 +365,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
 
     def test_elevated_combo_text_is_centered_on_the_visible_face(self) -> None:
-        if not (self.is_adwaita and self.has_depth):
+        if not self.has_depth:
             return
 
         image = self.render_combo_box()
@@ -402,7 +373,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertAlmostEqual(self.marker_vertical_center(image), 12.5, delta=0.25)
 
     def test_elevated_combo_arrow_is_centered_on_the_visible_face(self) -> None:
-        if not (self.is_adwaita and self.has_depth):
+        if not self.has_depth:
             return
 
         combo = QComboBox()
@@ -426,7 +397,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         self.assertEqual(arrow_rect.center().y(), 13)
 
     def test_elevated_cast_fades_downward(self) -> None:
-        if not (self.is_adwaita and self.has_depth):
+        if not self.has_depth:
             return
 
         image = self.render_button(default=False)

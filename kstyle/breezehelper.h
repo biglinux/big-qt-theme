@@ -111,9 +111,6 @@ public:
     //* shadow
     QColor shadowColor(const QPalette &palette, qreal opacity = 0.125) const
     {
-        if (!AdwaitaMetrics::isAdwaitaMode()) {
-            return QColor::fromRgbF(0, 0, 0, opacity);
-        }
 
         const QColor paletteColors[] = {
             palette.color(QPalette::Shadow),

@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import os
 import unittest
 
 from PyQt6.QtCore import QRect, Qt
@@ -85,16 +84,15 @@ def scrollbar_geometry(
 
 
 class AdwaitaFrameTest(unittest.TestCase):
-    """Verify mode-gated frame, entry, and scrollbar behavior."""
+    """Verify Adwaita frame, entry, and scrollbar behavior."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
-        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
         if cls.application.style().objectName().lower() != "big":
             raise AssertionError("test requires the style plugin under validation")
 
-    def test_group_box_uses_window_surface_only_in_adwaita_mode(self) -> None:
+    def test_group_box_uses_window_surface(self) -> None:
         palette = QPalette(self.application.palette())
         palette.setColor(QPalette.ColorRole.Window, QColor("#e9e7e5"))
         palette.setColor(QPalette.ColorRole.Button, QColor("#d4d0cc"))
@@ -114,12 +112,9 @@ class AdwaitaFrameTest(unittest.TestCase):
         interior = image.pixelColor(110, 90)
 
         window_surface = palette.color(QPalette.ColorRole.Window)
-        if self.is_adwaita:
-            self.assertEqual(interior, window_surface)
-        else:
-            self.assertNotEqual(interior, window_surface)
+        self.assertEqual(interior, window_surface)
 
-    def test_scrollbar_arrow_rectangles_follow_mode_contract(self) -> None:
+    def test_scrollbar_has_no_arrow_buttons(self) -> None:
         for orientation in (Qt.Orientation.Horizontal, Qt.Orientation.Vertical):
             with self.subTest(orientation=orientation):
                 scrollbar = QScrollBar(orientation)
@@ -138,25 +133,21 @@ class AdwaitaFrameTest(unittest.TestCase):
                     scrollbar, option
                 )
 
-                self.assertEqual(sub_line.isEmpty(), self.is_adwaita)
-                self.assertEqual(add_line.isEmpty(), self.is_adwaita)
-                if self.is_adwaita:
-                    self.assertNotIn(
-                        edge_control,
-                        (
-                            QStyle.SubControl.SC_ScrollBarSubLine,
-                            QStyle.SubControl.SC_ScrollBarAddLine,
-                        ),
-                    )
+                self.assertTrue(sub_line.isEmpty())
+                self.assertTrue(add_line.isEmpty())
+                self.assertNotIn(
+                    edge_control,
+                    (
+                        QStyle.SubControl.SC_ScrollBarSubLine,
+                        QStyle.SubControl.SC_ScrollBarAddLine,
+                    ),
+                )
                 major_length = (
                     groove.width()
                     if orientation == Qt.Orientation.Horizontal
                     else groove.height()
                 )
-                if self.is_adwaita:
-                    self.assertGreaterEqual(major_length, 170)
-                else:
-                    self.assertLess(major_length, 170)
+                self.assertGreaterEqual(major_length, 170)
 
     def test_adwaita_dock_resize_handle_is_visually_seamless(self) -> None:
         style = self.application.style()
@@ -193,14 +184,10 @@ class AdwaitaFrameTest(unittest.TestCase):
         regular_separator = render_control(splitter.handle(1), False)
         background = QColor("#2e2e32")
 
-        self.assertEqual(
-            dock_resize_handle.pixelColor(0, 20) == background,
-            self.is_adwaita,
-        )
+        self.assertEqual(dock_resize_handle.pixelColor(0, 20), background)
         separator = regular_separator.pixelColor(0, 20)
         self.assertNotEqual(separator, background)
-        if self.is_adwaita:
-            self.assertLessEqual(abs(separator.value() - background.value()), 30)
+        self.assertLessEqual(abs(separator.value() - background.value()), 30)
 
     def assert_placeholder_contrast(self, is_enabled: bool) -> None:
         surface = QWidget()
@@ -232,24 +219,19 @@ class AdwaitaFrameTest(unittest.TestCase):
         )
 
     def test_adwaita_entry_placeholder_stays_legible_on_raised_surface(self) -> None:
-        if self.is_adwaita:
-            self.assert_placeholder_contrast(is_enabled=True)
+        self.assert_placeholder_contrast(is_enabled=True)
 
     def test_adwaita_disabled_entry_placeholder_stays_legible(self) -> None:
-        if self.is_adwaita:
-            self.assert_placeholder_contrast(is_enabled=False)
+        self.assert_placeholder_contrast(is_enabled=False)
 
     def test_adwaita_side_panel_does_not_add_a_redundant_frame(self) -> None:
         frame = QListView()
         frame.setProperty("_kde_side_panel_view", True)
         frame.resize(40, 40)
         frame.ensurePolished()
-        self.assertEqual(frame.frameShape() == QFrame.Shape.NoFrame, self.is_adwaita)
+        self.assertEqual(frame.frameShape(), QFrame.Shape.NoFrame)
 
     def test_adwaita_idle_scrollbar_handle_is_subtle(self) -> None:
-        if not self.is_adwaita:
-            return
-
         scrollbar = QScrollBar(Qt.Orientation.Vertical)
         scrollbar.resize(20, 100)
         scrollbar.ensurePolished()

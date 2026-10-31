@@ -86,12 +86,11 @@ def rendered_down_arrow_bounds(button: QToolButton) -> QRect:
 
 
 class AdwaitaNavigationTest(unittest.TestCase):
-    """Verify Adwaita navigation changes and their traditional-mode boundary."""
+    """Verify Adwaita navigation widgets."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
-        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
         cls.is_compact = os.environ["EXPECTED_COMPACT"] == "1"
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
         if cls.application.style().objectName().lower() != "big":
@@ -139,13 +138,13 @@ class AdwaitaNavigationTest(unittest.TestCase):
             QSize(option.fontMetrics.horizontalAdvance(option.text), 16),
             button,
         )
-        if self.is_adwaita and self.has_depth:
+        if self.has_depth:
             self.assertLess(size.height(), 38)
         self.assertGreater(
             size.width(), option.fontMetrics.horizontalAdvance(option.text)
         )
 
-    def test_delayed_tool_button_arrow_uses_horizontal_layout_in_adwaita(self) -> None:
+    def test_delayed_tool_button_arrow_is_horizontal(self) -> None:
         toolbar = QToolBar()
         button = QToolButton(toolbar)
         extent = 36 if self.is_compact else 34
@@ -179,31 +178,28 @@ class AdwaitaNavigationTest(unittest.TestCase):
             QStyle.SubControl.SC_ToolButton,
             button,
         )
-        if self.is_adwaita:
-            self.assertLessEqual(
-                abs(menu_rect.center().y() - button.rect().center().y()), 1
-            )
-            self.assertGreater(menu_rect.center().x(), button.rect().center().x())
-            self.assertLess(button_rect.right(), menu_rect.left())
-            expected_end_padding = 6 if self.is_compact else 4
-            self.assertEqual(
-                button.rect().right() - menu_rect.right(), expected_end_padding
-            )
-            self.assertEqual(menu_rect.width(), 4)
+        self.assertLessEqual(
+            abs(menu_rect.center().y() - button.rect().center().y()), 1
+        )
+        self.assertGreater(menu_rect.center().x(), button.rect().center().x())
+        self.assertLess(button_rect.right(), menu_rect.left())
+        expected_end_padding = 6 if self.is_compact else 4
+        self.assertEqual(
+            button.rect().right() - menu_rect.right(), expected_end_padding
+        )
+        self.assertEqual(menu_rect.width(), 4)
 
-            option.palette.setColor(QPalette.ColorRole.ButtonText, QColor("#000000"))
-            image = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
-            image.fill(QColor("#ffffff"))
-            painter = QPainter(image)
-            button.style().drawComplexControl(
-                QStyle.ComplexControl.CC_ToolButton, option, painter, button
-            )
-            painter.end()
-            darkest_arrow_pixel = darkest_pixel_value(image, menu_rect)
-            self.assertGreater(darkest_arrow_pixel, 70)
-            self.assertLess(darkest_arrow_pixel, 220)
-        else:
-            self.assertGreater(menu_rect.center().y(), button.rect().center().y())
+        option.palette.setColor(QPalette.ColorRole.ButtonText, QColor("#000000"))
+        image = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#ffffff"))
+        painter = QPainter(image)
+        button.style().drawComplexControl(
+            QStyle.ComplexControl.CC_ToolButton, option, painter, button
+        )
+        painter.end()
+        darkest_arrow_pixel = darkest_pixel_value(image, menu_rect)
+        self.assertGreater(darkest_arrow_pixel, 70)
+        self.assertLess(darkest_arrow_pixel, 220)
 
     def test_compact_toolbar_button_has_comfortable_extent(self) -> None:
         if not self.is_compact:
@@ -230,7 +226,7 @@ class AdwaitaNavigationTest(unittest.TestCase):
         self.assertGreaterEqual(size.width(), 36)
         self.assertEqual(size.height(), 36)
 
-    def test_url_navigator_entry_surface_is_flat_only_in_adwaita(self) -> None:
+    def test_url_navigator_entry_surface_is_flat(self) -> None:
         navigator = KUrlNavigator()
         self.assertTrue(navigator.inherits("KUrlNavigator"))
         navigator.resize(180, 34)
@@ -254,9 +250,7 @@ class AdwaitaNavigationTest(unittest.TestCase):
         )
         painter.end()
 
-        self.assertEqual(
-            image.pixelColor(image.rect().center()) == untouched, self.is_adwaita
-        )
+        self.assertEqual(image.pixelColor(image.rect().center()), untouched)
 
         editor = QLineEdit(navigator)
         editor.show()
@@ -271,7 +265,7 @@ class AdwaitaNavigationTest(unittest.TestCase):
         painter.end()
         self.assertNotEqual(image.pixelColor(image.rect().center()), untouched)
 
-    def test_completion_popup_selection_is_neutral_only_in_adwaita(self) -> None:
+    def test_completion_popup_selection_is_neutral(self) -> None:
         completion = KCompletionBox()
         self.assertTrue(completion.inherits("KCompletionBox"))
         completion.addItems(["/home/bruno/agents/", "/home/bruno/arch/"])
@@ -304,9 +298,9 @@ class AdwaitaNavigationTest(unittest.TestCase):
             - min(selection.red(), selection.green(), selection.blue())
             < 5
         )
-        self.assertEqual(is_neutral, self.is_adwaita)
+        self.assertTrue(is_neutral)
 
-    def test_completion_popup_text_has_padding_in_adwaita(self) -> None:
+    def test_completion_popup_text_has_padding(self) -> None:
         completion = KCompletionBox()
         completion.resize(320, 40)
         completion.ensurePolished()
@@ -328,18 +322,15 @@ class AdwaitaNavigationTest(unittest.TestCase):
         painter.end()
         text_bounds = dark_pixel_bounds(image)
         self.assertFalse(text_bounds.isEmpty())
-        if self.is_adwaita:
-            self.assertGreaterEqual(text_bounds.left(), 16)
+        self.assertGreaterEqual(text_bounds.left(), 16)
 
-    def test_url_navigator_toggle_arrow_is_smaller_only_in_adwaita(self) -> None:
+    def test_url_navigator_toggle_arrow_is_smaller(self) -> None:
         toggle_bounds = rendered_down_arrow_bounds(KUrlNavigatorToggleButton())
         generic_bounds = rendered_down_arrow_bounds(QToolButton())
         self.assertFalse(toggle_bounds.isEmpty())
-        self.assertEqual(
-            toggle_bounds.width() < generic_bounds.width(), self.is_adwaita
-        )
+        self.assertLess(toggle_bounds.width(), generic_bounds.width())
 
-    def test_completion_popup_border_is_light_in_adwaita(self) -> None:
+    def test_completion_popup_border_is_light(self) -> None:
         completion = KCompletionBox()
         completion.resize(320, 80)
         completion.ensurePolished()
@@ -362,17 +353,16 @@ class AdwaitaNavigationTest(unittest.TestCase):
         )
         painter.end()
 
-        if self.is_adwaita:
-            border = min(
-                (image.pixelColor(image.width() // 2, y) for y in range(2)),
-                key=lambda color: color.value(),
-            )
-            self.assertGreater(border.value(), 180)
-            self.assertLess(
-                max(border.red(), border.green(), border.blue())
-                - min(border.red(), border.green(), border.blue()),
-                5,
-            )
+        border = min(
+            (image.pixelColor(image.width() // 2, y) for y in range(2)),
+            key=lambda color: color.value(),
+        )
+        self.assertGreater(border.value(), 180)
+        self.assertLess(
+            max(border.red(), border.green(), border.blue())
+            - min(border.red(), border.green(), border.blue()),
+            5,
+        )
 
 
 if __name__ == "__main__":

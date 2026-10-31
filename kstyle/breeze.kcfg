@@ -8,10 +8,6 @@
   <!-- widget style -->
   <group name="Style">
 
-    <entry name="AdwaitaMode" type="Bool">
-      <default>false</default>
-    </entry>
-
     <entry name="AdwaitaCompactMode" type="Bool">
       <default>false</default>
     </entry>
@@ -20,7 +16,7 @@
       <default>true</default>
     </entry>
 
-    <!-- 0 flat, 1 elevated; Adwaita mode only -->
+    <!-- 0 flat, 1 elevated -->
     <entry name="DepthMode" type="Int">
       <default>0</default>
       <min>0</min>
@@ -162,12 +158,12 @@
     </entry>
 
     <entry name="SidebarBackground" type="Color">
-      <label>Fill of a navigation sidebar in Adwaita mode, its alpha the sidebar's opacity; a transparent colour keeps the window's</label>
+      <label>Fill of a navigation sidebar, its alpha the sidebar's opacity; a transparent colour keeps the window's</label>
       <default>0,0,0,0</default>
     </entry>
 
     <entry name="SidebarCurrentTint" type="Int">
-      <label>Accent tint, in percent, of a navigation sidebar's current row in Adwaita mode, which then also wears an accent bar and bold text; zero keeps the neutral selection</label>
+      <label>Accent tint, in percent, of a navigation sidebar's current row, which then also wears an accent bar and bold text; zero keeps the neutral selection</label>
       <default>0</default>
       <min>0</min>
       <max>100</max>

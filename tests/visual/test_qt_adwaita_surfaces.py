@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Regression checks for mode-gated surface and scrollbar contracts."""
+"""Regression checks for Adwaita surface and scrollbar contracts."""
 
 from __future__ import annotations
 
@@ -81,18 +81,17 @@ def rendered_item_view_center(
 
 
 class AdwaitaSurfaceTest(unittest.TestCase):
-    """Verify that Adwaita changes do not leak into the traditional mode."""
+    """Verify Adwaita menus, panels, toolbars, and tabs."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
-        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
         cls.current_tint = int(os.environ["EXPECTED_SIDEBAR_CURRENT_TINT"])
         cls.is_compact = os.environ.get("EXPECTED_COMPACT", "0") == "1"
         if cls.application.style().objectName().lower() != "big":
             raise AssertionError("test requires the style plugin under validation")
 
-    def test_compact_menu_density_is_scoped_to_adwaita(self) -> None:
+    def test_menu_density_follows_compact_mode(self) -> None:
         style = self.application.style()
 
         menu = QMenu()
@@ -130,24 +129,17 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             menu_bar,
         )
 
-        if self.is_adwaita and self.is_compact:
+        if self.is_compact:
             self.assertEqual(menu_item_size.height(), 28)
             self.assertEqual(menu_margins, (2, 12))
             self.assertEqual(separator_size.height(), 8)
             self.assertEqual(menu_bar_size.height(), 18)
-        elif self.is_adwaita:
+        else:
             self.assertEqual(menu_item_size.height(), 32)
             self.assertEqual(menu_margins, (6, 6))
             self.assertEqual(menu_bar_size.height(), 29)
-        else:
-            # Breeze's own number, and upstream moved it: 6.7 raised
-            # MenuItem_MarginHeight from 3 to 4, so a plain menu row is two
-            # pixels taller than it was on 6.5.3.
-            self.assertEqual(menu_item_size.height(), 28)
-            self.assertEqual(menu_margins, (4, 4))
-            self.assertEqual(menu_bar_size.height(), 29)
 
-    def test_progress_bar_keeps_traditional_geometry_in_every_mode(self) -> None:
+    def test_progress_bar_is_six_pixels_thick(self) -> None:
         progress_bar = QProgressBar()
         progress_bar.resize(160, 24)
         progress_bar.setRange(0, 100)
@@ -183,29 +175,21 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertEqual(contents.width(), groove.width() // 2)
         self.assertEqual(size, QSize(6, 6))
 
-    def test_push_button_icon_setting_is_scoped_to_adwaita(self) -> None:
+    def test_push_buttons_follow_adwaita_icon_setting(self) -> None:
         has_icons = bool(
             self.application.style().styleHint(
                 QStyle.StyleHint.SH_DialogButtonBox_ButtonsHaveIcons
             )
         )
-        self.assertEqual(has_icons, self.is_adwaita)
+        self.assertTrue(has_icons)
 
-    def test_dolphin_content_uses_view_surface_only_in_adwaita(self) -> None:
+    def test_dolphin_content_uses_view_surface(self) -> None:
         content = KItemListContainer()
         content.setFrameShape(QFrame.Shape.NoFrame)
         content.ensurePolished()
 
-        expected_background = (
-            QPalette.ColorRole.Base if self.is_adwaita else QPalette.ColorRole.Window
-        )
-        expected_foreground = (
-            QPalette.ColorRole.Text
-            if self.is_adwaita
-            else QPalette.ColorRole.WindowText
-        )
-        self.assertEqual(content.viewport().backgroundRole(), expected_background)
-        self.assertEqual(content.viewport().foregroundRole(), expected_foreground)
+        self.assertEqual(content.viewport().backgroundRole(), QPalette.ColorRole.Base)
+        self.assertEqual(content.viewport().foregroundRole(), QPalette.ColorRole.Text)
 
     def test_side_panel_polish_restores_owned_state(self) -> None:
         side_panel = KFilePlacesView()
@@ -226,10 +210,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         viewport_child.setAutoFillBackground(True)
         side_panel.ensurePolished()
 
-        if self.is_adwaita:
-            self.assertEqual(side_panel.frameShape(), QFrame.Shape.NoFrame)
-        else:
-            self.assertEqual(side_panel.frameShape(), QFrame.Shape.Box)
+        self.assertEqual(side_panel.frameShape(), QFrame.Shape.NoFrame)
 
         side_panel.style().unpolish(side_panel)
         self.assertEqual(side_panel.frameShape(), QFrame.Shape.Box)
@@ -238,9 +219,8 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             original_highlighted_text,
         )
         self.assertTrue(side_panel.font().bold())
-        if self.is_adwaita:
-            self.assertTrue(side_panel.viewport().autoFillBackground())
-            self.assertTrue(viewport_child.autoFillBackground())
+        self.assertTrue(side_panel.viewport().autoFillBackground())
+        self.assertTrue(viewport_child.autoFillBackground())
         self.assertIsNone(side_panel.property("_kde_side_panel_view"))
 
     def test_side_panel_takes_the_configured_fill(self) -> None:
@@ -253,7 +233,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
 
         fill = side_panel.grab().toImage().pixelColor(80, 100)
 
-        self.assertEqual(fill == QColor(200, 210, 230), self.is_adwaita)
+        self.assertEqual(fill, QColor(200, 210, 230))
 
     def test_dock_polish_restores_translucency_and_mask(self) -> None:
         dock = QDockWidget()
@@ -263,12 +243,10 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         dock.show()
         self.application.processEvents()
 
-        self.assertEqual(
-            dock.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground),
-            self.is_adwaita,
+        self.assertTrue(
+            dock.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         )
-        if self.is_adwaita:
-            self.assertTrue(dock.mask().isEmpty())
+        self.assertTrue(dock.mask().isEmpty())
 
         dock.style().unpolish(dock)
         self.assertFalse(
@@ -277,7 +255,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertEqual(dock.mask(), original_mask)
 
     def test_compact_menu_selection_is_inset_on_popover_surface(self) -> None:
-        if not (self.is_adwaita and self.is_compact):
+        if not self.is_compact:
             return
 
         menu = QMenu()
@@ -304,9 +282,6 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertNotEqual(selected_color, popover_color)
 
     def test_menu_selection_uses_neutral_rounded_adwaita_state(self) -> None:
-        if not self.is_adwaita:
-            return
-
         menu = QMenu()
         selected_action = menu.addAction("Selected")
         menu.setActiveAction(selected_action)
@@ -328,7 +303,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertNotEqual(center, base)
         self.assertNotEqual(rounded_edge, base)
 
-    def test_compact_toolbar_density_is_scoped_to_adwaita(self) -> None:
+    def test_toolbar_density_follows_compact_mode(self) -> None:
         style = self.application.style()
         tool_bar = QToolBar()
         tool_button = QToolButton(tool_bar)
@@ -348,24 +323,18 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             style.pixelMetric(QStyle.PixelMetric.PM_ToolBarItemSpacing, None, tool_bar),
         )
 
-        if self.is_adwaita and self.is_compact:
+        if self.is_compact:
             self.assertEqual(tool_button_size, QSize(36, 36))
             self.assertEqual(tool_bar_metrics, (0, 0))
-        elif self.is_adwaita:
+        else:
             self.assertEqual(tool_button_size, QSize(34, 34))
             # Spacing, not margin: a soft cast needs room beside it, and at the
             # previous six pixels the pair from one chip landed under the chip
             # next to it and the row read as one smeared block. The item margin
             # and the button size are unchanged, so hit targets are too.
             self.assertEqual(tool_bar_metrics, (6, 12))
-        else:
-            self.assertEqual(tool_button_size, QSize(32, 32))
-            self.assertEqual(tool_bar_metrics, (6, 0))
 
     def test_toolbar_icon_button_is_not_implicitly_circular(self) -> None:
-        if not self.is_adwaita:
-            return
-
         def render_button(is_explicitly_round: bool) -> QImage:
             tool_bar = QToolBar()
             button = QToolButton(tool_bar)
@@ -417,13 +386,9 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             QStyle.SubElement.SE_TabBarTabRightButton, tab_option
         )
 
-        if self.is_adwaita:
-            self.assertEqual(horizontal_padding, 24)
-            self.assertEqual(tab_option.rect.right() - close_rect.right(), 4)
-            self.assertEqual(close_rect.center().y(), tab_option.rect.center().y())
-        else:
-            self.assertEqual(horizontal_padding, 16)
-            self.assertEqual(tab_option.rect.right() - close_rect.right(), 8)
+        self.assertEqual(horizontal_padding, 24)
+        self.assertEqual(tab_option.rect.right() - close_rect.right(), 4)
+        self.assertEqual(close_rect.center().y(), tab_option.rect.center().y())
 
         tab_bar = QTabBar()
         tab_text = "802.1x Security"
@@ -435,9 +400,6 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertGreaterEqual(tab_width - text_width, horizontal_padding)
 
     def test_a_field_is_a_well_under_depth(self) -> None:
-        if not self.is_adwaita:
-            return
-
         field = QLineEdit()
         field.resize(200, 34)
         field.ensurePolished()
@@ -447,9 +409,6 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertEqual(fill.name() == QColor(40, 60, 80).name(), has_depth)
 
     def test_only_the_current_tab_is_filled(self) -> None:
-        if not self.is_adwaita:
-            return
-
         tab_bar = QTabBar()
         tab_bar.setExpanding(False)
         tab_bar.addTab("Current")
@@ -466,26 +425,6 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertEqual(fill(1).name(), strip.name())
         self.assertNotEqual(fill(0).name(), strip.name())
 
-    def test_tab_with_only_a_right_side_button_reserves_its_spacing(self) -> None:
-        if self.is_adwaita:
-            return
-
-        style = self.application.style()
-        plain_option = QStyleOptionTab()
-        plain_option.text = "Page"
-        right_button_option = QStyleOptionTab(plain_option)
-        right_button_option.rightButtonSize = QSize(16, 16)
-        contents = QSize(80, 20)
-
-        plain_size = style.sizeFromContents(
-            QStyle.ContentsType.CT_TabBarTab, plain_option, contents
-        )
-        right_button_size = style.sizeFromContents(
-            QStyle.ContentsType.CT_TabBarTab, right_button_option, contents
-        )
-
-        self.assertGreater(right_button_size.width(), plain_size.width())
-
     def assert_sidebar_selection_contract(
         self,
         side_panel: QListView,
@@ -498,9 +437,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             channel_spread = max(color.red(), color.green(), color.blue()) - min(
                 color.red(), color.green(), color.blue()
             )
-            self.assertEqual(channel_spread < 5, self.is_adwaita)
-        if not self.is_adwaita:
-            return
+            self.assertLess(channel_spread, 5)
 
         expected_height = 30 if self.is_compact else 38
         expected_selected = QColor("#e4e4e4") if self.is_compact else QColor("#e8e8e8")
@@ -576,7 +513,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             QSize(120, 20),
             side_panel,
         )
-        if self.is_adwaita and self.is_compact:
+        if self.is_compact:
             option.rect.setHeight(item_size.height())
 
         selected = rendered_item_view_center(
@@ -606,7 +543,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
 
     def test_side_panel_current_row_wears_the_accent(self) -> None:
         """BigStyle's tint over the pane, and an accent bar on the leading edge."""
-        if not (self.is_adwaita and self.current_tint):
+        if not self.current_tint:
             return
         side_panel, option = self.side_panel_fixture()
         alpha = self.current_tint / 100

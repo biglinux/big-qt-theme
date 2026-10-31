@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import os
 import unittest
 
 from PyQt6.QtCore import QEvent, QMargins, Qt
@@ -28,12 +27,11 @@ def palette_color(palette: QPalette, role: QPalette.ColorRole) -> QColor:
 
 
 class AdwaitaLifecycleTest(unittest.TestCase):
-    """Exercise every Adwaita-only widget mutation through unpolish()."""
+    """Exercise every Adwaita widget mutation through unpolish()."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.application = QApplication.instance() or QApplication([])
-        cls.is_adwaita = os.environ["EXPECTED_ADWAITA"] == "1"
         if cls.application.style().objectName().lower() != "big":
             raise AssertionError("test requires the style plugin under validation")
 
@@ -45,10 +43,8 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         editor.setPalette(original)
         editor.ensurePolished()
 
-        self.assertEqual(
-            palette_color(editor.palette(), QPalette.ColorRole.Base)
-            != QColor("#123456"),
-            self.is_adwaita,
+        self.assertNotEqual(
+            palette_color(editor.palette(), QPalette.ColorRole.Base), QColor("#123456")
         )
         editor.style().unpolish(editor)
         self.assertEqual(
@@ -70,10 +66,8 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         editor.setPalette(original)
         spin_box.ensurePolished()
 
-        self.assertEqual(
-            palette_color(editor.palette(), QPalette.ColorRole.Base)
-            != QColor("#345678"),
-            self.is_adwaita,
+        self.assertNotEqual(
+            palette_color(editor.palette(), QPalette.ColorRole.Base), QColor("#345678")
         )
         spin_box.style().unpolish(spin_box)
         self.assertEqual(
@@ -86,10 +80,7 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         combo_box.view().setMinimumWidth(37)
         combo_box.ensurePolished()
 
-        if self.is_adwaita:
-            self.assertGreaterEqual(combo_box.view().minimumWidth(), 120)
-        else:
-            self.assertEqual(combo_box.view().minimumWidth(), 37)
+        self.assertGreaterEqual(combo_box.view().minimumWidth(), 120)
         combo_box.style().unpolish(combo_box)
         self.assertEqual(combo_box.view().minimumWidth(), 37)
 
@@ -105,11 +96,10 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         calendar.layout().setSpacing(7)
         calendar.ensurePolished()
 
-        if self.is_adwaita:
-            self.assertEqual(calendar.backgroundRole(), QPalette.ColorRole.Mid)
-            self.assertTrue(calendar.autoFillBackground())
-            self.assertEqual(calendar.layout().contentsMargins(), QMargins(1, 1, 1, 1))
-            self.assertEqual(calendar.layout().spacing(), 1)
+        self.assertEqual(calendar.backgroundRole(), QPalette.ColorRole.Mid)
+        self.assertTrue(calendar.autoFillBackground())
+        self.assertEqual(calendar.layout().contentsMargins(), QMargins(1, 1, 1, 1))
+        self.assertEqual(calendar.layout().spacing(), 1)
         calendar.style().unpolish(calendar)
         self.assertEqual(calendar.backgroundRole(), QPalette.ColorRole.Dark)
         self.assertFalse(calendar.autoFillBackground())
@@ -126,9 +116,8 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         navigation.setForegroundRole(QPalette.ColorRole.BrightText)
         navigation.ensurePolished()
 
-        if self.is_adwaita:
-            self.assertEqual(navigation.backgroundRole(), QPalette.ColorRole.Base)
-            self.assertEqual(navigation.foregroundRole(), QPalette.ColorRole.Text)
+        self.assertEqual(navigation.backgroundRole(), QPalette.ColorRole.Base)
+        self.assertEqual(navigation.foregroundRole(), QPalette.ColorRole.Text)
         navigation.style().unpolish(navigation)
         self.assertEqual(navigation.backgroundRole(), QPalette.ColorRole.Dark)
         self.assertEqual(navigation.foregroundRole(), QPalette.ColorRole.BrightText)
@@ -139,10 +128,7 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         action_button.setDefaultAction(QAction("Clear", action_button))
         action_button.ensurePolished()
 
-        self.assertEqual(
-            isinstance(action_button.graphicsEffect(), QGraphicsOpacityEffect),
-            self.is_adwaita,
-        )
+        self.assertIsInstance(action_button.graphicsEffect(), QGraphicsOpacityEffect)
         action_button.style().unpolish(action_button)
         self.assertIsNone(action_button.graphicsEffect())
 
@@ -152,10 +138,7 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         focus_event = QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason)
         self.application.sendEvent(checkbox, focus_event)
 
-        self.assertEqual(
-            checkbox.property("_bigAdwaitaButtonVisualFocus") is True,
-            self.is_adwaita,
-        )
+        self.assertIs(checkbox.property("_bigAdwaitaButtonVisualFocus"), True)
         checkbox.style().unpolish(checkbox)
         self.assertIsNone(checkbox.property("_bigAdwaitaButtonVisualFocus"))
 

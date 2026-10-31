@@ -516,7 +516,6 @@ private:
     //* focus frame
     QPointer<QFocusFrame> _focusFrame;
     bool _configurationReloadPending = false;
-    bool _adwaitaModeWasEnabled = false;
 
     //* the Adwaita, compact and depth modes the widgets were last sized for
     int _sizingModes = -1;

@@ -230,7 +230,6 @@ bool WindowManager::eventFilter(QObject *object, QEvent *event)
     switch (event->type()) {
     case QEvent::MouseButtonPress:
         return mousePressEvent(object, event);
-        break;
 
     case QEvent::MouseMove:
         if (object == _target.data()
@@ -427,7 +426,6 @@ bool WindowManager::mouseMoveEvent(QObject *object, QEvent *event)
         }
 
         return true;
-
     } else {
         return false;
     }
@@ -724,7 +722,7 @@ bool WindowManager::canDrag(QWidget *widget, QWidget *child, const QPoint &posit
             }
         }
 
-    } else if ((itemView = qobject_cast<QAbstractItemView *>(widget->parentWidget()))) {
+    } else if (itemView = qobject_cast<QAbstractItemView *>(widget->parentWidget())) {
         if (widget == itemView->viewport()) {
             // QAbstractItemView
             if (itemView->frameShape() != QFrame::NoFrame) {
@@ -801,7 +799,6 @@ bool WindowManager::isDockWidgetTitle(const QWidget *widget) const
     }
     if (auto dockWidget = qobject_cast<const QDockWidget *>(widget->parent())) {
         return widget == dockWidget->titleBarWidget();
-
     } else {
         return false;
     }
