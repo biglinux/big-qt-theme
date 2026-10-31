@@ -122,10 +122,11 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         menu_bar_option = QStyleOptionMenuItem()
         menu_bar_option.initFrom(menu_bar)
         menu_bar_option.text = "File"
+        text_height = menu_bar_option.fontMetrics.height()
         menu_bar_size = style.sizeFromContents(
             QStyle.ContentsType.CT_MenuBarItem,
             menu_bar_option,
-            QSize(40, menu_bar_option.fontMetrics.height()),
+            QSize(40, text_height),
             menu_bar,
         )
 
@@ -133,11 +134,11 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             self.assertEqual(menu_item_size.height(), 28)
             self.assertEqual(menu_margins, (2, 12))
             self.assertEqual(separator_size.height(), 8)
-            self.assertEqual(menu_bar_size.height(), 18)
+            self.assertEqual(menu_bar_size.height(), text_height + 1)
         else:
             self.assertEqual(menu_item_size.height(), 32)
             self.assertEqual(menu_margins, (6, 6))
-            self.assertEqual(menu_bar_size.height(), 29)
+            self.assertEqual(menu_bar_size.height(), text_height + 2 * 6)
 
     def test_progress_bar_is_six_pixels_thick(self) -> None:
         progress_bar = QProgressBar()
@@ -290,7 +291,8 @@ class AdwaitaSurfaceTest(unittest.TestCase):
 
         selected_rect = menu.actionGeometry(selected_action)
         image = menu.grab().toImage()
-        center = image.pixelColor(selected_rect.center())
+        # The fill beside the label: the label's own pixels depend on the font.
+        center = image.pixelColor(selected_rect.right() - 6, selected_rect.center().y())
         base = image.pixelColor(selected_rect.topLeft())
         rounded_edge = image.pixelColor(
             selected_rect.left() + 9, selected_rect.top() + 1
