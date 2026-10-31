@@ -1573,9 +1573,9 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
     // scrollbars
     case PM_ScrollBarExtent:
-        return Metrics::ScrollBar_Extent;
+        return Metrics::scrollBarExtent();
     case PM_ScrollBarSliderMin:
-        return Metrics::ScrollBar_MinSliderHeight;
+        return Metrics::scrollBarMinSliderHeight();
 
     // title bar
     case PM_TitleBarHeight:
@@ -3275,11 +3275,9 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
 //_____________________________________________________________________
 void Style::configurationChanged()
 {
-    // reload
-    StyleConfigData::self()->load();
-
-    // reload configuration
-    loadConfiguration();
+    // Signals come in bursts, one for each kind of change; one reload covers them.
+    _configurationReparsePending = true;
+    scheduleConfigurationReload();
 }
 
 //_____________________________________________________________________
@@ -3342,6 +3340,10 @@ void Style::scheduleConfigurationReload()
     _configurationReloadPending = true;
     QTimer::singleShot(0, this, [this]() {
         _configurationReloadPending = false;
+        if (_configurationReparsePending) {
+            _configurationReparsePending = false;
+            StyleConfigData::self()->load();
+        }
         loadConfiguration();
     });
 }
@@ -4289,9 +4291,9 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option, SubContr
     case SC_ScrollBarGroove: {
         QRect groove(option->rect);
         if (horizontal) {
-            groove.adjust(Metrics::ScrollBar_TopBottomMargins, 0, -Metrics::ScrollBar_TopBottomMargins, 0);
+            groove.adjust(Metrics::scrollBarTopBottomMargins(), 0, -Metrics::scrollBarTopBottomMargins(), 0);
         } else {
-            groove.adjust(0, Metrics::ScrollBar_TopBottomMargins, 0, -Metrics::ScrollBar_TopBottomMargins);
+            groove.adjust(0, Metrics::scrollBarTopBottomMargins(), 0, -Metrics::scrollBarTopBottomMargins());
         }
         return groove;
     }
@@ -4313,7 +4315,7 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option, SubContr
 
         // Calculate the portion of this space that the slider should occupy
         int sliderSize = space * qreal(sliderOption->pageStep) / (sliderOption->maximum - sliderOption->minimum + sliderOption->pageStep);
-        sliderSize = qMax(sliderSize, static_cast<int>(Metrics::ScrollBar_MinSliderHeight));
+        sliderSize = qMax(sliderSize, Metrics::scrollBarMinSliderHeight());
         sliderSize = qMin(sliderSize, space);
 
         space -= sliderSize;

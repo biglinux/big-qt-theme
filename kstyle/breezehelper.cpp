@@ -1539,7 +1539,6 @@ void Helper::renderScrollBarHandle(QPainter *painter, const QRectF &rect, const 
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     const QRectF baseRect(rect);
-    // const qreal radius( 0.5 * std::min({baseRect.width(), baseRect.height(), (qreal)Metrics::ScrollBar_SliderWidth}) );
 
     qreal radius;
     if (Metrics::Frame_FrameRadius < 0.4) {
@@ -1567,7 +1566,6 @@ void Helper::renderScrollBarGroove(QPainter *painter, const QRectF &rect, const 
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     const QRectF baseRect(rect);
-    // const qreal radius( 0.5 * std::min({baseRect.width(), baseRect.height(), (qreal)Metrics::ScrollBar_SliderWidth}) );
     qreal radius;
     if (Metrics::Frame_FrameRadius < 0.4) {
         radius = 0;
