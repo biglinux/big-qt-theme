@@ -786,7 +786,6 @@ void Style::polish(QWidget *widget)
     _mdiWindowShadowFactory->registerWidget(widget);
     _shadowHelper->registerWidget(widget);
     _splitterFactory->registerWidget(widget);
-    _toolsAreaManager->registerWidget(widget);
 
     // enable mouse over effects for all necessary widgets
     if (qobject_cast<QAbstractItemView *>(widget) || qobject_cast<QAbstractSpinBox *>(widget) || qobject_cast<QCheckBox *>(widget)

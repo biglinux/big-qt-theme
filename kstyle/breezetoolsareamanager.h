@@ -35,15 +35,12 @@ private:
 
 protected:
     bool tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget);
-    void tryUnregisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget);
 
 public:
     explicit ToolsAreaManager(std::shared_ptr<Helper> helper);
     ~ToolsAreaManager();
 
     void configUpdated();
-
-    bool eventFilter(QObject *watched, QEvent *event) override;
 
     const QPalette &palette() const
     {

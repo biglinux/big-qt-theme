@@ -122,24 +122,6 @@ bool ToolsAreaManager::tryRegisterToolBar(QPointer<const QMainWindow> window, QP
     return false;
 }
 
-void ToolsAreaManager::tryUnregisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget)
-{
-    Q_ASSERT(!widget.isNull());
-
-    doTranslucency(const_cast<QMainWindow *>(window.data()), false);
-
-    QPointer<QToolBar> toolbar;
-    if (!(toolbar = qobject_cast<QToolBar *>(widget))) {
-        return;
-    }
-
-    if (window->toolBarArea(toolbar) != Qt::TopToolBarArea) {
-        widget->setProperty("breeze_has_toolsarea_palette", true);
-        widget->setPalette(window->palette());
-        removeWindowToolBar(window, toolbar);
-    }
-}
-
 void ToolsAreaManager::configUpdated()
 {
     _palette = KColorScheme::createApplicationPalette(_helper->colorSchemeConfig());
@@ -216,62 +198,6 @@ void ToolsAreaManager::becomeTransparent()
     }
 }
 
-bool ToolsAreaManager::eventFilter(QObject *watched, QEvent *event)
-{
-    Q_ASSERT(watched);
-    Q_ASSERT(event);
-
-    // As in Style::eventFilter: configuration may be gone during teardown.
-    if (!qApp || QCoreApplication::closingDown()) {
-        return false;
-    }
-
-    QPointer<QObject> parent = watched;
-    QPointer<const QMainWindow> mainWindow = nullptr;
-    while (parent != nullptr) {
-        if (qobject_cast<QMainWindow *>(parent)) {
-            mainWindow = qobject_cast<QMainWindow *>(parent);
-            break;
-        }
-        parent = parent->parent();
-    }
-
-    if (const QMainWindow *mw = qobject_cast<QMainWindow *>(watched)) {
-        QChildEvent *ev = nullptr;
-        if (event->type() == QEvent::ChildAdded || event->type() == QEvent::ChildRemoved) {
-            ev = static_cast<QChildEvent *>(event);
-
-            if (event->type() == QEvent::ChildAdded) {
-                QChildEvent *childEvent = static_cast<QChildEvent *>(event);
-                if (QMenuBar *menuBar = qobject_cast<QMenuBar *>(childEvent->child())) {
-                    menuBar->setProperty("breeze_has_toolsarea_palette", true);
-                    menuBar->setPalette(_palette);
-                }
-            }
-        } else {
-            return false;
-        }
-
-        QPointer<QToolBar> tb = qobject_cast<QToolBar *>(ev->child());
-        if (tb.isNull()) {
-            return false;
-        }
-
-        if (ev->added()) {
-            if (mw->toolBarArea(tb) == Qt::TopToolBarArea) {
-                appendIfNotAlreadyExists(mw, tb);
-            }
-        } else if (ev->removed()) {
-            removeWindowToolBar(mw, tb);
-        }
-    } else if (qobject_cast<QToolBar *>(watched)) {
-        if (!mainWindow.isNull()) {
-            tryUnregisterToolBar(mainWindow, qobject_cast<QWidget *>(watched));
-        }
-    }
-
-    return false;
-}
 
 void ToolsAreaManager::registerWidget(QWidget *widget)
 {
@@ -286,7 +212,8 @@ void ToolsAreaManager::registerWidget(QWidget *widget)
             tryRegisterToolBar(mainWindow, toolBar);
         }
 
-        if (QMenuBar *menuBar = mainWindow->menuBar()) {
+        // menuWidget(), as menuBar() would give a window without one an empty bar.
+        if (auto menuBar = qobject_cast<QMenuBar *>(mainWindow->menuWidget())) {
             menuBar->setProperty("breeze_has_toolsarea_palette", true);
             menuBar->setPalette(_palette);
         }
