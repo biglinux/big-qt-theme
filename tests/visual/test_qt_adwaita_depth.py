@@ -186,14 +186,10 @@ class AdwaitaDepthTest(unittest.TestCase):
         self.assertLess(color_distance(image.pixelColor(image.rect().center()), WINDOW), 4)
         self.assertLess(color_distance(image.pixelColor(x, image.height() - 2), WINDOW), 2)
 
-    def test_inactive_document_tab_has_quiet_surface(self) -> None:
+    def test_inactive_document_tab_lies_in_strip(self) -> None:
         image = self.render_document_tab(selected=False)
         fill = image.pixelColor(image.width() // 2, image.height() // 2)
-        if self.has_depth:
-            self.assertGreater(color_distance(fill, WINDOW), 4)
-            self.assertGreater(color_distance(fill, ACCENT), 120)
-        else:
-            self.assertLess(color_distance(fill, WINDOW), 2)
+        self.assertLess(color_distance(fill, WINDOW), 2)
 
 
 if __name__ == "__main__":
