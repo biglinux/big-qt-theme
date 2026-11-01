@@ -84,12 +84,13 @@ qreal Decoration::barHeight() const
 
 qreal Decoration::buttonCircle() const
 {
-    return std::clamp(barHeight() - 8, qreal(12), qreal(24));
+    return std::clamp(barHeight() - 4, qreal(12), qreal(m_internalSettings->buttonSize()));
 }
 
 qreal Decoration::buttonIcon() const
 {
-    return std::round(buttonCircle() * 2 / 3);
+    // The glyph stays libadwaita's 16 pixels; a larger button grows around it.
+    return std::min(qreal(16), std::round(buttonCircle() * 2 / 3));
 }
 
 int Decoration::titleBarAlpha() const
@@ -246,11 +247,15 @@ void Decoration::updateButtonsGeometry()
         b->setGeometry(QRectF(QPointF(0, 0), b->preferredSize()));
     }
     // The buttons sit in the bar above the line under it.
+    // Integrated buttons are part of the bar: side by side, against its ends.
+    const bool integrated = m_internalSettings->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
+    const qreal gap = integrated ? 0 : ButtonGap;
+    const qreal pad = integrated ? 0 : BarPad;
     for (auto group : {m_leftButtons, m_rightButtons}) {
-        group->setSpacing(ButtonGap);
+        group->setSpacing(gap);
     }
-    m_leftButtons->setPos(QPointF(BarPad, 0));
-    m_rightButtons->setPos(QPointF(size().width() - m_rightButtons->geometry().width() - BarPad, 0));
+    m_leftButtons->setPos(QPointF(pad, 0));
+    m_rightButtons->setPos(QPointF(size().width() - m_rightButtons->geometry().width() - pad, 0));
     update();
 }
 

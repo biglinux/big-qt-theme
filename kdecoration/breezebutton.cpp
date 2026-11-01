@@ -103,7 +103,11 @@ void Button::reconfigure()
         return;
     }
     const qreal height = d->barHeight();
-    const qreal width = type() == ButtonType::Spacer ? d->buttonCircle() / 2 : d->buttonCircle() + 2 * CircleMargin;
+    const bool integrated = d->internalSettings()->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
+    // An integrated button is a slot of the bar, as wide as two of its sides
+    // less a little: 36, 44 or 52 pixels for the three sizes.
+    const qreal slot = integrated ? 2 * d->internalSettings()->buttonSize() - 4 : d->buttonCircle() + 2 * CircleMargin;
+    const qreal width = type() == ButtonType::Spacer ? d->buttonCircle() / 2 : slot;
     m_preferredSize = QSizeF(width, height);
     m_animation->setDuration(d->animationsDuration());
 }
@@ -149,7 +153,29 @@ void Button::paint(QPainter *painter, const QRectF &repaintRegion)
     fill.setAlphaF(ink.alphaF() * tint);
     painter->setPen(Qt::NoPen);
     painter->setBrush(fill);
-    painter->drawEllipse(circleRect);
+    switch (d->internalSettings()->buttonShape()) {
+    case InternalSettings::EnumButtonShape::ShapeSquare:
+        painter->drawRoundedRect(circleRect, circle / 4, circle / 4);
+        break;
+    case InternalSettings::EnumButtonShape::ShapeIntegrated:
+        // Nothing at rest; under the pointer the whole slot, top to bottom.
+        if (isPressed() || toggledOn || m_hover > 0) {
+            fill.setAlphaF(fill.alphaF() * (isPressed() || toggledOn ? 1.0 : m_hover));
+            painter->setBrush(fill);
+            painter->drawRect(box);
+        }
+        break;
+    case InternalSettings::EnumButtonShape::ShapeIcon:
+        // The glyph alone at rest; the shape shows under the pointer.
+        if (isPressed() || toggledOn || m_hover > 0) {
+            fill.setAlphaF(fill.alphaF() * (isPressed() || toggledOn ? 1.0 : m_hover));
+            painter->setBrush(fill);
+            painter->drawRoundedRect(circleRect, circle / 4, circle / 4);
+        }
+        break;
+    default:
+        painter->drawEllipse(circleRect);
+    }
 
     const qreal iconSize = d->buttonIcon();
     const QRectF iconRect(box.center() - QPointF(iconSize / 2, iconSize / 2), QSizeF(iconSize, iconSize));

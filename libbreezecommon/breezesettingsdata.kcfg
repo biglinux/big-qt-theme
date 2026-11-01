@@ -20,6 +20,26 @@
        <max>24.0</max>
     </entry>
 
+    <!-- The minimise, maximise and close buttons, as BigStyle sets them for
+         GTK: a circle, a rounded square, or the glyph alone with its shape
+         shown under the pointer, or laid into the bar at its full height; and their
+         side in pixels. -->
+    <entry name="ButtonShape" type="Enum">
+      <choices>
+          <choice name="ShapeCircle" value="circle" />
+          <choice name="ShapeSquare" value="square" />
+          <choice name="ShapeIcon" value="icon" />
+          <choice name="ShapeIntegrated" value="integrated" />
+      </choices>
+      <default>ShapeCircle</default>
+    </entry>
+
+    <entry name="ButtonSize" type="Int">
+       <default>24</default>
+       <min>16</min>
+       <max>32</max>
+    </entry>
+
   </group>
 
   <group name="TitleBarOpacity">
