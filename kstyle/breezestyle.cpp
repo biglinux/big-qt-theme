@@ -23,6 +23,7 @@
 #include "breezewindowshadows.h"
 #include "windowbuttonglyph.h"
 
+#include <KColorScheme>
 #include <KColorUtils>
 #include <KIconLoader>
 #include <KWindowEffects>
@@ -57,6 +58,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollBar>
@@ -80,6 +82,9 @@
 
 #if HAVE_QTDBUS
 #include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDBusVariant>
 #endif
 
@@ -93,10 +98,11 @@ constexpr auto HighlightColor = QPalette::Highlight;
 constexpr auto CalendarViewObjectName = "qt_calendar_calendarview";
 
 // Secondary text: BigStyle derives the weight that keeps it at 4.5:1 on every
-// plane it is read on.
+// plane it is read on; high contrast raises it to libadwaita's.
 qreal dimmedOpacity()
 {
-    return Big::StyleConfigData::dimOpacity() / 100.0;
+    const qreal opacity = Big::StyleConfigData::dimOpacity() / 100.0;
+    return Big::AdwaitaMetrics::highContrast() ? std::max(opacity, Big::AdwaitaMetrics::HighContrastDimOpacity) : opacity;
 }
 constexpr auto CalendarNavigationObjectName = "qt_calendar_navigationbar";
 constexpr auto CalendarBackgroundRoleProperty = "_bigCalendarNavigationBackgroundRole";
@@ -930,13 +936,30 @@ Style::Style()
                  this,
                  SLOT(configurationChanged()));
 
-    // Window buttons draw the icon theme's symbolic icons.
+    // Window buttons draw the icon theme's symbolic icons, and the colours
+    // follow high contrast.
     dbus.connect(QString(),
                  QStringLiteral("/org/freedesktop/portal/desktop"),
                  QStringLiteral("org.freedesktop.portal.Settings"),
                  QStringLiteral("SettingChanged"),
                  this,
                  SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
+
+    // Asked without waiting, so a program starts in stock contrast and turns
+    // to high contrast as soon as the portal answers.
+    auto contrast = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
+                                                   QStringLiteral("/org/freedesktop/portal/desktop"),
+                                                   QStringLiteral("org.freedesktop.portal.Settings"),
+                                                   QStringLiteral("ReadOne"));
+    contrast << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("contrast");
+    auto watcher = new QDBusPendingCallWatcher(dbus.asyncCall(contrast), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QDBusVariant> reply = *call;
+        if (!reply.isError()) {
+            setHighContrast(reply.value().variant().toUInt() == 1);
+        }
+    });
 #endif
 
     // The configuration reaches into the application, which a style made
@@ -948,13 +971,44 @@ Style::Style()
 
 #if HAVE_QTDBUS
 //______________________________________________________________
-void Style::portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &)
+void Style::portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &value)
 {
     if (group == QLatin1String("org.gnome.desktop.interface") && key == QLatin1String("icon-theme")) {
         scheduleConfigurationReload();
+    } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("contrast")) {
+        setHighContrast(value.variant().toUInt() == 1);
     }
 }
 #endif
+
+//______________________________________________________________
+void Style::setHighContrast(bool on)
+{
+    if (AdwaitaMetrics::highContrastCache() == on) {
+        return;
+    }
+    AdwaitaMetrics::highContrastCache() = on;
+    scheduleConfigurationReload();
+}
+
+//______________________________________________________________
+void Style::applyContrastPalette()
+{
+    // A palette set here replaces the platform theme's; turning high contrast
+    // off hands the application back to it, or to the scheme it chose itself.
+    const QString scheme = _renderer->contrastSchemePath();
+    if (!scheme.isEmpty()) {
+        _contrastPaletteSet = true;
+        const QPalette palette = KColorScheme::createApplicationPalette(KSharedConfig::openConfig(scheme, KConfig::SimpleConfig));
+        if (qApp->palette() != palette) {
+            qApp->setPalette(palette);
+        }
+    } else if (_contrastPaletteSet) {
+        _contrastPaletteSet = false;
+        const QString own = qApp->property("KDE_COLOR_SCHEME_PATH").toString();
+        qApp->setPalette(own.isEmpty() ? QPalette() : KColorScheme::createApplicationPalette(KSharedConfig::openConfig(own)));
+    }
+}
 
 //______________________________________________________________
 Style::~Style()
@@ -1625,6 +1679,8 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
     switch (metric) {
     case PM_MenuHMargin:
         return AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactMenuMargin : AdwaitaMetrics::MenuMargin;
+    case PM_TextCursorWidth:
+        return AdwaitaMetrics::highContrast() ? AdwaitaMetrics::HighContrastCaretWidth : ParentStyleClass::pixelMetric(metric, option, widget);
     case PM_MenuVMargin:
         return AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactMenuVerticalMargin : AdwaitaMetrics::MenuMargin;
 
@@ -3620,6 +3676,7 @@ void Style::loadConfiguration()
 {
     _configurationLoaded = true;
     _renderer->loadConfig();
+    applyContrastPalette();
 
     for (QWidget *widget : qApp->allWidgets()) {
         const QVariant originalSelectionPalette = widget->property(TextSelectionPaletteProperty);
@@ -3723,6 +3780,18 @@ void Style::loadConfiguration()
         }
     }
     _sizingModes = sizingModes;
+
+    // A text field reads its caret width on a style change, and only there;
+    // other widgets are left alone, since the event hides a focus frame.
+    if (_caretContrast != -1 && _caretContrast != int(AdwaitaMetrics::highContrast())) {
+        for (QWidget *widget : qApp->allWidgets()) {
+            if (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTextEdit *>(widget) || qobject_cast<QPlainTextEdit *>(widget)) {
+                QEvent styleChange(QEvent::StyleChange);
+                QCoreApplication::sendEvent(widget, &styleChange);
+            }
+        }
+    }
+    _caretContrast = AdwaitaMetrics::highContrast();
 }
 
 //___________________________________________________________________________________________________________________
@@ -5481,6 +5550,8 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     QPen outline(Qt::NoPen);
     if (focusProgress > 0) {
         outline = QPen(_renderer->alphaColor(_renderer->focusColor(palette), focusProgress), AdwaitaMetrics::FocusOutlineWidth);
+    } else if (AdwaitaMetrics::highContrast()) {
+        outline = QPen(KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::highContrastEdge()), PenWidth::Frame);
     }
     _renderer->renderEntryFrame(painter, QRectF(rect), surface, background, outline, enabled);
     return true;

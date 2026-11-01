@@ -32,6 +32,7 @@
 #include <QMenuBar>
 #include <QPainter>
 #include <QPixmapCache>
+#include <QStandardPaths>
 #include <QStyleOption>
 #include <QTreeView>
 #include <QWindow>
@@ -73,6 +74,15 @@ KSharedConfigPtr Renderer::colorSchemeConfig() const
     return _colorSchemeConfig;
 }
 
+QString Renderer::contrastSchemePath() const
+{
+    const QString name = StyleConfigData::highContrastColorScheme();
+    if (!AdwaitaMetrics::highContrast() || name.isEmpty()) {
+        return QString();
+    }
+    return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/%1.colors").arg(name));
+}
+
 //____________________________________________________________________
 void Renderer::loadConfig()
 {
@@ -81,20 +91,21 @@ void Renderer::loadConfig()
     AdwaitaMetrics::refreshConfigurationCache();
     ++_cacheGeneration;
 
-    _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor);
-    _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor);
-    _buttonFocusBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::FocusColor);
-    _viewNeutralTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NeutralText);
-
     _config->reparseConfiguration();
     _decorationConfig->load();
 
-    const QString colorSchemePath = qApp->property("KDE_COLOR_SCHEME_PATH").toString();
+    const QString contrastScheme = contrastSchemePath();
+    const QString colorSchemePath = contrastScheme.isEmpty() ? qApp->property("KDE_COLOR_SCHEME_PATH").toString() : contrastScheme;
     if (colorSchemePath.isEmpty() || colorSchemePath == QStringLiteral("kdeglobals")) {
         _colorSchemeConfig = KSharedConfig::openConfig();
     } else {
         _colorSchemeConfig = KSharedConfig::openConfig(colorSchemePath, KConfig::SimpleConfig);
     }
+
+    _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor, _colorSchemeConfig);
+    _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor, _colorSchemeConfig);
+    _buttonFocusBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::FocusColor, _colorSchemeConfig);
+    _viewNeutralTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NeutralText, _colorSchemeConfig);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     _contrastBias = KColorScheme::frameContrast();
 #else
@@ -590,7 +601,8 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const bool raisedFace = !flat && AdwaitaMetrics::functionalDepthEnabled();
     // A moulded face is its plane, shaped by its shadows alone. A toolbar's
     // keeps no face of its own, so the bar's light shows through it.
-    const bool moulded = AdwaitaMetrics::mouldedDepth();
+    // Under high contrast the relief steps aside for the ring, as in GTK.
+    const bool moulded = AdwaitaMetrics::mouldedDepth() && !AdwaitaMetrics::highContrast();
     const AdwaitaMetrics::Mould mould = AdwaitaMetrics::mould(toolBarButton);
     const QColor faceColor = moulded && !opaqueSemanticButton ? parentSurface : buttonColor;
     painter->save();
@@ -635,10 +647,16 @@ void Renderer::renderButtonFrame(QPainter *painter,
         penBrush = alphaColor(focusColor(activePalette), focusProgress);
     }
 
-    const bool depth = AdwaitaMetrics::functionalDepthEnabled();
+    const bool depth = AdwaitaMetrics::functionalDepthEnabled() && !AdwaitaMetrics::highContrast();
     if (!flat && focusProgress <= 0) {
-        // Under depth the ring is part of the relief.
-        penBrush = depth || tonal ? QBrush(Qt::NoBrush) : QBrush(alphaColor(buttonTextColor, AdwaitaMetrics::ButtonBorderAlpha));
+        // Under depth the ring is part of the relief. Under high contrast
+        // every button wears one, opaque in the weight BigStyle measured
+        // against the plane, whatever face it lies on.
+        if (AdwaitaMetrics::highContrast()) {
+            penBrush = KColorUtils::mix(parentSurface, buttonTextColor, AdwaitaMetrics::highContrastEdge());
+        } else {
+            penBrush = depth || tonal ? QBrush(Qt::NoBrush) : QBrush(alphaColor(buttonTextColor, AdwaitaMetrics::ButtonBorderAlpha));
+        }
     }
 
     const qreal roundRadius = std::max(rect.width(), rect.height()) / 2;
@@ -1288,7 +1306,7 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
         auto trough = palette.color(QPalette::WindowText);
         trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
                              : mouseOver ? AdwaitaMetrics::TroughHoverOverlayAlpha
-                                         : AdwaitaMetrics::TroughOverlayAlpha);
+                                         : AdwaitaMetrics::edgeAlpha(AdwaitaMetrics::TroughOverlayAlpha));
         penBrush = trough;
     }
     painter->setPen(sunken && state == CheckOff ? Qt::NoPen : QPen(penBrush, 2));
@@ -1460,7 +1478,7 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         auto trough = palette.color(QPalette::WindowText);
         trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
                              : mouseOver ? AdwaitaMetrics::TroughHoverOverlayAlpha
-                                         : AdwaitaMetrics::TroughOverlayAlpha);
+                                         : AdwaitaMetrics::edgeAlpha(AdwaitaMetrics::TroughOverlayAlpha));
         penBrush = trough;
     }
     painter->setPen(sunken && state == RadioOff ? Qt::NoPen : QPen(penBrush, 2));

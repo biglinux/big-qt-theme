@@ -16,6 +16,8 @@
 #include <QSize>
 #include <QtGlobal>
 
+#include <algorithm>
+
 namespace Big
 {
 
@@ -64,6 +66,10 @@ static constexpr qreal SpinButtonSeparatorAlpha = 0.10;
 static constexpr int FocusOutlineWidth = 2;
 static constexpr qreal ButtonFillMix = 0.10;
 static constexpr qreal ButtonBorderAlpha = 0.08;
+//* Under high contrast, libadwaita's weights: secondary text at nine tenths
+//* and a caret twice the stock width; edges take BigStyle's weight.
+static constexpr qreal HighContrastDimOpacity = 0.9;
+static constexpr int HighContrastCaretWidth = 2;
 static constexpr qreal CardBorderAlpha = 0.08;
 static constexpr qreal ButtonHoverMix = 0.15;
 static constexpr qreal ButtonPressedMix = 0.30;
@@ -183,6 +189,13 @@ inline bool &tonalButtonsCache()
     return value;
 }
 
+//* High contrast as the settings portal reports it, which the style follows.
+inline bool &highContrastCache()
+{
+    static bool value = false;
+    return value;
+}
+
 //* The elevated relief, opacities in 0-1.
 struct DepthRecipe {
     bool edgeLit = false;
@@ -243,6 +256,12 @@ inline qreal &windowOpacityCache()
     return value;
 }
 
+inline qreal &highContrastEdgeCache()
+{
+    static qreal value = 0.5;
+    return value;
+}
+
 inline void refreshConfigurationCache()
 {
     adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
@@ -282,6 +301,7 @@ inline void refreshConfigurationCache()
     };
     frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
     windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
+    highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
 }
 
 inline bool isAdwaitaCompactMode()
@@ -307,6 +327,23 @@ inline bool tonalButtons()
 inline bool mouldedDepth()
 {
     return depthCache() && depthRecipeCache().moulded;
+}
+
+inline bool highContrast()
+{
+    return highContrastCache();
+}
+
+//* The weight of the text colour BigStyle finds clears 3:1 on every plane.
+inline qreal highContrastEdge()
+{
+    return highContrastEdgeCache();
+}
+
+//* The weight of an identifying edge, raised to that under high contrast.
+inline qreal edgeAlpha(qreal stock)
+{
+    return highContrastCache() ? std::max(stock, highContrastEdgeCache()) : stock;
 }
 
 //* A moulded control's casts: how far each falls from the face and how soft it is.

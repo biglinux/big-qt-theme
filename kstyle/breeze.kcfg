@@ -224,6 +224,18 @@
       <max>100</max>
     </entry>
 
+    <entry name="HighContrastColorScheme" type="String">
+      <label>Colour scheme in color-schemes taken while the settings portal reports high contrast; empty keeps the desktop's</label>
+      <default></default>
+    </entry>
+
+    <entry name="HighContrastEdgeAlpha" type="Int">
+      <label>Weight of the text colour, in percent, that control edges are drawn in under high contrast</label>
+      <default>50</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
     <entry name="DimOpacity" type="Int">
       <label>Weight of secondary text over its plane, in percent</label>
       <default>55</default>

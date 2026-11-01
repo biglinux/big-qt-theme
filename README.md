@@ -11,6 +11,12 @@ sessions that run KWin.
 BigStyle writes the settings to `~/.config/big-qt-themerc`; neither part has a
 settings page of its own.
 
+High contrast follows the settings portal's `org.freedesktop.appearance
+contrast`: the style lays the colour scheme `HighContrastColorScheme` names over
+the program, sets the relief aside, rings controls in `HighContrastEdgeAlpha`
+of the text colour and widens the caret; turning it off hands the program back
+its own palette.
+
 ## Origin
 
 The code descends from [Klassy](https://github.com/paulmcauley/klassy) by Paul A

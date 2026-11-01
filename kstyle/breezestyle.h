@@ -176,6 +176,11 @@ protected:
     }
 
 private:
+    //* follow the portal's contrast
+    void setHighContrast(bool on);
+    //* lay the high-contrast scheme over the application, or take it off
+    void applyContrastPalette();
+
     //* load configuration
     void loadConfiguration();
     void scheduleConfigurationReload();
@@ -468,9 +473,13 @@ private:
     bool _configurationReloadPending = false;
     bool _configurationReparsePending = false;
     bool _configurationLoaded = false;
+    //* whether the application's palette is the high-contrast one this style set
+    bool _contrastPaletteSet = false;
 
     //* the compact and depth modes the widgets were last sized for
     int _sizingModes = -1;
+    //* the contrast text fields last took their caret width for
+    int _caretContrast = -1;
 
     std::shared_ptr<Renderer> _renderer;
 

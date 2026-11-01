@@ -92,6 +92,9 @@ public:
 
     KSharedConfigPtr colorSchemeConfig() const;
 
+    //* The scheme BigStyle writes for high contrast while it is on and written; empty otherwise.
+    QString contrastSchemePath() const;
+
     //* add alpha channel multiplier to color
     QColor alphaColor(QColor color, qreal alpha) const;
 
