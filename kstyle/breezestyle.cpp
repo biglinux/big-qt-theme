@@ -3403,7 +3403,7 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
     }
 
     if (_renderer->decorationConfig()->applyOpacityToHeader() && color.color().alpha() < 255) {
-        if ((w->isMaximized() || w->isFullScreen()) && _renderer->decorationConfig()->opaqueMaximizedTitleBars()) {
+        if ((w->isMaximized() || w->isFullScreen()) && _renderer->decorationConfig()->opaqueMaximizedTitleBars() && AdwaitaMetrics::windowOpacity() >= 1.0) {
             QColor colorWithoutAlpha = color.color();
             colorWithoutAlpha.setAlpha(255);
             color.setColor(colorWithoutAlpha);

@@ -74,11 +74,17 @@ def main() -> int:
             "LayoutRadius=9\n"
             "LayoutInnerRadius=4\n"
             "LayoutCast=0\n"
-            f"{BUTTON_LOOKS[arguments.buttons]}",
+            f"{BUTTON_LOOKS[arguments.buttons]}"
+            # BigStyle gives the bars the window's opacity.
+            "[TitleBarOpacity]\n"
+            f"TitleBarOpacityActive={60 if translucent else 100}\n"
+            f"TitleBarOpacityInactive={60 if translucent else 100}\n",
             encoding="utf-8",
         )
+        # A header colour gives the menu and tool bars a plane of their own.
+        header = "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
         (config_root / "kdeglobals").write_text(
-            "[KDE]\nShowIconsOnPushButtons=false\n",
+            f"[KDE]\nShowIconsOnPushButtons=false\n{header}",
             encoding="utf-8",
         )
 

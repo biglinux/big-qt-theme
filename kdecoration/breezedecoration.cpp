@@ -95,7 +95,9 @@ qreal Decoration::buttonIcon() const
 
 int Decoration::titleBarAlpha() const
 {
-    if (isMaximized() && m_internalSettings->opaqueMaximizedTitleBars()) {
+    // A maximised window drawn opaque wears an opaque bar; one that shows the
+    // desktop shows it through its bar too.
+    if (isMaximized() && m_internalSettings->opaqueMaximizedTitleBars() && m_internalSettings->windowOpacity() >= 100) {
         return 255;
     }
     const int percent = window()->isActive() ? m_internalSettings->titleBarOpacityActive() : m_internalSettings->titleBarOpacityInactive();

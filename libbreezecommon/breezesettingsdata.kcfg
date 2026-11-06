@@ -57,7 +57,7 @@
        <max>100</max>
     </entry>
 
-    <!-- opaque maximized titlebars -->
+    <!-- Opaque bars on a maximised window the style draws opaque -->
     <entry name="OpaqueMaximizedTitleBars" type = "Bool">
         <default>true</default>
     </entry>
@@ -72,6 +72,16 @@
         <default>true</default>
     </entry>
 
+  </group>
+
+  <!-- The style's window opacity, in percent: a maximised window keeps an
+       opaque bar only when the window under it is drawn opaque. -->
+  <group name="Style">
+    <entry name="WindowOpacity" type="Int">
+      <default>100</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
   </group>
 
   <group name="ShadowStyle">

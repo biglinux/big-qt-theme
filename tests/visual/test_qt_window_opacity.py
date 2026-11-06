@@ -38,6 +38,19 @@ class WindowOpacityTest(unittest.TestCase):
 
         self.assertEqual(alpha, 153 if self.translucent else 255)
 
+    def test_maximised_bars_keep_window_opacity(self) -> None:
+        window = QMainWindow()
+        window.menuBar().addMenu("File")
+        window.addToolBar("Tools").addAction("New")
+        window.resize(200, 120)
+        window.showMaximized()
+        self.application.processEvents()
+
+        alpha = window.grab().toImage().pixelColor(100, 5).alpha()
+
+        self.assertEqual(alpha, 153 if self.translucent else 255)
+        window.close()
+
     def test_sidebar_shows_its_own_opacity(self) -> None:
         window = QMainWindow()
         side_panel = KFilePlacesView()
