@@ -584,6 +584,57 @@ bool isTranslucentContentView(const QAbstractScrollArea *scrollArea)
             || qobject_cast<const QAbstractItemView *>(scrollArea));
 }
 
+//* WCAG contrast between two opaque colours.
+qreal contrastRatio(const QColor &first, const QColor &second)
+{
+    const auto luminance = [](const QColor &color) {
+        const auto channel = [](qreal value) {
+            return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(color.redF()) + 0.7152 * channel(color.greenF()) + 0.0722 * channel(color.blueF());
+    };
+    const qreal a = luminance(first);
+    const qreal b = luminance(second);
+    return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+}
+
+//* KIO draws the Places section titles in 60 % WindowText over 40 % Window
+//* (KFilePlacesViewDelegate::drawSectionHeader). This is the Window that turns
+//* that mix into secondary text: the dim weight over the sidebar, raised until
+//* it reads at 4.5:1 there, on a translucent sidebar both where the desktop
+//* behind is white and where it is black.
+QColor placesSectionTitleWindow(const QColor &text, const QColor &window)
+{
+    QColor plane = Big::StyleConfigData::sidebarBackground();
+    if (plane.alpha() == 0) {
+        plane = window;
+        plane.setAlphaF(Big::AdwaitaMetrics::windowOpacity());
+    } else if (Big::AdwaitaMetrics::windowOpacity() >= 1.0) {
+        plane = KColorUtils::overlayColors(window, plane);
+    }
+    const QList<QColor> backgrounds =
+        plane.alpha() == 255 ? QList<QColor>{plane} : QList<QColor>{KColorUtils::overlayColors(Qt::white, plane), KColorUtils::overlayColors(Qt::black, plane)};
+    plane.setAlpha(255);
+
+    const auto channel = [](int ink, int text) {
+        return std::clamp(int(std::lround((ink * 100 - text * 60) / 40.0)), 0, 255);
+    };
+    for (int percent = qRound(dimmedOpacity() * 100); percent < 100; ++percent) {
+        const QColor ink = KColorUtils::mix(plane, text, percent / 100.0);
+        const QColor base(channel(ink.red(), text.red()), channel(ink.green(), text.green()), channel(ink.blue(), text.blue()));
+        // The pen as KIO computes it, in integers.
+        const QColor title((text.red() * 60 + base.red() * 40) / 100,
+                           (text.green() * 60 + base.green() * 40) / 100,
+                           (text.blue() * 60 + base.blue() * 40) / 100);
+        if (std::all_of(backgrounds.cbegin(), backgrounds.cend(), [&title](const QColor &background) {
+                return contrastRatio(title, background) >= 4.5;
+            })) {
+            return base;
+        }
+    }
+    return text;
+}
+
 //* A navigation sidebar docked in a main window is a card of the floating and
 //* layers layouts.
 bool isLayoutSidebar(const QWidget *widget)
@@ -1382,6 +1433,13 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         QPalette palette = originalPalette.value<QPalette>();
         for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
             palette.setColor(group, QPalette::HighlightedText, palette.color(QPalette::Active, QPalette::WindowText));
+        }
+        if (isKFilePlacesView) {
+            for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
+                palette.setColor(group,
+                                 QPalette::Window,
+                                 BigPrivate::placesSectionTitleWindow(palette.color(group, QPalette::WindowText), palette.color(group, QPalette::Window)));
+            }
         }
         BigPrivate::setStylePalette(scrollArea, palette);
     }

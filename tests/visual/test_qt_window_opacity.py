@@ -9,7 +9,7 @@ import os
 import unittest
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication, QDialog, QListWidget, QMainWindow
 
 
@@ -52,6 +52,41 @@ class WindowOpacityTest(unittest.TestCase):
 
         expected = QColor(200, 210, 230, 204 if self.translucent else 255)
         self.assertEqual(fill.alpha(), expected.alpha())
+
+    def test_places_section_titles_read_on_any_desktop(self) -> None:
+        window = QMainWindow()
+        side_panel = KFilePlacesView()
+        window.setCentralWidget(side_panel)
+        window.ensurePolished()
+        side_panel.ensurePolished()
+        palette = side_panel.palette()
+
+        sidebar = (200, 210, 230)
+        alpha = 0.8 if self.translucent else 1.0
+        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
+            text = palette.color(group, QPalette.ColorRole.WindowText)
+            window_color = palette.color(group, QPalette.ColorRole.Window)
+            # KFilePlacesViewDelegate::mixedColor(WindowText, Window, 60).
+            title = tuple(
+                (t * 60 + w * 40) // 100
+                for t, w in zip(text.getRgb()[:3], window_color.getRgb()[:3])
+            )
+            for desktop in ((0, 0, 0), (255, 255, 255)):
+                background = tuple(alpha * s + (1 - alpha) * d for s, d in zip(sidebar, desktop))
+                self.assertGreaterEqual(contrast(title, background), 4.5, (group, desktop))
+
+
+def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
+    """WCAG 2 contrast ratio of two sRGB colours given in 0-255."""
+
+    def luminance(rgb: tuple[float, ...]) -> float:
+        linear = [
+            v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255 for c in rgb)
+        ]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    low, high = sorted((luminance(first), luminance(second)))
+    return (high + 0.05) / (low + 0.05)
 
 
 if __name__ == "__main__":
