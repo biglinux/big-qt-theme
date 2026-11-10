@@ -324,6 +324,13 @@ inline bool tonalButtons()
     return tonalButtonsCache();
 }
 
+//* Every finish but flat gives a control the room a raised one takes: its
+//* height, and the margins its face keeps inside it.
+inline bool raisedRoom()
+{
+    return depthCache() || tonalButtonsCache();
+}
+
 inline bool mouldedDepth()
 {
     return depthCache() && depthRecipeCache().moulded;

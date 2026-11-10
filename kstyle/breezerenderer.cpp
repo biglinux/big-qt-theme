@@ -570,7 +570,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     QBrush bgBrush;
     QBrush penBrush;
 
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
+    if (AdwaitaMetrics::raisedRoom()) {
         shadowedRect = rect.marginsRemoved(AdwaitaMetrics::depthRoom(!flat || toolBarButton, toolBarButton));
     }
     if (linkedLeft) {

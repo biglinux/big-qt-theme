@@ -133,6 +133,18 @@ class ButtonLooksTest(unittest.TestCase):
         rest = self.tool_button(self.rest_action).geometry().translated(self.toolbar.pos())
         self.assertEqual(self.pixel(rest.left() + 3, rest.center().y()), BUTTON)
 
+    def test_tonal_takes_raised_room(self) -> None:
+        self.require("tonal")
+        self.assertEqual(self.button.height(), DEPTH_BUTTON_HEIGHT)
+        self.assertEqual(self.tool_button(self.rest_action).height(), DEPTH_BUTTON_HEIGHT)
+        geometry = self.button.geometry()
+        x = geometry.center().x()
+        # The face keeps a raised one's margins: two pixels above, five below.
+        self.assertEqual(self.pixel(x, geometry.top() + 1), WINDOW)
+        self.assertEqual(self.pixel(x, geometry.top() + 4), BUTTON)
+        self.assertEqual(self.pixel(x, geometry.bottom() - 3), WINDOW)
+        self.assertEqual(self.pixel(x, geometry.bottom() - 7), BUTTON)
+
     def test_moulded_face_is_plane(self) -> None:
         self.require("moulded")
         self.assertEqual(self.face_pixel(self.button), WINDOW)

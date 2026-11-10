@@ -3824,8 +3824,7 @@ void Style::loadConfiguration()
 
     // These modes change control sizes, and the layout the frames of its cards,
     // which a widget asks for again only on a style change.
-    const int sizingModes =
-        (AdwaitaMetrics::isAdwaitaCompactMode() ? 1 : 0) | (AdwaitaMetrics::functionalDepthEnabled() ? 2 : 0) | (StyleConfigData::layout() << 2);
+    const int sizingModes = (AdwaitaMetrics::isAdwaitaCompactMode() ? 1 : 0) | (AdwaitaMetrics::raisedRoom() ? 2 : 0) | (StyleConfigData::layout() << 2);
     if (_sizingModes != -1 && sizingModes != _sizingModes) {
         for (QWidget *widget : qApp->allWidgets()) {
             QEvent styleChange(QEvent::StyleChange);
@@ -3856,7 +3855,7 @@ void Style::loadConfiguration()
 QRect Style::pushButtonContentsRect(const QStyleOption *option, const QWidget *) const
 {
     auto rect = insideMargin(option->rect, Metrics::Frame_FrameWidth);
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
+    if (AdwaitaMetrics::raisedRoom()) {
         const auto buttonOption = qstyleoption_cast<const QStyleOptionButton *>(option);
         const bool flat = buttonOption && (buttonOption->features & QStyleOptionButton::Flat);
         rect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat));
@@ -4931,7 +4930,7 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
     size.rwidth() += Metrics::Button_ItemSpacing;
 
     size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight));
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
+    if (AdwaitaMetrics::raisedRoom()) {
         size += AdwaitaMetrics::depthRoomGrowth(comboBoxOption->frame && !comboBoxOption->editable);
     }
     return size;
@@ -5126,9 +5125,9 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
 
     // finally add frame margins
     size = expandSize(size, Metrics::Frame_FrameWidth);
-    const int minimumHeight = AdwaitaMetrics::functionalDepthEnabled() ? AdwaitaMetrics::DepthButtonHeight : AdwaitaMetrics::ControlHeight;
+    const int minimumHeight = AdwaitaMetrics::raisedRoom() ? AdwaitaMetrics::DepthButtonHeight : AdwaitaMetrics::ControlHeight;
     size.setHeight(qMax(size.height(), minimumHeight));
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
+    if (AdwaitaMetrics::raisedRoom()) {
         size += AdwaitaMetrics::depthRoomGrowth(!(buttonOption->features & QStyleOptionButton::Flat));
     }
     return size;
@@ -5163,15 +5162,15 @@ QSize Style::toolButtonSizeFromContents(const QStyleOption *option, const QSize 
     size = expandSize(size, marginWidth, marginHeight);
 
     if (!isDolphinStatusBarSpaceButton) {
-        const int extent = isCompactToolBarButton      ? AdwaitaMetrics::CompactToolButtonExtent
-            : AdwaitaMetrics::functionalDepthEnabled() ? AdwaitaMetrics::DepthButtonHeight
-                                                       : AdwaitaMetrics::ToolButtonExtent;
+        const int extent = isCompactToolBarButton ? AdwaitaMetrics::CompactToolButtonExtent
+            : AdwaitaMetrics::raisedRoom()        ? AdwaitaMetrics::DepthButtonHeight
+                                                  : AdwaitaMetrics::ToolButtonExtent;
         size.setHeight(qMax(size.height(), extent));
         if (toolButtonOption->toolButtonStyle == Qt::ToolButtonIconOnly) {
             size.setWidth(qMax(size.width(), extent));
         }
     }
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
+    if (AdwaitaMetrics::raisedRoom()) {
         size += AdwaitaMetrics::depthRoomGrowth(!autoRaise);
     }
 
@@ -7029,7 +7028,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
 
     // contents
     auto contentsRect(rect);
-    if (AdwaitaMetrics::functionalDepthEnabled()) {
+    if (AdwaitaMetrics::raisedRoom()) {
         contentsRect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat || toolBarButton));
     }
 
@@ -7275,7 +7274,7 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
 
     if (const auto cb = qstyleoption_cast<const QStyleOptionComboBox *>(option)) {
         auto editRect = proxy()->subControlRect(CC_ComboBox, cb, SC_ComboBoxEditField, widget);
-        if (AdwaitaMetrics::functionalDepthEnabled()) {
+        if (AdwaitaMetrics::raisedRoom()) {
             editRect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat && !cb->editable));
         }
         painter->save();

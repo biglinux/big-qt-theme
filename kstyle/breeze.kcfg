@@ -24,7 +24,8 @@
     </entry>
 
     <!-- Without relief, a button's face is the palette's opaque button colour
-         and a checked one the selection's, instead of a text overlay. -->
+         and a checked one the selection's, instead of a text overlay. Controls
+         keep the size and margins relief gives them. -->
     <entry name="ButtonTonal" type="Bool">
       <default>false</default>
     </entry>
