@@ -134,13 +134,6 @@ void Renderer::loadConfig()
     Metrics::CheckBox_Radius = AdwaitaMetrics::checkBoxRadius();
 }
 
-QColor transparentize(const QColor &color, qreal amount)
-{
-    auto clone = color;
-    clone.setAlphaF(amount);
-    return clone;
-}
-
 //____________________________________________________________________
 QColor Renderer::frameOutlineColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
 {
@@ -1693,7 +1686,9 @@ void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, co
 
     // content
     if (fg.isValid()) {
-        painter->setPen(QPen(transparentize(fg, frameIntensityBias()), PenWidth::Frame));
+        QColor outline(fg);
+        outline.setAlphaF(frameIntensityBias());
+        painter->setPen(QPen(outline, PenWidth::Frame));
         painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
         painter->drawRoundedRect(baseRect, radius, radius);
     }

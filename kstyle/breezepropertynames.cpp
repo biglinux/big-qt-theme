@@ -17,11 +17,9 @@ const char PropertyNames::sidePanelView[] = "_kde_side_panel_view";
 const char PropertyNames::toolButtonAlignment[] = "_kde_toolButton_alignment";
 const char PropertyNames::alteredBackground[] = "_breeze_altered_background";
 const char PropertyNames::highlightNeutral[] = "_kde_highlight_neutral";
-const char PropertyNames::noSeparator[] = "_breeze_no_separator";
 const char PropertyNames::isTopMenu[] = "_breeze_menu_is_top";
 const char PropertyNames::menuSeamlessEdges[] = "_breeze_menu_seamless_edges";
 const char PropertyNames::bordersSides[] = "_breeze_borders_sides";
 const char PropertyNames::forceFrame[] = "_breeze_force_frame";
-const char PropertyNames::statusBarSeparator[] = "_breeze_statusbar_separator";
 const char PropertyNames::roundButton[] = "_kde_round_button";
 }

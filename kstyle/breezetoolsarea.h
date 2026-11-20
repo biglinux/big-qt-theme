@@ -26,12 +26,9 @@ private:
     bool _colorSchemeHasHeaderColor;
     bool _translucent = false;
 
-    void recreateConfigWatcher(const QString &path);
     void appendIfNotAlreadyExists(const QMainWindow *window, const QPointer<QToolBar> &toolBar);
     void removeWindowToolBar(const QMainWindow *window, const QPointer<QToolBar> &toolBar);
     void removeWindow(const QMainWindow *window);
-
-    friend class AppListener;
 
 protected:
     bool tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget);
