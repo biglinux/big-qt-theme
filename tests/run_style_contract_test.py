@@ -68,6 +68,8 @@ def parse_arguments() -> argparse.Namespace:
     # Qt's portal theme fills QAccessibilityHints from the portal; offscreen's own leaves them empty.
     parser.add_argument("--platform-theme", choices=("xdgdesktopportal",))
     parser.add_argument("--animation-duration-factor", type=float, default=1.0)
+    # The stand-in compositor (offscreen_window_effects.cpp) offers no blur.
+    parser.add_argument("--no-blur", action="store_true")
     parser.add_argument("--library-root", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
     return parser.parse_args()
@@ -84,6 +86,7 @@ def write_configuration(config_root: Path, arguments: argparse.Namespace) -> Non
         f"SidebarBackground=200,210,230{',204' if translucent else ''}\n"
         f"SidebarCurrentTint={arguments.sidebar_current_tint}\n"
         f"WindowOpacity={60 if translucent else 100}\n"
+        f"MenuOpacity={60 if translucent else 100}\n"
         f"Layout={arguments.layout}\n"
         "LayoutPlane=207,211,218\n"
         "LayoutView=252,253,255\n"
@@ -119,6 +122,7 @@ def isolated_environment(
             "EXPECTED_COMPACT": "1" if is_compact else "0",
             "EXPECTED_DEPTH": "1" if has_depth else "0",
             "EXPECTED_TRANSLUCENT": "1" if translucent else "0",
+            "EXPECTED_BLUR": "0" if arguments.no_blur else "1",
             "EXPECTED_HIGH_CONTRAST": "1" if high_contrast else "0",
             "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
             "EXPECTED_LAYOUT": arguments.layout,
@@ -141,6 +145,8 @@ def isolated_environment(
     environment.pop("QT_QPA_PLATFORMTHEME", None)
     if arguments.platform_theme:
         environment["QT_QPA_PLATFORMTHEME"] = arguments.platform_theme
+    if arguments.no_blur:
+        environment["BIG_QT_THEME_TEST_NO_BLUR"] = "1"
     # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.
     environment["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={config_root / 'no-bus'}"
     library_path = str(arguments.library_root.resolve())

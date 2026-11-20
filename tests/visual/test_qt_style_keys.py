@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import re
 import unittest
 from pathlib import Path
 
@@ -17,12 +18,13 @@ from private_portal import (
     wait_until,
 )
 from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt
-from PyQt6.QtDBus import QDBusConnection
+from PyQt6.QtDBus import QDBusConnection, QDBusMessage
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
+    QDockWidget,
     QHBoxLayout,
     QLabel,
     QListView,
@@ -121,6 +123,10 @@ def window_color(application: QApplication) -> QColor:
     return application.palette().color(
         QPalette.ColorGroup.Active, QPalette.ColorRole.Window
     )
+
+
+class KFilePlacesView(QListWidget):
+    """The KDE Places sidebar class of Dolphin and the file dialogs."""
 
 
 class StyleKeysTest(unittest.TestCase):
@@ -254,6 +260,28 @@ class StyleKeysTest(unittest.TestCase):
             )
         )
 
+    def test_portal_signals_match_their_namespaces(self) -> None:
+        bus = QDBusConnection.sessionBus()
+        reply = bus.call(
+            QDBusMessage.createMethodCall(
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus.Debug.Stats",
+                "GetAllMatchRules",
+            )
+        )
+        rules = reply.arguments()[0][bus.baseService()]
+
+        namespaces = [
+            re.search(r"arg0='([^']*)'", rule)
+            for rule in rules
+            if "member='SettingChanged'" in rule
+        ]
+        self.assertEqual(
+            sorted(match[1] if match else "" for match in namespaces),
+            ["org.freedesktop.appearance", "org.gnome.desktop.interface"],
+        )
+
     def test_contrast_follows_portal_sender_only(self) -> None:
         portal = portal_connection(self, "style-keys-portal")
         intruder = QDBusConnection.connectToBus(
@@ -366,6 +394,43 @@ class StyleKeysTest(unittest.TestCase):
         self.assertEqual(
             surfaces(), {**translucent_surfaces, "window alpha channel": 255}
         )
+
+    def test_high_contrast_floating_sidebar_opaque(self) -> None:
+        translucent = (
+            self.stock_settings.replace("=100\n", "=60\n")
+            .replace(
+                "SidebarBackground=200,210,230\n",
+                "SidebarBackground=200,210,230,153\n",
+            )
+            .replace("Layout=integrated\n", "Layout=floating\n")
+        )
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        reload_style_settings(self.application, translucent)
+        portal = portal_connection(self, "style-keys-card-portal")
+
+        window = QMainWindow()
+        sidebar = KFilePlacesView()
+        palette = sidebar.viewport().palette()
+        palette.setColor(sidebar.viewport().backgroundRole(), QColor(0, 0, 0, 0))
+        sidebar.viewport().setPalette(palette)
+        dock = QDockWidget()
+        dock.setTitleBarWidget(QWidget())
+        dock.setWidget(sidebar)
+        window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
+        window.setCentralWidget(QWidget())
+        window.resize(400, 300)
+        window.ensurePolished()
+        window.show()
+        self.addCleanup(window.close)
+        self.assertTrue(QTest.qWaitForWindowExposed(window))
+
+        def card_alpha() -> int:
+            middle = dock.geometry().center()
+            return window.grab().toImage().pixelColor(middle).alpha()
+
+        self.assertEqual(card_alpha(), 153)
+        self.turn_high_contrast_on(portal)
+        self.assertEqual(card_alpha(), 255)
 
 
 if __name__ == "__main__":

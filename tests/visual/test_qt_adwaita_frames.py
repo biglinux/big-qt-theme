@@ -1,14 +1,24 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Regression checks for Adwaita fields, frames, and scrollbars."""
+"""Regression checks for Adwaita fields, frames, scrollbars and sliders."""
 
 from __future__ import annotations
 
 import unittest
 
 from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QImage,
+    QPainter,
+    QPalette,
+    QPixmap,
+)
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QFrame,
     QGroupBox,
@@ -16,9 +26,11 @@ from PyQt6.QtWidgets import (
     QListView,
     QMainWindow,
     QScrollBar,
+    QSlider,
     QSplitter,
     QStyle,
     QStyleOption,
+    QStyleOptionGroupBox,
     QStyleOptionSlider,
     QWidget,
 )
@@ -111,6 +123,52 @@ class AdwaitaFrameTest(unittest.TestCase):
 
         window_surface = palette.color(QPalette.ColorRole.Window)
         self.assertEqual(interior, window_surface)
+
+    def test_flat_group_title_fits_font(self) -> None:
+        title = "Flat title"
+        for pixel_size in (0, 20):
+            with self.subTest(pixel_size=pixel_size):
+                parent = QWidget()
+                font = QFont(self.application.font())
+                expected = QFont(font)
+                if pixel_size:
+                    font.setPixelSize(pixel_size)
+                    parent.setFont(font)
+                    expected.setPixelSize(22)
+                else:
+                    expected.setPointSizeF(font.pointSizeF() * 1.1)
+                expected.setBold(True)
+                metrics = QFontMetrics(expected)
+                group = QGroupBox(title, parent)
+                group.setFlat(True)
+                group.resize(300, 100)
+                group.ensurePolished()
+                option = QStyleOptionGroupBox()
+                group.initStyleOption(option)
+
+                label, contents = (
+                    group.style().subControlRect(
+                        QStyle.ComplexControl.CC_GroupBox, option, control, group
+                    )
+                    for control in (
+                        QStyle.SubControl.SC_GroupBoxLabel,
+                        QStyle.SubControl.SC_GroupBoxContents,
+                    )
+                )
+                self.assertEqual(
+                    label.size(),
+                    metrics.size(Qt.TextFlag.TextShowMnemonic.value, title),
+                )
+                self.assertGreater(contents.top(), label.bottom())
+                image = group.grab().toImage()
+                background = image.pixelColor(image.width() - 1, label.center().y())
+                inked = [
+                    x
+                    for x in range(image.width())
+                    for y in range(label.top(), label.bottom() + 1)
+                    if image.pixelColor(x, y) != background
+                ]
+                self.assertLessEqual(max(inked), label.right())
 
     def test_scrollbar_has_no_arrow_buttons(self) -> None:
         for orientation in (Qt.Orientation.Horizontal, Qt.Orientation.Vertical):
@@ -216,6 +274,24 @@ class AdwaitaFrameTest(unittest.TestCase):
             3.0,
         )
 
+    def test_entry_icon_sits_at_entry_padding(self) -> None:
+        # libadwaita's entry: padding-left 9px, a 16px icon (_entries.scss).
+        line_edit = QLineEdit()
+        icon = QPixmap(16, 16)
+        icon.fill(Qt.GlobalColor.black)
+        line_edit.addAction(QIcon(icon), QLineEdit.ActionPosition.LeadingPosition)
+        line_edit.resize(200, 34)
+        line_edit.show()
+        self.addCleanup(line_edit.close)
+        self.assertTrue(QTest.qWaitForWindowExposed(line_edit))
+
+        image = line_edit.grab().toImage()
+        middle = line_edit.height() // 2
+        dark = [image.pixelColor(x, middle).value() < 64 for x in range(40)]
+        left = dark.index(True)
+
+        self.assertEqual((left, dark.index(False, left) - left), (9, 16))
+
     def test_entry_placeholder_legible_on_raised_surface(self) -> None:
         self.assert_placeholder_contrast(is_enabled=True)
 
@@ -251,6 +327,36 @@ class AdwaitaFrameTest(unittest.TestCase):
         painter.end()
 
         self.assertLessEqual(image.pixelColor(image.rect().center()).value(), 75)
+
+    def test_slider_ticks_even_at_fractional_scale(self) -> None:
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(0, 100)
+        # Ticks 7 apart fall at every fraction of a pixel at 1.25.
+        slider.setTickInterval(7)
+        slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        slider.resize(300, 40)
+        slider.ensurePolished()
+        image = QImage(375, 50, QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(1.25)
+        image.fill(Qt.GlobalColor.white)
+        slider.render(image)
+
+        background = image.pixelColor(image.width() - 1, 0)
+
+        def marks(y: int) -> list[bool]:
+            # Right of the handle, which sits at the start.
+            return [image.pixelColor(x, y) != background for x in range(60, 375)]
+
+        tick_row = max(y for y in range(image.height()) if any(marks(y)))
+        row = marks(tick_row)
+        widths = [
+            next((n for n, marked in enumerate(row[x:]) if not marked), len(row) - x)
+            for x in range(len(row))
+            if row[x] and (x == 0 or not row[x - 1])
+        ]
+
+        self.assertEqual(len(widths), 13)
+        self.assertEqual(set(widths), {1}, widths)
 
 
 if __name__ == "__main__":

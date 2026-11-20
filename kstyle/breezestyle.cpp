@@ -75,6 +75,7 @@
 #include <QToolButton>
 #include <QTreeView>
 #include <QWidgetAction>
+#include <QWindow>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -339,6 +340,17 @@ QFont scaledFont(QFont font, qreal factor)
         font.setPointSizeF(font.pointSizeF() * factor);
     } else if (font.pixelSize() > 0) {
         font.setPixelSize(qMax(1, qRound(font.pixelSize() * factor)));
+    }
+    return font;
+}
+
+//* A flat group box titles its section larger and bold; layout and painting share this font.
+QFont groupBoxTitleFont(const QStyleOptionGroupBox *option, const QWidget *widget)
+{
+    QFont font = widget ? widget->font() : qApp->font("QGroupBox");
+    if (option->features == QStyleOptionFrame::Flat && !(option->subControls & QStyle::SC_GroupBoxCheckBox)) {
+        font = scaledFont(font, Big::AdwaitaMetrics::GroupBoxTitleFontScale);
+        font.setBold(true);
     }
     return font;
 }
@@ -990,13 +1002,18 @@ Style::Style()
                  SLOT(configurationChanged()));
 
     // Window buttons draw the icon theme's symbolic icons, and the colours
-    // follow high contrast. Only the portal speaks for these settings.
-    dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
-                 QStringLiteral("/org/freedesktop/portal/desktop"),
-                 QStringLiteral("org.freedesktop.portal.Settings"),
-                 QStringLiteral("SettingChanged"),
-                 this,
-                 SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
+    // follow high contrast. Only the portal speaks for these settings, and
+    // the bus delivers only these namespaces.
+    for (const QString &settingsNamespace : {QStringLiteral("org.freedesktop.appearance"), QStringLiteral("org.gnome.desktop.interface")}) {
+        dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
+                     QStringLiteral("/org/freedesktop/portal/desktop"),
+                     QStringLiteral("org.freedesktop.portal.Settings"),
+                     QStringLiteral("SettingChanged"),
+                     {settingsNamespace},
+                     QStringLiteral("ssv"),
+                     this,
+                     SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
+    }
 
     // Asked without waiting, so a program starts in stock contrast and motion
     // and turns to the portal's as soon as it answers.
@@ -1213,7 +1230,7 @@ void Style::polish(QWidget *widget)
 
     // A window lets the desktop through only with an alpha channel from its
     // creation, so one already shown stays opaque until reopened.
-    if ((qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget)) && widget->isWindow() && AdwaitaMetrics::windowOpacity() < 1.0
+    if ((qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget)) && widget->isWindow() && AdwaitaMetrics::windowsTakeAlphaChannel()
         && _renderer->compositingActive() && !widget->testAttribute(Qt::WA_WState_Created)
         && !widget->property(WindowTranslucentBackgroundProperty).isValid()) {
         widget->setProperty(WindowTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
@@ -1375,11 +1392,10 @@ void Style::polish(QWidget *widget)
         addEventFilter(widget);
     } else if (auto pushButton = qobject_cast<QPushButton *>(widget)) {
         QDialog *dialog = nullptr;
-        auto p = pushButton->parentWidget();
-        while (p && !p->isWindow()) {
-            p = p->parentWidget();
-            if (auto d = qobject_cast<QDialog *>(p)) {
-                dialog = d;
+        for (auto p = pushButton->parentWidget(); p && !dialog; p = p->parentWidget()) {
+            dialog = qobject_cast<QDialog *>(p);
+            if (p->isWindow()) {
+                break;
             }
         }
         // Internally, QPushButton::autoDefault can be explicitly on,
@@ -1802,6 +1818,13 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
         return AdwaitaMetrics::highContrast() ? AdwaitaMetrics::HighContrastCaretWidth : ParentStyleClass::pixelMetric(metric, option, widget);
     case PM_MenuVMargin:
         return AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactMenuVerticalMargin : AdwaitaMetrics::MenuMargin;
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
+    case PM_LineEditIconSize:
+        return AdwaitaMetrics::EntryIconSize;
+    case PM_LineEditIconMargin:
+        return AdwaitaMetrics::EntryIconMargin;
+#endif
 
     // small icon size
     case PM_SmallIconSize: {
@@ -2907,6 +2930,14 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             updateLayoutCard(frame);
         }
         return ParentStyleClass::eventFilter(object, event);
+    case QEvent::Expose:
+        // A window that can show the desktop through asks again, before its
+        // first paint, whether the compositor blurs it.
+        if (auto window = qobject_cast<QWindow *>(object);
+            window && window->isExposed() && window->format().hasAlpha() && AdwaitaMetrics::refreshBlurAvailability()) {
+            scheduleConfigurationReload();
+        }
+        return ParentStyleClass::eventFilter(object, event);
     default:
         return ParentStyleClass::eventFilter(object, event);
     }
@@ -3761,6 +3792,22 @@ QIcon Style::standardIconImplementation(StandardPixmap standardPixmap, const QSt
         icon = toolBarExtensionIcon(standardPixmap, option, widget);
         break;
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    // libadwaita's tab bar scrolls with the symbolic arrows of the icon theme.
+    case SP_TabScrollLeftButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-previous-symbolic"));
+        break;
+    case SP_TabScrollRightButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-next-symbolic"));
+        break;
+    case SP_TabScrollUpButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-up-symbolic"));
+        break;
+    case SP_TabScrollDownButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-down-symbolic"));
+        break;
+#endif
+
     default:
         break;
     }
@@ -3837,15 +3884,16 @@ void Style::loadConfiguration()
         }
     }
 
-    // Windows already open follow the blur switch and high contrast, which
-    // paints them opaque: the next paint asks for blur again where it is on.
+    // Windows already open follow the blur switch, and high contrast or a
+    // compositor without blur, which paint them opaque: the next paint asks
+    // for blur again where it is on.
     for (QWidget *window : qApp->topLevelWidgets()) {
         window->setProperty(ToolsAreaBlurRegionProperty, QVariant());
         if (!window->windowHandle() || !_renderer->hasAlphaChannel(window)) {
             continue;
         }
         window->setProperty(WindowBlurRegionProperty, QVariant());
-        if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::highContrast()) {
+        if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::opaqueSurfaces()) {
             KWindowEffects::enableBlurBehind(window->windowHandle(), false);
         }
         window->update();
@@ -4483,7 +4531,7 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         // calculate title height
         int titleHeight(0);
         if (!emptyText) {
-            titleHeight = groupBoxOption->fontMetrics.height();
+            titleHeight = QFontMetrics(BigPrivate::groupBoxTitleFont(groupBoxOption, widget)).height();
         }
         if (checkable) {
             titleHeight = qMax(titleHeight, int(Metrics::CheckBox_Size));
@@ -4511,13 +4559,7 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         const bool emptyText(groupBoxOption->text.isEmpty());
         const bool checkable(groupBoxOption->subControls & QStyle::SC_GroupBoxCheckBox);
 
-        QFont font = widget ? widget->font() : qApp->font("QGroupBox");
-        if (groupBoxOption->features == QStyleOptionFrame::Flat && !(groupBoxOption->subControls & SC_GroupBoxCheckBox)
-            && font.isCopyOf(qApp->font("QGroupBox"))) {
-            font.setPointSize(font.pointSize() + 1);
-            font.setBold(true);
-        }
-        const QFontMetrics fontMetrics(font);
+        const QFontMetrics fontMetrics(BigPrivate::groupBoxTitleFont(groupBoxOption, widget));
 
         // calculate title height
         int titleHeight(0);
@@ -4556,7 +4598,6 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
             return visualRect(option->direction, titleRect, subRect);
         } else {
             // vertical centering
-            QFontMetrics fontMetrics = option->fontMetrics;
             titleRect = centerRect(titleRect, titleWidth, fontMetrics.height());
 
             // horizontal positioning
@@ -8725,12 +8766,8 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
     }
 
     // Text for label
-    QFont font = widget ? widget->font() : qApp->font("QGroupBox");
-    if (groupBoxOption->features == QStyleOptionFrame::Flat && !(groupBoxOption->subControls & SC_GroupBoxCheckBox)) {
-        font.setPointSize(font.pointSize() + 1);
-        font.setBold(true);
-    }
-    QFontMetrics fontMetrics(font);
+    const QFont font = BigPrivate::groupBoxTitleFont(groupBoxOption, widget);
+    const QFontMetrics fontMetrics(font);
 
     // Copied from QCommonStyle but change the font of the title
     // Draw frame
@@ -9233,10 +9270,16 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             const auto base(_renderer->separatorColor(palette));
             const auto &highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(AccentRole);
 
+            // A pen in device pixels: at a fractional scale a logical one
+            // covers one or two device pixels depending on where the tick falls.
+            const int tickWidth(qMax(1, qRound(painter->device()->devicePixelRatioF())));
+            QPen basePen(base, tickWidth);
+            QPen highlightPen(highlight, tickWidth);
+            basePen.setCosmetic(true);
+            highlightPen.setCosmetic(true);
+
             while (current <= sliderOption->maximum) {
-                // adjust color
-                const auto color((enabled && current <= sliderOption->sliderPosition) ? highlight : base);
-                painter->setPen(color);
+                painter->setPen((enabled && current <= sliderOption->sliderPosition) ? highlightPen : basePen);
 
                 // calculate positions and draw lines
                 const int position(sliderPositionFromValue(sliderOption->minimum, sliderOption->maximum, int(current), available, upsideDown) + fudge);

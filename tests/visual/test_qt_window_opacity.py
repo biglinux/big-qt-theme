@@ -7,11 +7,28 @@ from __future__ import annotations
 
 import os
 import unittest
+from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QDialog, QListWidget, QMainWindow
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QDialog, QListWidget, QMainWindow, QMenu
 from style_under_test import big_application
+
+
+def configured_sidebar_alpha() -> int:
+    """The alpha of SidebarBackground in the style configuration under test."""
+    config = Path(os.environ["XDG_CONFIG_HOME"], "big-qt-themerc")
+    for line in config.read_text(encoding="utf-8").splitlines():
+        if line.startswith("SidebarBackground="):
+            channels = line.split("=", 1)[1].split(",")
+            return int(channels[3]) if len(channels) == 4 else 255
+    raise AssertionError(f"no SidebarBackground in {config}")
+
+
+SIDEBAR_ALPHA = configured_sidebar_alpha()
+# Read by the stand-in compositor, offscreen_window_effects.cpp.
+NO_BLUR = "BIG_QT_THEME_TEST_NO_BLUR"
 
 
 class KFilePlacesView(QListWidget):
@@ -23,6 +40,8 @@ class WindowOpacityTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.application = big_application()
         cls.translucent = os.environ["EXPECTED_TRANSLUCENT"] == "1"
+        # Without blur a translucent window keeps its alpha channel, painted opaque.
+        cls.see_through = cls.translucent and os.environ["EXPECTED_BLUR"] == "1"
 
     def test_windows_take_an_alpha_channel_before_creation(self) -> None:
         for window in (QMainWindow(), QDialog()):
@@ -39,7 +58,7 @@ class WindowOpacityTest(unittest.TestCase):
 
         alpha = window.grab().toImage().pixelColor(100, 60).alpha()
 
-        self.assertEqual(alpha, 153 if self.translucent else 255)
+        self.assertEqual(alpha, 153 if self.see_through else 255)
 
     def test_maximised_bars_keep_window_opacity(self) -> None:
         window = QMainWindow()
@@ -51,8 +70,45 @@ class WindowOpacityTest(unittest.TestCase):
 
         alpha = window.grab().toImage().pixelColor(100, 5).alpha()
 
-        self.assertEqual(alpha, 153 if self.translucent else 255)
+        self.assertEqual(alpha, 153 if self.see_through else 255)
         window.close()
+
+    def test_exposed_window_asks_for_blur_again(self) -> None:
+        def shown_window_alpha() -> int:
+            window = QMainWindow()
+            window.resize(200, 120)
+            window.ensurePolished()
+            window.show()
+            self.assertTrue(QTest.qWaitForWindowExposed(window))
+            self.application.processEvents()
+            alpha = window.grab().toImage().pixelColor(100, 60).alpha()
+            window.close()
+            return alpha
+
+        def offer_blur(offered: bool) -> None:
+            if offered:
+                os.environ.pop(NO_BLUR, None)
+            else:
+                os.environ[NO_BLUR] = "1"
+
+        blur = os.environ["EXPECTED_BLUR"] == "1"
+        self.addCleanup(shown_window_alpha)
+        self.addCleanup(offer_blur, blur)
+        offer_blur(not blur)
+
+        # An opaque window stays opaque whatever the compositor offers.
+        see_through = self.translucent and not blur
+        self.assertEqual(shown_window_alpha(), 153 if see_through else 255)
+
+    def test_menu_paints_its_opacity(self) -> None:
+        menu = QMenu()
+        menu.addAction("Open")
+        menu.ensurePolished()
+
+        image = menu.grab().toImage()
+        alpha = image.pixelColor(image.width() // 2, image.height() // 2).alpha()
+
+        self.assertEqual(alpha, 153 if self.see_through else 255)
 
     def test_sidebar_shows_its_own_opacity(self) -> None:
         window = QMainWindow()
@@ -68,7 +124,7 @@ class WindowOpacityTest(unittest.TestCase):
 
         fill = window.grab().toImage().pixelColor(100, 100)
 
-        expected = QColor(200, 210, 230, 204 if self.translucent else 255)
+        expected = QColor(200, 210, 230, 204 if self.see_through else 255)
         self.assertEqual(fill.alpha(), expected.alpha())
 
     def test_places_section_titles_read_on_any_desktop(self) -> None:
@@ -80,7 +136,7 @@ class WindowOpacityTest(unittest.TestCase):
         palette = side_panel.palette()
 
         sidebar = (200, 210, 230)
-        alpha = 0.8 if self.translucent else 1.0
+        alpha = SIDEBAR_ALPHA / 255
         for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
             text = palette.color(group, QPalette.ColorRole.WindowText)
             window_color = palette.color(group, QPalette.ColorRole.Window)
@@ -89,7 +145,14 @@ class WindowOpacityTest(unittest.TestCase):
                 (t * 60 + w * 40) // 100
                 for t, w in zip(text.getRgb()[:3], window_color.getRgb()[:3])
             )
-            for desktop in ((0, 0, 0), (255, 255, 255)):
+            # An opaque window shows its own plane behind the sidebar.
+            plane = window.palette().color(group, QPalette.ColorRole.Window)
+            behind = (
+                ((0, 0, 0), (255, 255, 255))
+                if self.see_through
+                else (plane.getRgb()[:3],)
+            )
+            for desktop in behind:
                 background = tuple(
                     alpha * s + (1 - alpha) * d for s, d in zip(sidebar, desktop)
                 )

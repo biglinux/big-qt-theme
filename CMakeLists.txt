@@ -118,6 +118,9 @@ function(build_Qt6)
     set(BREEZE_HAVE_KSTYLE ${KF6FrameworkIntegration_FOUND})
     set(BREEZE_HAVE_QTQUICK ${Qt6Quick_FOUND})
 
+    # Reaches only the Qt 6 directories added below; the Qt 5 ones came first.
+    add_compile_definitions(QT_DISABLE_DEPRECATED_UP_TO=0x060C00)
+
     add_subdirectory(kstyle kstyle6)
     add_subdirectory(libbreezecommon libbreezecommon6)
 

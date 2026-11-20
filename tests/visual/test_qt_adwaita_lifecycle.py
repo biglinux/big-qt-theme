@@ -36,6 +36,7 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDialogButtonBox,
     QDockWidget,
     QGraphicsOpacityEffect,
     QLineEdit,
@@ -195,6 +196,18 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.assertFalse(button.autoDefault())
         button.style().unpolish(button)
         self.assertTrue(button.autoDefault())
+
+    def test_auto_default_only_in_button_box(self) -> None:
+        dialog = QDialog()
+        parents = {
+            "dialog": (dialog, False),
+            "page": (QWidget(dialog), False),
+            "button box": (QDialogButtonBox(dialog), True),
+        }
+        for name, (parent, auto_default) in parents.items():
+            button = QPushButton("Apply", parent)
+            button.ensurePolished()
+            self.assertEqual(button.autoDefault(), auto_default, name)
 
     def test_bar_margins_are_restored(self) -> None:
         for widget in (QDockWidget(), KMultiTabBar()):
