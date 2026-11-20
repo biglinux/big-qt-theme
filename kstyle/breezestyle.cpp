@@ -3024,7 +3024,7 @@ bool Style::eventFilter(QObject *object, QEvent *event)
 
         if (widget->objectName() == QLatin1String("KPageView::Search") || widget->objectName() == QLatin1String("KPageView::TitleWidget")) {
             return eventFilterPageViewHeader(widget, event);
-        } else if (widget->inherits("QAbstractScrollArea") || widget->inherits("KTextEditor::View")) {
+        } else if (qobject_cast<QAbstractScrollArea *>(widget) || widget->inherits("KTextEditor::View")) {
             return eventFilterScrollArea(widget, event);
         } else if (widget->inherits("QComboBoxPrivateContainer")) {
             return eventFilterComboBoxContainer(widget, event);
@@ -7906,8 +7906,9 @@ bool Style::drawFocusFrame(const QStyleOption *option, QPainter *painter, const 
     if (!focusFrame) {
         focusFramePath.addRoundedRect(innerRect, innerRadius, innerRadius);
         focusFramePath.addRoundedRect(outerRect, outerRadius, outerRadius);
-    } else if (targetWidget->inherits("QLineEdit") || targetWidget->inherits("QTextEdit") || targetWidget->inherits("QAbstractSpinBox")
-               || targetWidget->inherits("QComboBox") || targetWidget->inherits("QPushButton") || targetWidget->inherits("QToolButton")) {
+    } else if (qobject_cast<const QLineEdit *>(targetWidget) || qobject_cast<const QTextEdit *>(targetWidget)
+               || qobject_cast<const QAbstractSpinBox *>(targetWidget) || qobject_cast<const QComboBox *>(targetWidget)
+               || qobject_cast<const QPushButton *>(targetWidget) || qobject_cast<const QToolButton *>(targetWidget)) {
         /* It's OK to check for QAbstractSpinBox instead of more specific classes
          * because QAbstractSpinBox handles the painting for spinboxes,
          * unlike most abstract widget classes.
