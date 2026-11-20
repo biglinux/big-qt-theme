@@ -37,20 +37,9 @@ if(BUILD_TESTING)
     target_link_libraries(decoration-test PRIVATE ${bigqtthemedecoration_LIBS} KDecoration3::KDecoration3Private Qt6::Test)
     target_compile_definitions(decoration-test PRIVATE DECORATION_PLUGIN="$<TARGET_FILE:bigqtthemedecoration>")
     add_dependencies(decoration-test bigqtthemedecoration)
-    # A session bus of the test's own with no service directories, so neither
-    # a portal nor any other service of the desktop starts on it.
+    set(BUS_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set(DECORATION_TEST_BUS ${CMAKE_CURRENT_BINARY_DIR}/decoration-test-bus.conf)
-    file(WRITE ${DECORATION_TEST_BUS} "<busconfig>
-  <type>session</type>
-  <listen>unix:dir=${CMAKE_CURRENT_BINARY_DIR}</listen>
-  <auth>EXTERNAL</auth>
-  <policy context=\"default\">
-    <allow send_destination=\"*\" eavesdrop=\"true\"/>
-    <allow eavesdrop=\"true\"/>
-    <allow own=\"*\"/>
-  </policy>
-</busconfig>
-")
+    configure_file(${CMAKE_SOURCE_DIR}/tests/private-session-bus.conf.in ${DECORATION_TEST_BUS} @ONLY)
     find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
     add_test(NAME decoration COMMAND ${DBUS_RUN_SESSION} --config-file=${DECORATION_TEST_BUS} -- $<TARGET_FILE:decoration-test>)
     set_tests_properties(decoration PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)

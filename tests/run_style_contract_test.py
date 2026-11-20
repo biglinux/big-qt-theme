@@ -39,21 +39,13 @@ MODES = {
     "adwaita-high-contrast": (False, False, False, True),
 }
 
-# A session bus of the test's own; with no service directories nothing on it
-# starts by activation.
-PRIVATE_BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
- "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig>
-  <type>session</type>
-  <listen>unix:dir={directory}</listen>
-  <auth>EXTERNAL</auth>
-  <policy context="default">
-    <allow send_destination="*" eavesdrop="true"/>
-    <allow eavesdrop="true"/>
-    <allow own="*"/>
-  </policy>
-</busconfig>
-"""
+
+def private_bus_config(directory: Path) -> str:
+    """Return the configuration of a session bus of the test's own, listening in `directory`."""
+    template = Path(__file__).with_name("private-session-bus.conf.in")
+    return template.read_text(encoding="utf-8").replace(
+        "@BUS_DIRECTORY@", str(directory)
+    )
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -169,9 +161,7 @@ def main() -> int:
         if high_contrast:
             # The style takes high contrast from the settings portal only.
             bus_config = config_root / "session.conf"
-            bus_config.write_text(
-                PRIVATE_BUS_CONFIG.format(directory=config_root), encoding="utf-8"
-            )
+            bus_config.write_text(private_bus_config(config_root), encoding="utf-8")
             portal = Path(__file__).with_name("contrast_portal.py")
             command = [
                 "dbus-run-session",

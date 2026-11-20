@@ -60,13 +60,11 @@ def main_on_private_bus() -> None:
     """Run the suite's tests on a bus nothing else is on and which activates nothing."""
     if os.environ.get(PRIVATE_BUS_MARKER) != "1":
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        from run_style_contract_test import PRIVATE_BUS_CONFIG
+        from run_style_contract_test import private_bus_config
 
         config_home = Path(os.environ["XDG_CONFIG_HOME"])
         config = config_home / "session-bus.conf"
-        config.write_text(
-            PRIVATE_BUS_CONFIG.format(directory=config_home), encoding="utf-8"
-        )
+        config.write_text(private_bus_config(config_home), encoding="utf-8")
         os.environ[PRIVATE_BUS_MARKER] = "1"
         os.execvp(
             "dbus-run-session",
