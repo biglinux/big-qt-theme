@@ -110,7 +110,8 @@ def main() -> int:
         # The desktop's platform theme sets fonts and palettes, and its portal
         # high contrast; neither belongs to the mode under test.
         environment.pop("QT_QPA_PLATFORMTHEME", None)
-        environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.
+        environment["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={config_root / 'no-bus'}"
         library_path = str(arguments.library_root.resolve())
         if inherited_path := environment.get("LD_LIBRARY_PATH"):
             library_path = f"{library_path}{os.pathsep}{inherited_path}"

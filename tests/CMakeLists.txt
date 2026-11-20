@@ -64,3 +64,4 @@ add_style_contract_test(paint-smoke-adwaita-elevated adwaita-elevated test_qt_wi
 add_style_contract_test(lifecycle-adwaita adwaita test_qt_adwaita_lifecycle.py)
 add_style_contract_test(layout-integrated adwaita test_qt_layout.py)
 add_style_contract_test(layout-floating adwaita test_qt_layout.py --layout floating)
+add_style_contract_test(session-isolation adwaita test_qt_session_isolation.py)
