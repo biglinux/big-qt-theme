@@ -7,10 +7,10 @@
 
 #include "breezerenderer.h"
 
-#include "breeze.h"
 #include "breeze_logging.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
+#include "breezestyletypes.h"
 #include "titlebaropacity.h"
 
 #include <KColorScheme>

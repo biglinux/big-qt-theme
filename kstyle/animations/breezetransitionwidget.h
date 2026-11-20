@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezeanimation.h"
+#include "breezestyletypes.h"
 
 #include <QWidget>
 

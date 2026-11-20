@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezemetrics.h"
 #include "breezerenderer.h"
+#include "breezestyletypes.h"
 #include "config-breeze.h"
 
 #if BREEZE_HAVE_KSTYLE

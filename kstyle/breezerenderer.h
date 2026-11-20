@@ -6,11 +6,11 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezeanimationdata.h"
 #include "breezemetrics.h"
 #include "breezesettings.h"
 #include "breezestyle.h"
+#include "breezestyletypes.h"
 #include "config-breeze.h"
 
 #include <KSharedConfig>

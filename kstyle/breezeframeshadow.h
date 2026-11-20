@@ -6,9 +6,9 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezeaddeventfilter.h"
 #include "breezerenderer.h"
+#include "breezestyletypes.h"
 
 #include <QEvent>
 #include <QObject>

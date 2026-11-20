@@ -6,9 +6,9 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezebaseengine.h"
 #include "breezedatamap.h"
+#include "breezestyletypes.h"
 #include "breezewidgetstatedata.h"
 
 #include <QHash>

@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "breeze.h"
+#include "breezestyletypes.h"
 
 #include <QPropertyAnimation>
 
