@@ -18,9 +18,7 @@
 #include <KDecoration3/DecorationShadow>
 #include <KDecoration3/ScaleHelpers>
 
-#include <KConfigGroup>
 #include <KPluginFactory>
-#include <KSharedConfig>
 
 #include <QPainter>
 
@@ -73,6 +71,11 @@ Decoration::~Decoration()
     }
 }
 
+qreal Decoration::animationsDuration() const
+{
+    return SettingsProvider::self()->animationDuration();
+}
+
 qreal Decoration::barHeight() const
 {
     return m_barHeight;
@@ -91,6 +94,11 @@ qreal Decoration::buttonIcon() const
 
 int Decoration::titleBarAlpha() const
 {
+    // High contrast promises the title over a plane of known color, which
+    // the desktop showing through would break.
+    if (SettingsProvider::self()->highContrast()) {
+        return 255;
+    }
     // A maximised window drawn opaque wears an opaque bar; one that shows the
     // desktop shows it through its bar too.
     if (isMaximized() && m_internalSettings->opaqueMaximizedTitleBars() && m_internalSettings->windowOpacity() >= 100) {
@@ -110,7 +118,7 @@ QColor Decoration::titleBarColor() const
 QPainterPath Decoration::barShape() const
 {
     const QRectF bar(QPointF(0, 0), QSizeF(size().width(), borderTop()));
-    const bool square = isMaximized() || !settings()->isAlphaChannelSupported();
+    const bool square = isTiled() || !settings()->isAlphaChannelSupported();
     return titleBarShape(bar, square ? 0 : m_cornerRadius);
 }
 
@@ -134,6 +142,11 @@ bool Decoration::isBottomEdge() const
     return window()->isMaximizedVertically() || window()->adjacentScreenEdges().testFlag(Qt::BottomEdge);
 }
 
+bool Decoration::isTiled() const
+{
+    return isLeftEdge() || isRightEdge() || isBottomEdge() || window()->adjacentScreenEdges().testFlag(Qt::TopEdge);
+}
+
 bool Decoration::init()
 {
     // Settings reach the decoration when KWin reconfigures, which BigStyle
@@ -148,6 +161,10 @@ bool Decoration::init()
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, SettingsProvider::self(), &SettingsProvider::reconfigure, Qt::UniqueConnection);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
+    connect(SettingsProvider::self(), &SettingsProvider::highContrastChanged, this, [this]() {
+        updateTranslucency();
+        update();
+    });
 
     auto c = window();
     connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, [this]() {
@@ -174,8 +191,11 @@ bool Decoration::init()
     connect(c, &KDecoration3::DecoratedWindow::nextScaleChanged, this, &Decoration::recalculateBorders);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTitleBar);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTranslucency);
+    connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateButtonsGeometry);
 
-    createButtons();
+    if (style() == KDecoration3::Style::Titled) {
+        createButtons();
+    }
     return true;
 }
 
@@ -183,10 +203,6 @@ void Decoration::reconfigure()
 {
     m_internalSettings = SettingsProvider::self()->internalSettings();
     m_cornerRadius = m_internalSettings->windowCornerRadius();
-
-    const KConfigGroup kde(KSharedConfig::openConfig(), QStringLiteral("KDE"));
-    const qreal factor = kde.readEntry("AnimationDurationFactor", 1.0);
-    m_animationDuration = std::isfinite(factor) ? 150 * std::clamp(factor, 0.0, 10.0) : 150;
 
     recalculateBorders();
     updateTranslucency();
@@ -199,19 +215,19 @@ void Decoration::recalculateBorders()
     // A title in a large font gets a taller bar rather than a clipped one.
     const qreal text = QFontMetricsF(settings()->font()).height() + 2 * BarPad;
     m_barHeight = KDecoration3::snapToPixelGrid(std::max(BarHeight, text), scale);
-    setBorders(QMarginsF(0, m_barHeight, 0, 0));
+    // A shadow-only frame, which KWin puts around client-side decorations,
+    // has no bar.
+    setBorders(QMarginsF(0, style() == KDecoration3::Style::Shadow ? 0 : m_barHeight, 0, 0));
 
-    // A frame with no sides still resizes from where its sides would be.
+    // A frame with no sides still resizes from where its sides would be, and
+    // from a band above the bar.
     const qreal reach = KDecoration3::snapToPixelGrid(ResizeReach, scale);
-    setResizeOnlyBorders(QMarginsF(isLeftEdge() ? 0 : reach, 0, isRightEdge() ? 0 : reach, isBottomEdge() ? 0 : reach));
+    const qreal top = window()->isMaximizedVertically() ? 0 : reach;
+    setResizeOnlyBorders(QMarginsF(isLeftEdge() ? 0 : reach, top, isRightEdge() ? 0 : reach, isBottomEdge() ? 0 : reach));
 
-    // The top corners round with the bar; the bottom ones too, since there
-    // are no sides, unless the window meets the screen's edge there.
-    const qreal radius = isMaximized() ? 0 : KDecoration3::snapToPixelGrid(m_cornerRadius, scale);
-    const qreal bottomLeft = isBottomEdge() || isLeftEdge() ? 0 : radius;
-    const qreal bottomRight = isBottomEdge() || isRightEdge() ? 0 : radius;
-    const KDecoration3::BorderRadius corners(radius, radius, bottomRight, bottomLeft);
-    setBorderRadius(corners);
+    // Every corner rounds, the bottom ones too since there are no sides.
+    const qreal radius = isTiled() ? 0 : KDecoration3::snapToPixelGrid(m_cornerRadius, scale);
+    setBorderRadius(KDecoration3::BorderRadius(radius));
     updateShadow();
 }
 
@@ -246,6 +262,10 @@ void Decoration::updateButtonsGeometryDelayed()
 
 void Decoration::updateButtonsGeometry()
 {
+    // A shadow-only frame has none.
+    if (!m_leftButtons) {
+        return;
+    }
     const auto buttons = m_leftButtons->buttons() + m_rightButtons->buttons();
     for (KDecoration3::DecorationButton *button : buttons) {
         auto b = static_cast<Button *>(button);

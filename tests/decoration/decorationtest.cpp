@@ -1,0 +1,582 @@
+/*
+ * SPDX-FileCopyrightText: 2026 BigLinux Team
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "breezebutton.h"
+#include "breezedecoration.h"
+
+#include <KDecoration3/DecoratedWindow>
+#include <KDecoration3/DecorationSettings>
+#include <KDecoration3/Private/DecoratedWindowPrivate>
+#include <KDecoration3/Private/DecorationBridge>
+#include <KDecoration3/Private/DecorationSettingsPrivate>
+
+#include <KConfig>
+#include <KConfigGroup>
+#include <KPluginMetaData>
+
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPainter>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace Big;
+using KDecoration3::ColorGroup;
+using KDecoration3::ColorRole;
+using ButtonType = KDecoration3::DecorationButtonType;
+
+namespace
+{
+constexpr qreal WindowWidth = 400;
+constexpr qreal WindowHeight = 300;
+
+//* The window KWin would decorate, in the state a test puts it in.
+class TestWindow : public KDecoration3::DecoratedWindowPrivate
+{
+public:
+    TestWindow(KDecoration3::DecoratedWindow *window, KDecoration3::Decoration *decoration)
+        : DecoratedWindowPrivate(window, decoration)
+    {
+    }
+
+    void setMaximized(bool horizontally, bool vertically)
+    {
+        m_maximizedHorizontally = horizontally;
+        m_maximizedVertically = vertically;
+        Q_EMIT window()->maximizedHorizontallyChanged(horizontally);
+        Q_EMIT window()->maximizedVerticallyChanged(vertically);
+        Q_EMIT window()->maximizedChanged(isMaximized());
+    }
+
+    void setAdjacentScreenEdges(Qt::Edges edges)
+    {
+        m_edges = edges;
+        Q_EMIT window()->adjacentScreenEdgesChanged(edges);
+    }
+
+    bool isActive() const override
+    {
+        return true;
+    }
+    QString caption() const override
+    {
+        return QStringLiteral("Caption");
+    }
+    bool isOnAllDesktops() const override
+    {
+        return false;
+    }
+    bool isShaded() const override
+    {
+        return false;
+    }
+    QIcon icon() const override
+    {
+        return QIcon();
+    }
+    bool isMaximized() const override
+    {
+        return m_maximizedHorizontally && m_maximizedVertically;
+    }
+    bool isMaximizedHorizontally() const override
+    {
+        return m_maximizedHorizontally;
+    }
+    bool isMaximizedVertically() const override
+    {
+        return m_maximizedVertically;
+    }
+    bool isKeepAbove() const override
+    {
+        return false;
+    }
+    bool isKeepBelow() const override
+    {
+        return false;
+    }
+    bool isCloseable() const override
+    {
+        return true;
+    }
+    bool isMaximizeable() const override
+    {
+        return true;
+    }
+    bool isMinimizeable() const override
+    {
+        return true;
+    }
+    bool providesContextHelp() const override
+    {
+        return false;
+    }
+    bool isModal() const override
+    {
+        return false;
+    }
+    bool isShadeable() const override
+    {
+        return false;
+    }
+    bool isMoveable() const override
+    {
+        return true;
+    }
+    bool isResizeable() const override
+    {
+        return true;
+    }
+    qreal width() const override
+    {
+        return WindowWidth;
+    }
+    qreal height() const override
+    {
+        return WindowHeight;
+    }
+    QSizeF size() const override
+    {
+        return QSizeF(WindowWidth, WindowHeight);
+    }
+    QPalette palette() const override
+    {
+        return QPalette();
+    }
+    Qt::Edges adjacentScreenEdges() const override
+    {
+        return m_edges;
+    }
+    qreal scale() const override
+    {
+        return 1;
+    }
+    qreal nextScale() const override
+    {
+        return 1;
+    }
+    QColor color(ColorGroup group, ColorRole role) const override
+    {
+        Q_UNUSED(group)
+        return role == ColorRole::TitleBar ? QColor(30, 30, 30) : QColor(Qt::white);
+    }
+    QString windowClass() const override
+    {
+        return QStringLiteral("decoration-test");
+    }
+    bool hasApplicationMenu() const override
+    {
+        return false;
+    }
+    bool isApplicationMenuActive() const override
+    {
+        return false;
+    }
+
+    void requestShowToolTip(const QString &) override
+    {
+    }
+    void requestHideToolTip() override
+    {
+    }
+    void requestClose() override
+    {
+    }
+    void requestToggleMaximization(Qt::MouseButtons) override
+    {
+    }
+    void requestMinimize() override
+    {
+    }
+    void requestContextHelp() override
+    {
+    }
+    void requestToggleOnAllDesktops() override
+    {
+    }
+    void requestToggleShade() override
+    {
+    }
+    void requestToggleKeepAbove() override
+    {
+    }
+    void requestToggleKeepBelow() override
+    {
+    }
+    void requestShowWindowMenu(const QRect &) override
+    {
+    }
+    void showApplicationMenu(int) override
+    {
+    }
+    void requestShowApplicationMenu(const QRect &, int) override
+    {
+    }
+
+private:
+    bool m_maximizedHorizontally = false;
+    bool m_maximizedVertically = false;
+    Qt::Edges m_edges;
+};
+
+//* KWin's decoration settings: the title font and the button layout.
+class TestSettings : public KDecoration3::DecorationSettingsPrivate
+{
+public:
+    explicit TestSettings(KDecoration3::DecorationSettings *settings)
+        : DecorationSettingsPrivate(settings)
+    {
+        m_font.setPixelSize(12);
+    }
+
+    void setFont(const QFont &font)
+    {
+        m_font = font;
+        Q_EMIT decorationSettings()->fontChanged(font);
+    }
+
+    bool isOnAllDesktopsAvailable() const override
+    {
+        return false;
+    }
+    bool isAlphaChannelSupported() const override
+    {
+        return true;
+    }
+    bool isCloseOnDoubleClickOnMenu() const override
+    {
+        return false;
+    }
+    QList<ButtonType> decorationButtonsLeft() const override
+    {
+        return {};
+    }
+    QList<ButtonType> decorationButtonsRight() const override
+    {
+        return {ButtonType::Minimize, ButtonType::Maximize, ButtonType::Close};
+    }
+    KDecoration3::BorderSize borderSize() const override
+    {
+        return KDecoration3::BorderSize::None;
+    }
+    QFont font() const override
+    {
+        return m_font;
+    }
+
+private:
+    QFont m_font;
+};
+
+class TestBridge : public KDecoration3::DecorationBridge
+{
+public:
+    std::unique_ptr<KDecoration3::DecoratedWindowPrivate> createClient(KDecoration3::DecoratedWindow *client, KDecoration3::Decoration *decoration) override
+    {
+        auto window = std::make_unique<TestWindow>(client, decoration);
+        lastWindow = window.get();
+        return window;
+    }
+
+    std::unique_ptr<KDecoration3::DecorationSettingsPrivate> settings(KDecoration3::DecorationSettings *parent) override
+    {
+        auto settings = std::make_unique<TestSettings>(parent);
+        lastSettings = settings.get();
+        return settings;
+    }
+
+    TestWindow *lastWindow = nullptr;
+    TestSettings *lastSettings = nullptr;
+};
+
+QList<qreal> corners(const KDecoration3::BorderRadius &radius)
+{
+    return {radius.topLeft(), radius.topRight(), radius.bottomRight(), radius.bottomLeft()};
+}
+
+//* A decoration set up as KWin sets one up, its next state applied at once.
+struct Frame {
+    explicit Frame(KDecoration3::Style style = KDecoration3::Style::Titled)
+        : settings(std::make_shared<KDecoration3::DecorationSettings>(&bridge))
+    {
+        const QVariantMap arguments{{QStringLiteral("bridge"), QVariant::fromValue<KDecoration3::DecorationBridge *>(&bridge)},
+                                    {QStringLiteral("style"), QVariant::fromValue(style)}};
+        decoration = std::make_unique<Decoration>(nullptr, QVariantList{arguments});
+        decoration->setSettings(settings);
+        decoration->create();
+        QObject::connect(decoration.get(),
+                         &KDecoration3::Decoration::nextStateChanged,
+                         decoration.get(),
+                         [this](std::shared_ptr<KDecoration3::DecorationState> state) {
+                             decoration->apply(state->clone());
+                         });
+        initialized = decoration->init();
+    }
+
+    TestWindow &window() const
+    {
+        return *bridge.lastWindow;
+    }
+
+    TestBridge bridge;
+    std::shared_ptr<KDecoration3::DecorationSettings> settings;
+    std::unique_ptr<Decoration> decoration;
+    bool initialized = false;
+};
+
+QImage paintedFrame(const Frame &frame)
+{
+    QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+    canvas.fill(Qt::transparent);
+    QPainter painter(&canvas);
+    frame.decoration->paint(&painter, canvas.rect());
+    return canvas;
+}
+
+//* The bar's painted opacity, 0 to 255, left of the title.
+int paintedBarAlpha(const Frame &frame)
+{
+    return paintedFrame(frame).pixelColor(100, 2).alpha();
+}
+
+const QString PortalService = QStringLiteral("org.freedesktop.portal.Desktop");
+const QString PortalPath = QStringLiteral("/org/freedesktop/portal/desktop");
+const QString PortalInterface = QStringLiteral("org.freedesktop.portal.Settings");
+
+//* The portal's contrast is a uint32, 1 for high contrast.
+QDBusMessage contrastChange(uint contrast)
+{
+    QDBusMessage change = QDBusMessage::createSignal(PortalPath, PortalInterface, QStringLiteral("SettingChanged"));
+    change << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("contrast") << QVariant::fromValue(QDBusVariant(contrast));
+    return change;
+}
+}
+
+//* The settings portal on a connection of its own. It holds each read until
+//* the test answers, as a portal waiting on KWin would.
+class FakePortal : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.portal.Settings")
+
+public:
+    explicit FakePortal(const QDBusConnection &connection)
+        : m_connection(connection)
+    {
+    }
+
+    bool serve()
+    {
+        return m_connection.registerObject(PortalPath, this, QDBusConnection::ExportScriptableSlots) && m_connection.registerService(PortalService);
+    }
+
+    void answer(uint contrast)
+    {
+        for (const QDBusMessage &read : std::as_const(m_pending)) {
+            m_connection.send(read.createReply(QVariant::fromValue(QDBusVariant(contrast))));
+        }
+        m_pending.clear();
+    }
+
+    void announce(uint contrast)
+    {
+        m_connection.send(contrastChange(contrast));
+    }
+
+    QStringList requests;
+
+public Q_SLOTS:
+    Q_SCRIPTABLE QDBusVariant ReadOne(const QString &group, const QString &key, const QDBusMessage &message)
+    {
+        message.setDelayedReply(true);
+        requests.append(group + QLatin1Char(' ') + key);
+        m_pending.append(message);
+        return {};
+    }
+
+private:
+    QDBusConnection m_connection;
+    QList<QDBusMessage> m_pending;
+};
+
+//* Counts the contrast changes the bus delivers, from any sender.
+class SignalWitness : public QObject
+{
+    Q_OBJECT
+
+public:
+    int heard = 0;
+
+public Q_SLOTS:
+    void hear()
+    {
+        ++heard;
+    }
+};
+
+class DecorationTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        // Neither the desktop's big-qt-themerc nor its kdeglobals may reach the frame.
+        QVERIFY(m_config.isValid());
+        qputenv("XDG_CONFIG_HOME", m_config.path().toLocal8Bit());
+        qputenv("XDG_CONFIG_DIRS", m_config.path().toLocal8Bit());
+
+        // A translucent bar, for high contrast to turn opaque.
+        KConfig theme(QStringLiteral("big-qt-themerc"), KConfig::SimpleConfig);
+        KConfigGroup(&theme, QStringLiteral("TitleBarOpacity")).writeEntry("TitleBarOpacityActive", 60);
+        QVERIFY(theme.sync());
+
+        // Served before the first frame reads it.
+        m_portal = std::make_unique<FakePortal>(QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("fake-portal")));
+        QVERIFY(m_portal->serve());
+    }
+
+    void topEdgeResizesUnlessMaximizedVertically()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const qreal reach = frame.decoration->resizeOnlyBorderBottom();
+        QVERIFY(reach > 0);
+        QCOMPARE(frame.decoration->resizeOnlyBorderTop(), reach);
+
+        frame.window().setMaximized(false, true);
+        QCOMPARE(frame.decoration->resizeOnlyBorderTop(), 0.0);
+
+        frame.window().setMaximized(true, false);
+        QCOMPARE(frame.decoration->resizeOnlyBorderTop(), reach);
+    }
+
+    void tiledWindowSquaresEveryCorner_data()
+    {
+        QTest::addColumn<Qt::Edges>("edges");
+        QTest::newRow("left") << Qt::Edges(Qt::LeftEdge);
+        QTest::newRow("right") << Qt::Edges(Qt::RightEdge);
+        QTest::newRow("top") << Qt::Edges(Qt::TopEdge);
+        QTest::newRow("bottom") << Qt::Edges(Qt::BottomEdge);
+        QTest::newRow("left half") << (Qt::LeftEdge | Qt::TopEdge | Qt::BottomEdge);
+    }
+
+    void tiledWindowSquaresEveryCorner()
+    {
+        QFETCH(Qt::Edges, edges);
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const QPointF topLeft(0.5, 0.5);
+        const QPointF topRight(WindowWidth - 0.5, 0.5);
+
+        // WindowCornerRadius defaults to 4 in breezesettingsdata.kcfg.
+        QCOMPARE(corners(frame.decoration->borderRadius()), QList<qreal>({4, 4, 4, 4}));
+        QVERIFY(!frame.decoration->barShape().contains(topLeft));
+
+        frame.window().setAdjacentScreenEdges(edges);
+        QCOMPARE(corners(frame.decoration->borderRadius()), QList<qreal>({0, 0, 0, 0}));
+        QVERIFY(frame.decoration->barShape().contains(topLeft));
+        QVERIFY(frame.decoration->barShape().contains(topRight));
+    }
+
+    void buttonsFollowTallerBar()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const qreal before = frame.decoration->barHeight();
+
+        QFont large;
+        large.setPixelSize(40);
+        frame.bridge.lastSettings->setFont(large);
+        const qreal bar = frame.decoration->barHeight();
+        QVERIFY2(bar > before, qPrintable(QStringLiteral("bar %1 after %2").arg(bar).arg(before)));
+        QCOMPARE(frame.decoration->borderTop(), bar);
+
+        const QList<Button *> buttons = frame.decoration->findChildren<Button *>();
+        QCOMPARE(buttons.size(), 3);
+        for (const Button *button : buttons) {
+            QCOMPARE(button->geometry().top(), 0.0);
+            QCOMPARE(button->geometry().height(), bar);
+        }
+    }
+
+    void animationFactorFollowsKdeglobals()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        // 150 ms times AnimationDurationFactor, which kdeglobals leaves at 1.
+        QCOMPARE(frame.decoration->animationsDuration(), 150.0);
+
+        // Written as System Settings writes it, with no KWin reconfigure after.
+        KConfig globals(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
+        KConfigGroup(&globals, QStringLiteral("KDE")).writeEntry("AnimationDurationFactor", 0.5, KConfig::Notify);
+        QVERIFY(globals.sync());
+        QTRY_COMPARE(frame.decoration->animationsDuration(), 75.0);
+    }
+
+    void shadowStyleDrawsOnlyShadow()
+    {
+        Frame frame(KDecoration3::Style::Shadow);
+        QVERIFY(frame.initialized);
+        QCOMPARE(frame.decoration->borders(), QMarginsF());
+        QVERIFY(frame.decoration->findChildren<Button *>().isEmpty());
+        QVERIFY(frame.decoration->shadow());
+
+        QImage blank(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+        blank.fill(Qt::transparent);
+        QCOMPARE(paintedFrame(frame), blank);
+
+        frame.window().setMaximized(true, true);
+        QCOMPARE(frame.decoration->borders(), QMarginsF());
+
+        // KWin asks for the style only from a plugin whose metadata lists it.
+        const KPluginMetaData metadata(QStringLiteral(DECORATION_PLUGIN));
+        QVERIFY2(metadata.isValid(), DECORATION_PLUGIN);
+        const QJsonArray styles = metadata.rawData().value(QStringLiteral("org.kde.kdecoration3")).toObject().value(QStringLiteral("styles")).toArray();
+        QVERIFY(styles.contains(QStringLiteral("shadow")));
+        QVERIFY(styles.contains(QStringLiteral("titled")));
+    }
+
+    void portalHighContrastDrawsOpaqueBar()
+    {
+        Frame first;
+        Frame second;
+        QVERIFY(first.initialized && second.initialized);
+        // One read for every frame, and no frame waits for its answer.
+        QTRY_COMPARE(m_portal->requests, QStringList{QStringLiteral("org.freedesktop.appearance contrast")});
+        // TitleBarOpacityActive 60 is 60 * 255 / 100.
+        QCOMPARE(paintedBarAlpha(first), 153);
+        QVERIFY(!first.decoration->blurRegion().isEmpty());
+
+        m_portal->answer(1);
+        QTRY_COMPARE(paintedBarAlpha(first), 255);
+        QCOMPARE(paintedBarAlpha(second), 255);
+        QVERIFY(first.decoration->blurRegion().isEmpty());
+
+        // Only the portal speaks for the setting.
+        SignalWitness witness;
+        auto bus = QDBusConnection::sessionBus();
+        QVERIFY(bus.connect(QString(), PortalPath, PortalInterface, QStringLiteral("SettingChanged"), &witness, SLOT(hear())));
+        QVERIFY(bus.send(contrastChange(0)));
+        QTRY_COMPARE(witness.heard, 1);
+        QCOMPARE(paintedBarAlpha(first), 255);
+
+        m_portal->announce(0);
+        QTRY_COMPARE(witness.heard, 2);
+        QCOMPARE(paintedBarAlpha(first), 153);
+        QCOMPARE(paintedBarAlpha(second), 153);
+    }
+
+private:
+    QTemporaryDir m_config;
+    std::unique_ptr<FakePortal> m_portal;
+};
+
+QTEST_MAIN(DecorationTest)
+
+#include "decorationtest.moc"

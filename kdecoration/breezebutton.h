@@ -30,13 +30,10 @@ public:
 
     void paint(QPainter *painter, const QRectF &repaintRegion) override;
 
-    QSizeF preferredSize() const
-    {
-        return m_preferredSize;
-    }
+    //* the button's slot in the bar, as tall as the bar
+    QSizeF preferredSize() const;
 
 private Q_SLOTS:
-    void reconfigure();
     void updateAnimationState(bool hovered);
 
 private:
@@ -45,7 +42,6 @@ private:
     QVariantAnimation *m_animation;
     //* hover progress, 0 to 1
     qreal m_hover = 0;
-    QSizeF m_preferredSize;
 };
 
 } // namespace Big

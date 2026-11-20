@@ -34,6 +34,7 @@
         "Name": "Big"
     },
     "org.kde.kdecoration3": {
-        "recommendedBorderSize": "None"
+        "recommendedBorderSize": "None",
+        "styles": ["shadow", "titled"]
     }
 }

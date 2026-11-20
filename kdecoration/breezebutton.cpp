@@ -59,10 +59,7 @@ Button::Button(ButtonType type, Decoration *decoration, QObject *parent)
     connect(decoration->window(), &KDecoration3::DecoratedWindow::iconChanged, this, [this]() {
         update();
     });
-    connect(decoration->settings().get(), &KDecoration3::DecorationSettings::reconfigured, this, &Button::reconfigure);
     connect(this, &KDecoration3::DecorationButton::hoveredChanged, this, &Button::updateAnimationState);
-
-    reconfigure();
 }
 
 Button::Button(QObject *parent, const QVariantList &args)
@@ -107,20 +104,18 @@ Button *Button::create(ButtonType type, KDecoration3::Decoration *decoration, QO
     return button;
 }
 
-void Button::reconfigure()
+QSizeF Button::preferredSize() const
 {
     auto d = qobject_cast<Decoration *>(decoration());
     if (!d) {
-        return;
+        return QSizeF();
     }
-    const qreal height = d->barHeight();
     const bool integrated = d->internalSettings()->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
     // An integrated button is a slot of the bar, as wide as two of its sides
     // less a little: 36, 44 or 52 pixels for the three sizes.
     const qreal slot = integrated ? 2 * d->internalSettings()->buttonSize() - 4 : d->buttonCircle() + 2 * CircleMargin;
     const qreal width = type() == ButtonType::Spacer ? d->buttonCircle() / 2 : slot;
-    m_preferredSize = QSizeF(width, height);
-    m_animation->setDuration(d->animationsDuration());
+    return QSizeF(width, d->barHeight());
 }
 
 void Button::updateAnimationState(bool hovered)
@@ -133,6 +128,7 @@ void Button::updateAnimationState(bool hovered)
     }
     m_animation->setDirection(hovered ? QAbstractAnimation::Forward : QAbstractAnimation::Backward);
     if (m_animation->state() != QAbstractAnimation::Running) {
+        m_animation->setDuration(d->animationsDuration());
         m_animation->start();
     }
 }

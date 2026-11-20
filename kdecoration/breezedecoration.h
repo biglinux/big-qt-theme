@@ -40,10 +40,7 @@ public:
         return m_internalSettings;
     }
 
-    qreal animationsDuration() const
-    {
-        return m_animationDuration;
-    }
+    qreal animationsDuration() const;
 
     //* the bar's height, the line under it included
     qreal barHeight() const;
@@ -83,11 +80,12 @@ private:
     bool isLeftEdge() const;
     bool isRightEdge() const;
     bool isBottomEdge() const;
+    //* against any screen edge: maximized, or tiled to a half or a quarter
+    bool isTiled() const;
 
     InternalSettingsPtr m_internalSettings;
     KDecoration3::DecorationButtonGroup *m_leftButtons = nullptr;
     KDecoration3::DecorationButtonGroup *m_rightButtons = nullptr;
-    qreal m_animationDuration = 0;
     qreal m_cornerRadius = 0;
     qreal m_barHeight = 0;
 };
