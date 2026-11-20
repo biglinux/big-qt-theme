@@ -277,7 +277,7 @@
     </entry>
 
     <entry name="AnimationsDuration" type="Int">
-      <default>100</default>
+      <default>200</default>
       <min>0</min>
       <max>5000</max>
     </entry>
