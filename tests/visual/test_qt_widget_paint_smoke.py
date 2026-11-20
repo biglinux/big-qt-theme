@@ -94,7 +94,8 @@ class WidgetPaintSmokeTest(unittest.TestCase):
             QProgressBar(),
             QScrollBar(),
             QDialogButtonBox(
-                QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+                QDialogButtonBox.StandardButton.Ok
+                | QDialogButtonBox.StandardButton.Cancel
             ),
         ):
             rows.addWidget(widget)

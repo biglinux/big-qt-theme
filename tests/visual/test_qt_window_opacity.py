@@ -27,7 +27,9 @@ class WindowOpacityTest(unittest.TestCase):
     def test_windows_take_an_alpha_channel_before_creation(self) -> None:
         for window in (QMainWindow(), QDialog()):
             window.ensurePolished()
-            translucent = window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+            translucent = window.testAttribute(
+                Qt.WidgetAttribute.WA_TranslucentBackground
+            )
             self.assertEqual(translucent, self.translucent, type(window).__name__)
 
     def test_window_background_paints_its_opacity(self) -> None:
@@ -56,7 +58,9 @@ class WindowOpacityTest(unittest.TestCase):
         window = QMainWindow()
         side_panel = KFilePlacesView()
         palette = side_panel.viewport().palette()
-        palette.setColor(side_panel.viewport().backgroundRole(), Qt.GlobalColor.transparent)
+        palette.setColor(
+            side_panel.viewport().backgroundRole(), Qt.GlobalColor.transparent
+        )
         side_panel.viewport().setPalette(palette)
         window.setCentralWidget(side_panel)
         window.resize(200, 120)
@@ -86,8 +90,12 @@ class WindowOpacityTest(unittest.TestCase):
                 for t, w in zip(text.getRgb()[:3], window_color.getRgb()[:3])
             )
             for desktop in ((0, 0, 0), (255, 255, 255)):
-                background = tuple(alpha * s + (1 - alpha) * d for s, d in zip(sidebar, desktop))
-                self.assertGreaterEqual(contrast(title, background), 4.5, (group, desktop))
+                background = tuple(
+                    alpha * s + (1 - alpha) * d for s, d in zip(sidebar, desktop)
+                )
+                self.assertGreaterEqual(
+                    contrast(title, background), 4.5, (group, desktop)
+                )
 
 
 def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
@@ -95,7 +103,8 @@ def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
 
     def luminance(rgb: tuple[float, ...]) -> float:
         linear = [
-            v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255 for c in rgb)
+            v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+            for v in (c / 255 for c in rgb)
         ]
         return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 

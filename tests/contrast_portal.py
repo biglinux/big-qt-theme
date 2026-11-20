@@ -30,7 +30,7 @@ from PyQt6.QtDBus import (
 @pyqtClassInfo("D-Bus Interface", "org.freedesktop.portal.Settings")
 class PortalSettings(QDBusAbstractAdaptor):
     @pyqtSlot(str, str, QDBusMessage)
-    def ReadOne(self, namespace: str, key: str, message: QDBusMessage) -> None:  # noqa: N802
+    def ReadOne(self, namespace: str, key: str, message: QDBusMessage) -> None:
         message.setDelayedReply(True)
         if (namespace, key) == ("org.freedesktop.appearance", "contrast"):
             # The portal's contrast is a uint32, 1 for high contrast.

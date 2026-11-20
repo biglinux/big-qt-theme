@@ -11,8 +11,8 @@ import unittest
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette, QRegion
 from PyQt6.QtWidgets import (
-    QFrame,
     QDockWidget,
+    QFrame,
     QLineEdit,
     QListView,
     QListWidget,
@@ -226,7 +226,9 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         side_panel = KFilePlacesView()
         side_panel.resize(160, 120)
         palette = side_panel.viewport().palette()
-        palette.setColor(side_panel.viewport().backgroundRole(), Qt.GlobalColor.transparent)
+        palette.setColor(
+            side_panel.viewport().backgroundRole(), Qt.GlobalColor.transparent
+        )
         side_panel.viewport().setPalette(palette)
         side_panel.ensurePolished()
 
@@ -242,9 +244,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         dock.show()
         self.application.processEvents()
 
-        self.assertTrue(
-            dock.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        )
+        self.assertTrue(dock.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
         self.assertTrue(dock.mask().isEmpty())
 
         dock.style().unpolish(dock)
@@ -556,14 +556,24 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         )
         center_y = option.rect.center().y()
 
-        image = rendered_item_view_image(side_panel, option, QStyle.StateFlag.State_Selected)
-        self.assertLess(color_distance(image.pixelColor(option.rect.center()), expected), 3)
+        image = rendered_item_view_image(
+            side_panel, option, QStyle.StateFlag.State_Selected
+        )
+        self.assertLess(
+            color_distance(image.pixelColor(option.rect.center()), expected), 3
+        )
         self.assertEqual(image.pixelColor(0, center_y), QColor("#1b6acb"))
-        self.assertNotEqual(image.pixelColor(image.width() - 1, center_y), QColor("#1b6acb"))
+        self.assertNotEqual(
+            image.pixelColor(image.width() - 1, center_y), QColor("#1b6acb")
+        )
 
         option.direction = Qt.LayoutDirection.RightToLeft
-        mirrored = rendered_item_view_image(side_panel, option, QStyle.StateFlag.State_Selected)
-        self.assertEqual(mirrored.pixelColor(mirrored.width() - 1, center_y), QColor("#1b6acb"))
+        mirrored = rendered_item_view_image(
+            side_panel, option, QStyle.StateFlag.State_Selected
+        )
+        self.assertEqual(
+            mirrored.pixelColor(mirrored.width() - 1, center_y), QColor("#1b6acb")
+        )
         self.assertNotEqual(mirrored.pixelColor(0, center_y), QColor("#1b6acb"))
 
 

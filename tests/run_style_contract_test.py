@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
-
+from pathlib import Path
 
 # The [Style] keys of each button look BigStyle writes.
 BUTTON_LOOKS = {
@@ -62,7 +61,9 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--mode", choices=MODES, required=True)
     parser.add_argument("--plugin-root", type=Path, required=True)
     parser.add_argument("--sidebar-current-tint", type=int, default=0)
-    parser.add_argument("--layout", choices=("integrated", "floating"), default="integrated")
+    parser.add_argument(
+        "--layout", choices=("integrated", "floating"), default="integrated"
+    )
     parser.add_argument("--buttons", choices=BUTTON_LOOKS, default="plain")
     parser.add_argument("--library-root", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
@@ -100,7 +101,9 @@ def main() -> int:
             encoding="utf-8",
         )
         # A header colour gives the menu and tool bars a plane of their own.
-        header = "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
+        header = (
+            "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
+        )
         (config_root / "kdeglobals").write_text(
             f"[KDE]\nShowIconsOnPushButtons=false\n{header}",
             encoding="utf-8",
@@ -140,7 +143,9 @@ def main() -> int:
         if high_contrast:
             # The style takes high contrast from the settings portal only.
             bus_config = config_root / "session.conf"
-            bus_config.write_text(PRIVATE_BUS_CONFIG.format(directory=config_root), encoding="utf-8")
+            bus_config.write_text(
+                PRIVATE_BUS_CONFIG.format(directory=config_root), encoding="utf-8"
+            )
             portal = Path(__file__).with_name("contrast_portal.py")
             command = [
                 "dbus-run-session",

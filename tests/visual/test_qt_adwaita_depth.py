@@ -20,7 +20,6 @@ from PyQt6.QtWidgets import (
 )
 from style_under_test import big_application
 
-
 WINDOW = QColor("#eff1f5")
 BUTTON = QColor("#ffffff")
 TEXT = QColor("#4c4f69")
@@ -153,7 +152,9 @@ class AdwaitaDepthTest(unittest.TestCase):
         center = neutral.rect().center()
         default_fill = default.pixelColor(center)
         self.assertLess(color_distance(default_fill, ACCENT), 40)
-        self.assertGreater(color_distance(default_fill, neutral.pixelColor(center)), 120)
+        self.assertGreater(
+            color_distance(default_fill, neutral.pixelColor(center)), 120
+        )
 
     def test_resting_face_is_lit_from_above(self) -> None:
         if not self.has_depth:
@@ -165,7 +166,9 @@ class AdwaitaDepthTest(unittest.TestCase):
         bottom = image.pixelColor(x, image.height() - 8)
         self.assertGreater(lightness(top), lightness(bottom) + 3)
         self.assertLess(color_distance(image.pixelColor(x, 0), WINDOW), 2)
-        self.assertLess(lightness(image.pixelColor(x, image.height() - 4)), lightness(WINDOW) - 2)
+        self.assertLess(
+            lightness(image.pixelColor(x, image.height() - 4)), lightness(WINDOW) - 2
+        )
 
     def test_pressed_face_has_walls(self) -> None:
         if not self.has_depth:
@@ -181,8 +184,12 @@ class AdwaitaDepthTest(unittest.TestCase):
     def test_flat_button_casts_nothing(self) -> None:
         image = self.render_button(flat=True)
         x = image.width() // 2
-        self.assertLess(color_distance(image.pixelColor(image.rect().center()), WINDOW), 4)
-        self.assertLess(color_distance(image.pixelColor(x, image.height() - 2), WINDOW), 2)
+        self.assertLess(
+            color_distance(image.pixelColor(image.rect().center()), WINDOW), 4
+        )
+        self.assertLess(
+            color_distance(image.pixelColor(x, image.height() - 2), WINDOW), 2
+        )
 
     def test_inactive_document_tab_lies_in_strip(self) -> None:
         image = self.render_document_tab(selected=False)
