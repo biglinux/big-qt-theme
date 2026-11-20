@@ -418,15 +418,6 @@
       <max>64</max>
     </entry>
 
-    <!-- debugging -->
-    <entry name="WidgetExplorerEnabled" type="Bool">
-      <default>false</default>
-    </entry>
-
-    <entry name="DrawWidgetRects" type="Bool">
-      <default>false</default>
-    </entry>
-
     <!-- transparency -->
     <entry name="MenuOpacity" type="Int">
         <default>100</default>

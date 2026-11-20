@@ -18,7 +18,6 @@
 #include "breezesplitterproxy.h"
 #include "breezestyleconfigdata.h"
 #include "breezetoolsarea.h"
-#include "breezewidgetexplorer.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
 #include "windowbuttonglyph.h"
@@ -135,9 +134,6 @@ constexpr auto WindowBlurRegionProperty = "_bigWindowBlurRegion";
 constexpr auto ToolsAreaBlurRegionProperty = "_bigToolsAreaBlurRegion";
 constexpr auto LayoutCardProperty = "_bigLayoutCard";
 constexpr auto LayoutCardViewProperty = "_bigLayoutCardView";
-#ifdef Q_OS_WIN
-constexpr auto DockWindowFlagsProperty = "_bigAdwaitaDockWindowFlags";
-#endif
 
 namespace BigPrivate
 {
@@ -962,7 +958,6 @@ Style::Style()
     , _mdiWindowShadowFactory(std::make_unique<MdiWindowShadowFactory>())
     , _splitterFactory(std::make_unique<SplitterFactory>())
     , _toolsArea(std::make_unique<ToolsArea>(_renderer))
-    , _widgetExplorer(std::make_unique<WidgetExplorer>())
     , _tabBarData(std::make_unique<BigPrivate::TabBarData>())
 #if BREEZE_HAVE_KSTYLE
     , SH_ArgbDndWindow(newStyleHint(QStringLiteral("SH_ArgbDndWindow")))
@@ -1250,9 +1245,6 @@ void Style::polish(QWidget *widget)
         // and alter palette
         if (!widget->property(DockTranslucentBackgroundProperty).isValid()) {
             widget->setProperty(DockTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
-#ifdef Q_OS_WIN
-            widget->setProperty(DockWindowFlagsProperty, QVariant::fromValue(widget->windowFlags()));
-#endif
         }
         setTranslucentBackground(widget);
         widget->setAutoFillBackground(false);
@@ -1659,10 +1651,6 @@ void Style::unpolish(QWidget *widget)
     if (dockTranslucentBackground.isValid()) {
         widget->setAttribute(Qt::WA_TranslucentBackground, dockTranslucentBackground.toBool());
         widget->setProperty(DockTranslucentBackgroundProperty, QVariant());
-#ifdef Q_OS_WIN
-        widget->setWindowFlags(widget->property(DockWindowFlagsProperty).value<Qt::WindowFlags>());
-        widget->setProperty(DockWindowFlagsProperty, QVariant());
-#endif
     }
 
     const QVariant dockMask = widget->property(DockMaskProperty);
@@ -3431,9 +3419,6 @@ bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
     if (event->type() == QEvent::Show && dockWidget->isFloating()) {
         if (!dockWidget->property(DockTranslucentBackgroundProperty).isValid()) {
             dockWidget->setProperty(DockTranslucentBackgroundProperty, dockWidget->testAttribute(Qt::WA_TranslucentBackground));
-#ifdef Q_OS_WIN
-            dockWidget->setProperty(DockWindowFlagsProperty, QVariant::fromValue(dockWidget->windowFlags()));
-#endif
         }
         if (!dockWidget->property(DockMaskProperty).isValid()) {
             dockWidget->setProperty(DockMaskProperty, QVariant::fromValue(dockWidget->mask()));
@@ -3809,10 +3794,6 @@ void Style::loadConfiguration()
     } else {
         _frameFocusPrimitive = &Style::emptyPrimitive;
     }
-
-    // widget explorer
-    _widgetExplorer->setEnabled(StyleConfigData::widgetExplorerEnabled());
-    _widgetExplorer->setDrawWidgetRects(StyleConfigData::drawWidgetRects());
 
     // These modes change control sizes, and the layout the frames of its cards,
     // which a widget asks for again only on a style change.
@@ -9671,11 +9652,6 @@ qreal Style::dialAngle(const QStyleOptionSlider *sliderOption, int value) const
 void Style::setTranslucentBackground(QWidget *widget) const
 {
     widget->setAttribute(Qt::WA_TranslucentBackground);
-
-#ifdef Q_OS_WIN
-    // FramelessWindowHint is needed on windows to make WA_TranslucentBackground work properly
-    widget->setWindowFlags(widget->windowFlags() | Qt::FramelessWindowHint);
-#endif
 }
 
 //____________________________________________________________________________________

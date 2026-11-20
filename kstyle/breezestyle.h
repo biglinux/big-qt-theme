@@ -52,7 +52,6 @@ class MdiWindowShadowFactory;
 class Mnemonics;
 class WindowShadows;
 class SplitterFactory;
-class WidgetExplorer;
 class WindowDrag;
 class BlurRegions;
 class ToolsArea;
@@ -492,7 +491,6 @@ private:
     std::unique_ptr<MdiWindowShadowFactory> _mdiWindowShadowFactory;
     std::unique_ptr<SplitterFactory> _splitterFactory;
     std::unique_ptr<ToolsArea> _toolsArea;
-    std::unique_ptr<WidgetExplorer> _widgetExplorer;
     std::unique_ptr<BigPrivate::TabBarData> _tabBarData;
 
     //* icon hash

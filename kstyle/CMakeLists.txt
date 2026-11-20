@@ -1,7 +1,6 @@
 ################# includes #################
 include_directories(
   animations
-  debug
 )
 
 include_directories(${CMAKE_SOURCE_DIR}/libbreezecommon)
@@ -33,7 +32,6 @@ set(breeze_PART_SRCS
     animations/breezetransitionwidget.cpp
     animations/breezewidgetstateengine.cpp
     animations/breezewidgetstatedata.cpp
-    debug/breezewidgetexplorer.cpp
     breezeaddeventfilter.cpp
     breezeblurregions.cpp
     breezeframeshadow.cpp
