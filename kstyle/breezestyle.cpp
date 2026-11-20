@@ -6331,12 +6331,6 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                                 : state.testFlag(State_Sunken) ? AdwaitaMetrics::ViewPressedOverlayAlpha
                                                                : AdwaitaMetrics::ViewHoverOverlayAlpha);
         }
-    } else if (mouseOver && !hasCustomBackground) {
-        if (!selected) {
-            color.setAlphaF(Metrics::Blend_Value);
-        } else {
-            color = color.lighter(Metrics::Focus_LightenColorValue);
-        }
     }
 
     // A sidebar's current row wears an accent tint BigStyle weighed against
@@ -6768,15 +6762,14 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool checked(state & State_On);
     const bool sunken(state & (State_On | State_Sunken));
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
-    const bool useAdwaitaDisabledOpacity = !enabled;
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
     QPalette contentPalette(palette);
     if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
         contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
     }
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         contentPalette.setCurrentColorGroup(QPalette::Active);
     }
     // content
@@ -6853,21 +6846,14 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     if (hasIcon && iconRect.isValid()) {
         // icon state and mode
         const QIcon::State iconState(sunken ? QIcon::On : QIcon::Off);
-        QIcon::Mode iconMode;
-        if (!enabled && !useAdwaitaDisabledOpacity) {
-            iconMode = QIcon::Disabled;
-        } else {
-            iconMode = QIcon::Normal;
-        }
-
         const qreal dpr = _renderer->devicePixelRatio(painter);
-        const auto pixmap = _renderer->coloredIcon(buttonOption->icon, contentPalette, iconSize, dpr, iconMode, iconState);
+        const auto pixmap = _renderer->coloredIcon(buttonOption->icon, contentPalette, iconSize, dpr, QIcon::Normal, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
     }
 
     // render text
     if (hasText && textRect.isValid()) {
-        drawItemText(painter, textRect, textFlags, contentPalette, enabled || useAdwaitaDisabledOpacity, buttonOption->text, textRole);
+        drawItemText(painter, textRect, textFlags, contentPalette, true, buttonOption->text, textRole);
     }
 
     painter->restore();
@@ -6965,7 +6951,6 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool mouseOver(enabled && (option->state & State_MouseOver));
     const bool flat(state & State_AutoRaise);
     const bool toolBarButton = BigPrivate::isToolBarButton(option, widget);
-    const bool useAdwaitaDisabledOpacity = !enabled;
     BigPrivate::PainterStateSaver painterState(painter);
     QPalette contentPalette(option->palette);
     if (checked && AdwaitaMetrics::tonalButtons()) {
@@ -6973,7 +6958,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     } else if (toolBarButton && AdwaitaMetrics::tonalButtons()) {
         contentPalette = BigPrivate::tonalToolBarButtonPalette(contentPalette);
     }
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
         contentPalette.setCurrentColorGroup(QPalette::Active);
     }
@@ -7061,7 +7046,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         if (hasArrow) {
             QStyleOptionToolButton copy(*toolButtonOption);
             copy.rect = iconRect;
-            if (useAdwaitaDisabledOpacity) {
+            if (!enabled) {
                 copy.state |= State_Enabled;
                 copy.palette = contentPalette;
             }
@@ -7085,14 +7070,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         } else {
             // icon state and mode
             const QIcon::State iconState(sunken ? QIcon::On : QIcon::Off);
-            QIcon::Mode iconMode;
-            if (!enabled && !useAdwaitaDisabledOpacity) {
-                iconMode = QIcon::Disabled;
-            } else if (mouseOver && flat) {
-                iconMode = QIcon::Active;
-            } else {
-                iconMode = QIcon::Normal;
-            }
+            const QIcon::Mode iconMode = mouseOver && flat ? QIcon::Active : QIcon::Normal;
 
             const qreal dpr = _renderer->devicePixelRatio(painter);
             const QPixmap pixmap = _renderer->coloredIcon(toolButtonOption->icon, contentPalette, iconSize, dpr, iconMode, iconState);
@@ -7108,7 +7086,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         }
 
         painter->setFont(toolButtonOption->font);
-        drawItemText(painter, textRect, textFlags, contentPalette, enabled || useAdwaitaDisabledOpacity, toolButtonOption->text, textRole);
+        drawItemText(painter, textRect, textFlags, contentPalette, true, toolButtonOption->text, textRole);
     }
 
     return true;
@@ -9087,8 +9065,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
     const bool enabled(state & State_Enabled);
     const bool mouseOver(enabled && (state & State_MouseOver));
     const bool hasFocus(enabled && (state & State_HasFocus));
-    const bool useAdwaitaDisabledOpacity = !enabled;
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->save();
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::DisabledOpacity);
         palette.setCurrentColorGroup(QPalette::Active);
@@ -9247,7 +9224,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         _renderer->renderFocusRing(painter, handleRect, palette, focusOpacity, handleRect.width() / 2.0);
     }
 
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->restore();
     }
 
@@ -9276,8 +9253,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
     const qreal hoverOpacity = animatedHoverOpacity == AnimationData::OpacityInvalid ? ((mouseOver || sunken) && enabled ? 1.0 : 0.0) : animatedHoverOpacity;
     const qreal animatedFocusOpacity = _animations->dialEngine().visualFocusOpacity(widget);
     const qreal focusOpacity = animatedFocusOpacity == AnimationData::OpacityInvalid ? (visualFocus && enabled ? 1.0 : 0.0) : animatedFocusOpacity;
-    const bool useAdwaitaDisabledOpacity = !enabled;
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->save();
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::DisabledOpacity);
         palette.setCurrentColorGroup(QPalette::Active);
@@ -9339,7 +9315,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
         _renderer->renderFocusRing(painter, handleRect, palette, focusOpacity, handleRect.width() / 2.0);
     }
 
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->restore();
     }
     return true;
