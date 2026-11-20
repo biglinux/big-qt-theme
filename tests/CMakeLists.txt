@@ -10,8 +10,11 @@ execute_process(
     ERROR_QUIET
 )
 
+# Without PyQt6 the build still configures, and ctest reports the missing
+# suites as one failing test rather than passing without them.
 if(NOT PYQT6_IMPORT_RESULT EQUAL 0)
-    message(STATUS "PyQt6 is unavailable; skipping the Qt widget contract tests")
+    message(WARNING "PyQt6 is unavailable; the Qt widget contract tests cannot run")
+    add_test(NAME style-contracts-need-pyqt6 COMMAND "${CMAKE_COMMAND}" -E false)
     return()
 endif()
 
