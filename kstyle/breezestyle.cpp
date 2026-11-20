@@ -121,6 +121,8 @@ constexpr auto SidePanelAutoFillProperty = "_bigAdwaitaSidePanelAutoFill";
 constexpr auto TextSelectionPaletteProperty = "_bigAdwaitaTextSelectionPalette";
 constexpr auto SpinBoxEditorPaletteProperty = "_bigAdwaitaSpinBoxEditorPalette";
 constexpr auto ComboPopupMinimumWidthProperty = "_bigAdwaitaComboPopupMinimumWidth";
+constexpr auto PushButtonAutoDefaultProperty = "_bigAdwaitaPushButtonAutoDefault";
+constexpr auto BarContentsMarginsProperty = "_bigAdwaitaBarContentsMargins";
 constexpr auto EntryActionEffectProperty = "_bigAdwaitaEntryActionEffect";
 constexpr auto ButtonVisualFocusProperty = "_bigAdwaitaButtonVisualFocus";
 constexpr auto TabVisualFocusProperty = "_bigAdwaitaTabVisualFocus";
@@ -250,6 +252,12 @@ public:
         const int horizontalInset = Big::AdwaitaMetrics::MenuMargin + Big::AdwaitaMetrics::MenuPadding;
         opt.rect.adjust(horizontalInset, 0, -horizontalInset, 0);
         QItemDelegate::paint(painter, opt, index);
+    }
+
+    //* the delegate this one took the place of
+    QAbstractItemDelegate *proxy() const
+    {
+        return _proxy.data();
     }
 
     //* size hint for index
@@ -1284,6 +1292,10 @@ void Style::polish(QWidget *widget)
         }
         setTranslucentBackground(widget);
         widget->setAutoFillBackground(false);
+        if (!widget->property(BarContentsMarginsProperty).isValid()) {
+            const QMargins margins = widget->contentsMargins();
+            widget->setProperty(BarContentsMarginsProperty, QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()});
+        }
         widget->setContentsMargins({});
         addEventFilter(widget);
 
@@ -1349,6 +1361,10 @@ void Style::polish(QWidget *widget)
                    || (position == Position::Left && widget->layoutDirection() == Qt::RightToLeft)) {
             left += splitterWidth;
         }
+        if (!widget->property(BarContentsMarginsProperty).isValid()) {
+            const QMargins margins = widget->contentsMargins();
+            widget->setProperty(BarContentsMarginsProperty, QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()});
+        }
         widget->setContentsMargins(left, splitterWidth, right, splitterWidth);
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
@@ -1374,6 +1390,9 @@ void Style::polish(QWidget *widget)
         bool autoDefaultNoDialog = pushButton->autoDefault() && !dialog;
         bool autoDefaultInDialog = pushButton->autoDefault() && dialog;
         auto dialogButtonBox = qobject_cast<QDialogButtonBox *>(pushButton->parent());
+        if (!pushButton->property(PushButtonAutoDefaultProperty).isValid()) {
+            pushButton->setProperty(PushButtonAutoDefaultProperty, pushButton->autoDefault());
+        }
         pushButton->setAutoDefault(autoDefaultNoDialog || (autoDefaultInDialog && dialogButtonBox));
     }
     if (_toolsArea->hasHeaderColors()) {
@@ -1666,7 +1685,25 @@ void Style::unpolish(QWidget *widget)
                 itemView->setMinimumWidth(originalMinimumWidth.toInt());
                 itemView->setProperty(ComboPopupMinimumWidthProperty, QVariant());
             }
+            auto delegate = dynamic_cast<BigPrivate::ComboBoxItemDelegate *>(itemView->itemDelegate());
+            if (delegate && delegate->proxy()) {
+                itemView->setItemDelegate(delegate->proxy());
+                delete delegate;
+            }
         }
+    }
+
+    // A button's automatic default is lost to the explicit value it had.
+    const QVariant autoDefault = widget->property(PushButtonAutoDefaultProperty);
+    if (autoDefault.isValid()) {
+        static_cast<QPushButton *>(widget)->setAutoDefault(autoDefault.toBool());
+        widget->setProperty(PushButtonAutoDefaultProperty, QVariant());
+    }
+
+    const QVariantList barContentsMargins = widget->property(BarContentsMarginsProperty).toList();
+    if (barContentsMargins.size() == 4) {
+        widget->setContentsMargins(barContentsMargins[0].toInt(), barContentsMargins[1].toInt(), barContentsMargins[2].toInt(), barContentsMargins[3].toInt());
+        widget->setProperty(BarContentsMarginsProperty, QVariant());
     }
 
     const QVariant calendarBackgroundRole = widget->property(CalendarBackgroundRoleProperty);

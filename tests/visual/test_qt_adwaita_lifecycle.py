@@ -35,9 +35,12 @@ from PyQt6.QtWidgets import (
     QCalendarWidget,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDockWidget,
     QGraphicsOpacityEffect,
     QLineEdit,
     QMainWindow,
+    QPushButton,
     QSpinBox,
     QSplitter,
     QStyle,
@@ -111,6 +114,10 @@ def menu_arrow_image(button: QToolButton, *, hovered: bool) -> QImage:
     return image
 
 
+class KMultiTabBar(QWidget):
+    """Stand in for KDE's side bar of tabs, which the style knows by class name."""
+
+
 class AdwaitaLifecycleTest(unittest.TestCase):
     """Exercise every Adwaita widget mutation through unpolish()."""
 
@@ -168,6 +175,37 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.assertGreaterEqual(combo_box.view().minimumWidth(), 120)
         combo_box.style().unpolish(combo_box)
         self.assertEqual(combo_box.view().minimumWidth(), 37)
+
+    def test_combo_delegate_is_restored(self) -> None:
+        combo_box = QComboBox()
+        original = combo_box.view().itemDelegate()
+        combo_box.ensurePolished()
+
+        self.assertIsNot(combo_box.view().itemDelegate(), original)
+        combo_box.style().unpolish(combo_box)
+        self.assertIs(combo_box.view().itemDelegate(), original)
+
+    def test_push_button_auto_default_is_restored(self) -> None:
+        # In a dialog and outside a button box: on by Qt's rule, off by the style's.
+        dialog = QDialog()
+        button = QPushButton("Apply", QWidget(dialog))
+        self.assertTrue(button.autoDefault())
+        button.ensurePolished()
+
+        self.assertFalse(button.autoDefault())
+        button.style().unpolish(button)
+        self.assertTrue(button.autoDefault())
+
+    def test_bar_margins_are_restored(self) -> None:
+        for widget in (QDockWidget(), KMultiTabBar()):
+            with self.subTest(widget=type(widget).__name__):
+                margins = QMargins(3, 4, 5, 6)
+                widget.setContentsMargins(margins)
+                widget.ensurePolished()
+
+                self.assertNotEqual(widget.contentsMargins(), margins)
+                widget.style().unpolish(widget)
+                self.assertEqual(widget.contentsMargins(), margins)
 
     def test_calendar_frame_state_is_restored(self) -> None:
         calendar = QCalendarWidget()
