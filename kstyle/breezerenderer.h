@@ -445,8 +445,6 @@ private:
     //@}
 
     qreal _contrastBias;
-
-    friend class ToolsArea;
 };
 
 }

@@ -19,8 +19,6 @@ namespace Big
 //________________________________________________
 bool TransitionWidget::_paintEnabled = true;
 
-int TransitionWidget::_steps = 0;
-
 //________________________________________________
 TransitionWidget::TransitionWidget(QWidget *parent, int duration)
     : QWidget(parent)
