@@ -3325,16 +3325,18 @@ void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
         QRect rect(0, 0, dialog->width(), 0);
         const auto color = _toolsArea->palette().brush(dialog->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
 
-        if (vLayout->menuBar()) {
+        // A hidden bar keeps a geometry the layout no longer sets.
+        if (vLayout->menuBar() && !vLayout->menuBar()->isHidden()) {
             rect.setHeight(rect.height() + vLayout->menuBar()->rect().height());
         }
 
         for (int i = 0, count = vLayout->count(); i < count; i++) {
-            const auto layoutItem = vLayout->itemAt(i);
-            if (layoutItem->widget() && qobject_cast<QToolBar *>(layoutItem->widget())) {
-                rect.setHeight(rect.height() + layoutItem->widget()->rect().height() + vLayout->spacing());
-            } else {
+            const auto toolBar = qobject_cast<QToolBar *>(vLayout->itemAt(i)->widget());
+            if (!toolBar) {
                 break;
+            }
+            if (!toolBar->isHidden()) {
+                rect.setHeight(rect.height() + toolBar->rect().height() + vLayout->spacing());
             }
         }
 

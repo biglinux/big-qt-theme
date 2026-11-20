@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""What the style's keys and its item view cache change."""
+"""What the style's keys, its item view cache and dialog bands change."""
 
 from __future__ import annotations
 
@@ -10,14 +10,18 @@ import unittest
 from pathlib import Path
 
 from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
+    QDialog,
+    QLabel,
     QListView,
     QStyle,
     QStyleOptionSlider,
     QStyleOptionViewItem,
+    QToolBar,
+    QVBoxLayout,
 )
 from style_under_test import big_application
 
@@ -27,6 +31,17 @@ STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
 # Adwaita's row heights (breezemetrics.h): a plain row, and a sidebar's.
 ITEM_VIEW_HEIGHT = 34
 SIDEBAR_ITEM_HEIGHT = 38
+
+
+def prepare_settings() -> str:
+    """Give the tools area a header color of its own."""
+    kdeglobals = CONFIG_HOME / "kdeglobals"
+    kdeglobals.write_text(
+        kdeglobals.read_text(encoding="utf-8")
+        + "[Colors:Header]\nBackgroundNormal=200,210,230\n",
+        encoding="utf-8",
+    )
+    return STYLE_CONFIG.read_text(encoding="utf-8")
 
 
 def reload_style_settings(
@@ -81,7 +96,7 @@ class StyleKeysTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.stock_settings = STYLE_CONFIG.read_text(encoding="utf-8")
+        cls.stock_settings = prepare_settings()
         cls.application = big_application()
 
     def test_scroll_bar_handle_reads_keys(self) -> None:
@@ -135,6 +150,30 @@ class StyleKeysTest(unittest.TestCase):
         self.assertEqual(
             heights, [ITEM_VIEW_HEIGHT, SIDEBAR_ITEM_HEIGHT, ITEM_VIEW_HEIGHT]
         )
+
+    def test_dialog_band_skips_hidden_toolbar(self) -> None:
+        def top_and_window(toolbar_shown: bool) -> tuple[QColor, QColor]:
+            dialog = QDialog()
+            layout = QVBoxLayout(dialog)
+            toolbar = QToolBar()
+            toolbar.addAction("Open")
+            layout.addWidget(toolbar)
+            layout.addWidget(QLabel("Body"))
+            toolbar.setVisible(toolbar_shown)
+            dialog.resize(240, 160)
+            dialog.show()
+            self.assertTrue(QTest.qWaitForWindowExposed(dialog))
+            image = dialog.grab().toImage()
+            dialog.close()
+            return (
+                image.pixelColor(image.width() // 2, 1),
+                dialog.palette().color(QPalette.ColorRole.Window),
+            )
+
+        top, window = top_and_window(True)
+        self.assertNotEqual(top.name(), window.name())
+        top, window = top_and_window(False)
+        self.assertEqual(top.name(), window.name())
 
 
 if __name__ == "__main__":
