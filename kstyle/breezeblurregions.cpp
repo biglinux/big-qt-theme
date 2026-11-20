@@ -18,7 +18,6 @@
 
 #include <QEvent>
 #include <QMenu>
-#include <QVector>
 
 namespace Big
 {

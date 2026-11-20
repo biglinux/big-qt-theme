@@ -9,14 +9,9 @@
 #include "breezemetrics.h"
 
 #include <QAbstractScrollArea>
-#include <QApplication>
-#include <QDebug>
 #include <QFrame>
-#include <QMouseEvent>
 #include <QPainter>
 #include <QSplitter>
-
-#include <KColorUtils>
 
 namespace Big
 {

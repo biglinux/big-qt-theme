@@ -25,18 +25,11 @@
 #include <memory>
 
 #include <QApplication>
-#include <QDialog>
-#include <QDockWidget>
 #include <QFileInfo>
-#include <QMainWindow>
-#include <QMdiArea>
-#include <QMenuBar>
+#include <QMenu>
 #include <QPainter>
 #include <QPixmapCache>
 #include <QStandardPaths>
-#include <QStyleOption>
-#include <QTreeView>
-#include <QWindow>
 #include <QtMath>
 #include <qdrawutil.h>
 

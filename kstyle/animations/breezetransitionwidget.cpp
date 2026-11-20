@@ -11,7 +11,6 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QStyleOption>
-#include <QTextStream>
 
 namespace Big
 {

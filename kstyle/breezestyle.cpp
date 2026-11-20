@@ -25,13 +25,11 @@
 
 #include <KColorScheme>
 #include <KColorUtils>
-#include <KIconLoader>
 #include <KWindowEffects>
 #include <kguiaddons_version.h>
 
 #include <QAbstractItemView>
 #include <QApplication>
-#include <QBitmap>
 #include <QCalendar>
 #include <QCalendarWidget>
 #include <QCheckBox>
@@ -52,9 +50,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QMainWindow>
-#include <QMdiArea>
 #include <QMenu>
-#include <QMetaEnum>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -67,7 +63,6 @@
 #include <QStackedWidget>
 #include <QStyleHints>
 #include <QTabWidget>
-#include <QTableView>
 #include <QTextBrowser>
 #include <QTextEdit>
 #include <QTimer>
@@ -75,7 +70,6 @@
 #include <QToolBox>
 #include <QToolButton>
 #include <QTreeView>
-#include <QWidgetAction>
 #include <QWindow>
 #include <algorithm>
 #include <cmath>

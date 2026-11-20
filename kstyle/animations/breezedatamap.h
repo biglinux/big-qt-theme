@@ -9,8 +9,6 @@
 #include "breeze.h"
 
 #include <QHash>
-#include <QObject>
-#include <QPaintDevice>
 
 namespace Big
 {

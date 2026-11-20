@@ -13,16 +13,12 @@
 #include "breezerenderer.h"
 #include "breezesettings.h"
 
-#include <KWindowSystem>
-
-#include <QApplication>
 #include <QDockWidget>
 #include <QEvent>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
 #include <QPlatformSurfaceEvent>
-#include <QTextStream>
 #include <QToolBar>
 
 namespace

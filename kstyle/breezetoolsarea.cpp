@@ -3,16 +3,12 @@
 #include "breezepropertynames.h"
 #include "breezetranslucentbackground.h"
 
-#include <QCoreApplication>
 #include <QMainWindow>
 #include <QMdiArea>
 #include <QMenuBar>
 #include <QObject>
 #include <QToolBar>
 #include <QWidget>
-#include <QWindow>
-
-#include <KColorUtils>
 
 namespace Big
 {

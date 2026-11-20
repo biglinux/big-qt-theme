@@ -15,7 +15,6 @@
 #include "breeze.h"
 #include "breezerenderer.h"
 
-#include <QHash>
 #include <QObject>
 
 namespace Big

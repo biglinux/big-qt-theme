@@ -9,7 +9,6 @@
 #include "breeze.h"
 
 #include <QPropertyAnimation>
-#include <QVariant>
 
 namespace Big
 {

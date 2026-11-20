@@ -13,11 +13,9 @@
 #include <KWindowEffects>
 
 #include <QColor>
-#include <QCoreApplication>
 #include <QMarginsF>
 #include <QPalette>
 #include <QSize>
-#include <QtGlobal>
 
 #include <algorithm>
 
