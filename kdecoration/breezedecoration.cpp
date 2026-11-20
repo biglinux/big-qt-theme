@@ -184,7 +184,9 @@ bool Decoration::init()
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTranslucency);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateButtonsGeometry);
 
-    createButtons();
+    if (style() == KDecoration3::Style::Titled) {
+        createButtons();
+    }
     return true;
 }
 
@@ -204,7 +206,9 @@ void Decoration::recalculateBorders()
     // A title in a large font gets a taller bar rather than a clipped one.
     const qreal text = QFontMetricsF(settings()->font()).height() + 2 * BarPad;
     m_barHeight = KDecoration3::snapToPixelGrid(std::max(BarHeight, text), scale);
-    setBorders(QMarginsF(0, m_barHeight, 0, 0));
+    // A shadow-only frame, which KWin puts around client-side decorations,
+    // has no bar.
+    setBorders(QMarginsF(0, style() == KDecoration3::Style::Shadow ? 0 : m_barHeight, 0, 0));
 
     // A frame with no sides still resizes from where its sides would be, and
     // from a band above the bar.
@@ -249,6 +253,10 @@ void Decoration::updateButtonsGeometryDelayed()
 
 void Decoration::updateButtonsGeometry()
 {
+    // A shadow-only frame has none.
+    if (!m_leftButtons) {
+        return;
+    }
     const auto buttons = m_leftButtons->buttons() + m_rightButtons->buttons();
     for (KDecoration3::DecorationButton *button : buttons) {
         auto b = static_cast<Button *>(button);

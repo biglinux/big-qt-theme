@@ -15,7 +15,11 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KPluginMetaData>
 
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPainter>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -412,6 +416,34 @@ private Q_SLOTS:
         KConfigGroup(&globals, QStringLiteral("KDE")).writeEntry("AnimationDurationFactor", 0.5, KConfig::Notify);
         QVERIFY(globals.sync());
         QTRY_COMPARE(frame.decoration->animationsDuration(), 75.0);
+    }
+
+    void shadowStyleDrawsOnlyShadow()
+    {
+        Frame frame(KDecoration3::Style::Shadow);
+        QVERIFY(frame.initialized);
+        QCOMPARE(frame.decoration->borders(), QMarginsF());
+        QVERIFY(frame.decoration->findChildren<Button *>().isEmpty());
+        QVERIFY(frame.decoration->shadow());
+
+        QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+        canvas.fill(Qt::transparent);
+        const QImage blank = canvas.copy();
+        {
+            QPainter painter(&canvas);
+            frame.decoration->paint(&painter, canvas.rect());
+        }
+        QCOMPARE(canvas, blank);
+
+        frame.window().setMaximized(true, true);
+        QCOMPARE(frame.decoration->borders(), QMarginsF());
+
+        // KWin asks for the style only from a plugin whose metadata lists it.
+        const KPluginMetaData metadata(QStringLiteral(DECORATION_PLUGIN));
+        QVERIFY2(metadata.isValid(), DECORATION_PLUGIN);
+        const QJsonArray styles = metadata.rawData().value(QStringLiteral("org.kde.kdecoration3")).toObject().value(QStringLiteral("styles")).toArray();
+        QVERIFY(styles.contains(QStringLiteral("shadow")));
+        QVERIFY(styles.contains(QStringLiteral("titled")));
     }
 
 private:
