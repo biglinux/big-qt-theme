@@ -15,7 +15,6 @@
 #include <QMap>
 #include <QMargins>
 #include <QObject>
-#include <QPointer>
 #include <QSet>
 
 namespace Big

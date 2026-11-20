@@ -6,8 +6,6 @@
 
 #include "breezescrollbarengine.h"
 
-#include <QEvent>
-
 namespace Big
 {
 

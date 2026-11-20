@@ -9,9 +9,10 @@ import itertools
 import math
 import os
 import unittest
+from pathlib import Path
 
 from PyQt6.QtCore import QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPalette
+from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -37,6 +38,12 @@ ACCENT = QColor("#3584e4")
 SELECTION = QColor("#c061cb")
 HIGHLIGHTED_TEXT = QColor("#ffffff")
 ALIGNMENT_MARKER = QColor("#ff00ff")
+# A symbolic icon takes the colour of its ColorScheme-Text class.
+SYMBOLIC_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">
+<style id="current-color-scheme">.ColorScheme-Text { color:#000000; }</style>
+<rect class="ColorScheme-Text" width="16" height="16" fill="currentColor"/>
+</svg>
+"""
 
 
 def color_distance(left: QColor, right: QColor) -> float:
@@ -62,6 +69,14 @@ class AdwaitaButtonTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.application = big_application()
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
+        icon_root = Path(os.environ["XDG_DATA_HOME"], "icons")
+        actions = icon_root / "hicolor/scalable/actions"
+        actions.mkdir(parents=True, exist_ok=True)
+        (actions / "big-test-square-symbolic.svg").write_text(
+            SYMBOLIC_ICON, encoding="utf-8"
+        )
+        # Without a platform theme Qt looks for icons in its resources only.
+        QIcon.setThemeSearchPaths([str(icon_root), *QIcon.themeSearchPaths()])
 
     def render_button(
         self,
@@ -72,6 +87,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         flat: bool = False,
         focused: bool = False,
         text: str = "",
+        icon: QIcon | None = None,
         button_color: QColor = BUTTON,
         button_text_color: QColor = TEXT,
         height: int = 40,
@@ -109,6 +125,9 @@ class AdwaitaButtonTest(unittest.TestCase):
         option.initFrom(button)
         option.rect = QRect(button.rect())
         option.text = text
+        if icon:
+            option.icon = icon
+            option.iconSize = QSize(16, 16)
         option.features = QStyleOptionButton.ButtonFeature.None_
         if default:
             option.features |= QStyleOptionButton.ButtonFeature.DefaultButton
@@ -128,7 +147,7 @@ class AdwaitaButtonTest(unittest.TestCase):
                 painter,
                 button,
             )
-            if text:
+            if text or icon:
                 button.style().drawControl(
                     QStyle.ControlElement.CE_PushButtonLabel,
                     option,
@@ -370,6 +389,14 @@ class AdwaitaButtonTest(unittest.TestCase):
             min(color_distance(pixel, HIGHLIGHTED_TEXT) for pixel in interior), 40
         )
         self.assertGreater(min(color_distance(pixel, TEXT) for pixel in interior), 60)
+
+    def test_default_icon_takes_accent_label(self) -> None:
+        icon = QIcon.fromTheme("big-test-square-symbolic")
+        self.assertEqual(icon.name(), "big-test-square-symbolic")
+        default = self.render_button(default=True, icon=icon)
+        self.assertLess(
+            color_distance(self.center_color(default), HIGHLIGHTED_TEXT), 40
+        )
 
     def test_neutral_button_face_follows_the_mode(self) -> None:
         raised = self.render_button(default=False)

@@ -18,19 +18,18 @@
 #include "breezesplitterproxy.h"
 #include "breezestyleconfigdata.h"
 #include "breezetoolsarea.h"
+#include "breezetranslucentbackground.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
 #include "windowbuttonglyph.h"
 
 #include <KColorScheme>
 #include <KColorUtils>
-#include <KIconLoader>
 #include <KWindowEffects>
 #include <kguiaddons_version.h>
 
 #include <QAbstractItemView>
 #include <QApplication>
-#include <QBitmap>
 #include <QCalendar>
 #include <QCalendarWidget>
 #include <QCheckBox>
@@ -51,9 +50,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QMainWindow>
-#include <QMdiArea>
 #include <QMenu>
-#include <QMetaEnum>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -66,7 +63,6 @@
 #include <QStackedWidget>
 #include <QStyleHints>
 #include <QTabWidget>
-#include <QTableView>
 #include <QTextBrowser>
 #include <QTextEdit>
 #include <QTimer>
@@ -74,7 +70,6 @@
 #include <QToolBox>
 #include <QToolButton>
 #include <QTreeView>
-#include <QWidgetAction>
 #include <QWindow>
 #include <algorithm>
 #include <cmath>
@@ -130,11 +125,11 @@ constexpr auto TabVisualFocusProperty = "_bigAdwaitaTabVisualFocus";
 constexpr auto SliderVisualFocusProperty = "_bigAdwaitaSliderVisualFocus";
 constexpr auto DialVisualFocusProperty = "_bigAdwaitaDialVisualFocus";
 constexpr auto GroupBoxVisualFocusProperty = "_bigAdwaitaGroupBoxVisualFocus";
-constexpr auto DockTranslucentBackgroundProperty = "_bigAdwaitaDockTranslucentBackground";
 constexpr auto DockMaskProperty = "_bigAdwaitaDockMask";
-constexpr auto WindowTranslucentBackgroundProperty = "_bigWindowTranslucentBackground";
-constexpr auto WindowBlurRegionProperty = "_bigWindowBlurRegion";
-constexpr auto ToolsAreaBlurRegionProperty = "_bigToolsAreaBlurRegion";
+// Kept on the QWindow the blur was asked for, so a new platform window asks again.
+constexpr auto WindowBlurRectProperty = "_bigWindowBlurRect";
+constexpr auto WindowBlurRadiusProperty = "_bigWindowBlurRadius";
+constexpr auto ToolsAreaBlurRectProperty = "_bigToolsAreaBlurRect";
 constexpr auto LayoutCardProperty = "_bigLayoutCard";
 constexpr auto LayoutCardViewProperty = "_bigLayoutCardView";
 
@@ -353,22 +348,6 @@ QFont groupBoxTitleFont(const QStyleOptionGroupBox *option, const QWidget *widge
         font.setBold(true);
     }
     return font;
-}
-
-void drawCheckButtonFocusOutline(QPainter *painter, const Big::Renderer *renderer, const QRectF &rect, const QPalette &palette, qreal opacity)
-{
-    if (opacity <= 0) {
-        return;
-    }
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setBrush(Qt::NoBrush);
-    const auto outline = renderer->alphaColor(renderer->focusColor(palette), opacity);
-    painter->setPen(QPen(outline, Big::AdwaitaMetrics::FocusOutlineWidth));
-    const QRectF focusRect = renderer->strokedRect(rect, Big::AdwaitaMetrics::FocusOutlineWidth);
-    const qreal radius = Big::AdwaitaMetrics::checkBoxRadius() + 3;
-    painter->drawRoundedRect(focusRect, radius, radius);
-    painter->restore();
 }
 
 int calendarDayColumn(const QCalendarWidget *calendar, const QStyleOptionViewItem *option)
@@ -593,16 +572,22 @@ bool isUrlNavigatorToggleButton(const QWidget *widget)
     return widget && QString::fromLatin1(widget->metaObject()->className()).endsWith(QLatin1String("KUrlNavigatorToggleButton"));
 }
 
-//* A view of files or items is content: while windows are translucent it is
-//* painted at their opacity (Style::eventFilterScrollArea), as GTK paints
-//* its content plane, rather than filled solid.
-bool isTranslucentContentView(const QAbstractScrollArea *scrollArea)
+//* A view of files or items on the Base plane, which the application did not style.
+bool isContentView(const QAbstractScrollArea *scrollArea)
 {
     const QWidget *viewport = scrollArea->viewport();
-    return Big::AdwaitaMetrics::windowOpacity() < 1.0 && viewport && viewport->backgroundRole() == QPalette::Base && scrollArea->styleSheet().isEmpty()
-        && !scrollArea->property(Big::PropertyNames::sidePanelView).toBool() && !scrollArea->inherits("QComboBoxListView")
+    return viewport && viewport->backgroundRole() == QPalette::Base && scrollArea->styleSheet().isEmpty()
         && (scrollArea->inherits("KItemListContainer") || scrollArea->inherits("KItemListContainerViewport")
             || qobject_cast<const QAbstractItemView *>(scrollArea));
+}
+
+//* While windows are translucent a content view is painted at their opacity
+//* (Style::eventFilterScrollArea), as GTK paints its content plane, rather
+//* than filled solid.
+bool isTranslucentContentView(const QAbstractScrollArea *scrollArea)
+{
+    return Big::AdwaitaMetrics::windowOpacity() < 1.0 && !scrollArea->property(Big::PropertyNames::sidePanelView).toBool()
+        && !scrollArea->inherits("QComboBoxListView") && isContentView(scrollArea);
 }
 
 //* WCAG contrast between two opaque colours.
@@ -734,10 +719,7 @@ std::optional<LayoutCard> layoutCard(const QWidget *widget)
 //* A content view on the content card lets the card show through it.
 bool isLayoutCardView(const QAbstractScrollArea *scrollArea)
 {
-    const QWidget *viewport = scrollArea->viewport();
-    if (!Big::AdwaitaMetrics::layoutRecipe().cards || !viewport || viewport->backgroundRole() != QPalette::Base || !scrollArea->styleSheet().isEmpty()
-        || !(scrollArea->inherits("KItemListContainer") || scrollArea->inherits("KItemListContainerViewport")
-             || qobject_cast<const QAbstractItemView *>(scrollArea))) {
+    if (!Big::AdwaitaMetrics::layoutRecipe().cards || !isContentView(scrollArea)) {
         return false;
     }
     for (const QWidget *parent = scrollArea->parentWidget(); parent && !parent->isWindow(); parent = parent->parentWidget()) {
@@ -796,6 +778,16 @@ QColor widgetSurfaceColor(const QPalette &fallbackPalette, const QWidget *widget
     return surfaceWidget ? surfaceWidget->palette().color(group, surfaceWidget->backgroundRole()) : fallbackPalette.color(group, QPalette::Window);
 }
 
+//* An entry's fill over its plane: under depth a well, darker than the plane in either scheme.
+QColor entryFill(const QColor &surface, const QColor &text)
+{
+    const QColor wellTone = Big::AdwaitaMetrics::depthRecipe().wellTone;
+    if (Big::AdwaitaMetrics::functionalDepthEnabled() && wellTone.alpha() > 0) {
+        return wellTone;
+    }
+    return KColorUtils::mix(surface, text, Big::AdwaitaMetrics::EntryFillMix);
+}
+
 void updateTextSelectionPalette(QWidget *widget, bool focused)
 {
     if (!usesTextSelectionPalette(widget)) {
@@ -817,7 +809,7 @@ void updateTextSelectionPalette(QWidget *widget, bool focused)
     }
     if (qobject_cast<const QLineEdit *>(widget)) {
         const QColor surface = widgetSurfaceColor(palette, widget);
-        const QColor background = KColorUtils::mix(surface, palette.color(QPalette::Active, QPalette::Text), Big::AdwaitaMetrics::EntryFillMix);
+        const QColor background = entryFill(surface, palette.color(QPalette::Active, QPalette::Text));
         const QColor placeholder = KColorUtils::mix(background, palette.color(QPalette::Active, QPalette::Text), dimmedOpacity());
         palette.setColor(QPalette::Active, QPalette::Base, background);
         palette.setColor(QPalette::Inactive, QPalette::Base, background);
@@ -882,29 +874,18 @@ private:
     QPalette _palette;
 };
 
-//* The default button is the dialog's primary action. It is filled
-//* with the accent, as GTK fills a suggested-action button, and its label
-//* takes the selection's text.
+//* A button filled with the accent: the dialog's primary action, as GTK fills
+//* a suggested-action button, and a checked button under the tonal look. Its
+//* label and icons take the selection's text whichever role they are drawn in.
 QPalette defaultButtonPalette(const QPalette &palette)
 {
     QPalette accent(palette);
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
         accent.setColor(group, QPalette::Button, palette.color(group, Big::AccentRole));
         accent.setColor(group, QPalette::ButtonText, palette.color(group, QPalette::HighlightedText));
+        accent.setColor(group, QPalette::WindowText, palette.color(group, QPalette::HighlightedText));
     }
     return accent;
-}
-
-//* A checked button under the tonal look is filled with the accent, as
-//* Renderer::renderButtonFrame draws it; its label and icons take the
-//* selection's text whichever role they are drawn in.
-QPalette checkedTonalButtonPalette(const QPalette &palette)
-{
-    QPalette checked(defaultButtonPalette(palette));
-    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        checked.setColor(group, QPalette::WindowText, palette.color(group, QPalette::HighlightedText));
-    }
-    return checked;
 }
 
 //* A flat toolbar button under the tonal look wears the button's face, and
@@ -1110,11 +1091,9 @@ void Style::applyContrastPalette()
 //______________________________________________________________
 Style::~Style()
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     if (qApp) {
         qApp->removeEventFilter(this);
     }
-#endif
 }
 
 //______________________________________________________________
@@ -1124,12 +1103,11 @@ void Style::polish(QApplication *application)
     if (!_configurationLoaded) {
         loadConfiguration();
     }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // Under Qt 6 the style watches every object through the application, so
-    // a widget needs no filter of its own (see addEventFilter).
+    // The style watches every object through the application, so a widget
+    // needs no filter of its own.
     application->removeEventFilter(this);
     application->installEventFilter(this);
-#else
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     connect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload, Qt::UniqueConnection);
 #endif
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
@@ -1144,9 +1122,8 @@ void Style::polish(QApplication *application)
 //______________________________________________________________
 void Style::unpolish(QApplication *application)
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     application->removeEventFilter(this);
-#else
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     disconnect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload);
 #endif
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
@@ -1177,11 +1154,6 @@ void Style::polish(QWidget *widget)
         || qobject_cast<QSplitterHandle *>(widget) || qobject_cast<QTabBar *>(widget) || qobject_cast<QTextEdit *>(widget)
         || qobject_cast<QToolButton *>(widget) || widget->inherits("KTextEditor::View")) {
         widget->setAttribute(Qt::WA_Hover);
-    }
-
-    if (qobject_cast<QAbstractButton *>(widget) || widget->isWindow() || qobject_cast<QComboBox *>(widget) || qobject_cast<QTabBar *>(widget)
-        || qobject_cast<QSlider *>(widget) || qobject_cast<QDial *>(widget) || qobject_cast<QGroupBox *>(widget)) {
-        addEventFilter(widget);
     }
 
     if (auto spinBox = qobject_cast<QAbstractSpinBox *>(widget)) {
@@ -1224,28 +1196,19 @@ void Style::polish(QWidget *widget)
     }
     // enforce translucency for drag and drop window
     if (widget->testAttribute(Qt::WA_X11NetWmWindowTypeDND) && _renderer->compositingActive()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground);
+        setTranslucentBackground(widget);
         widget->clearMask();
     }
 
     // A window lets the desktop through only with an alpha channel from its
     // creation, so one already shown stays opaque until reopened.
     if ((qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget)) && widget->isWindow() && AdwaitaMetrics::windowsTakeAlphaChannel()
-        && _renderer->compositingActive() && !widget->testAttribute(Qt::WA_WState_Created)
-        && !widget->property(WindowTranslucentBackgroundProperty).isValid()) {
-        widget->setProperty(WindowTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
-        widget->setAttribute(Qt::WA_TranslucentBackground);
+        && _renderer->compositingActive() && !widget->testAttribute(Qt::WA_WState_Created)) {
+        setTranslucentBackground(widget);
     }
 
     // scrollarea polishing is somewhat complex. It is moved to a dedicated method
     polishScrollArea(qobject_cast<QAbstractScrollArea *>(widget));
-
-    // A frame that may become the layout's content card follows where it lies (eventFilter()).
-    if (qobject_cast<QFrame *>(widget)
-        && (qobject_cast<QMainWindow *>(widget->parentWidget())
-            || (qobject_cast<QStackedWidget *>(widget) && qobject_cast<QTabWidget *>(widget->parentWidget())))) {
-        addEventFilter(widget);
-    }
 
     if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
         // enable mouse over effects in the viewport of the itemview
@@ -1277,9 +1240,6 @@ void Style::polish(QWidget *widget)
     } else if (widget->parent() && widget->parent()->inherits("QComboBoxListView")) {
         widget->setAutoFillBackground(false);
 
-    } else if (widget->inherits("KTextEditor::View")) {
-        addEventFilter(widget);
-
     } else if (auto toolButton = qobject_cast<QToolButton *>(widget)) {
         if (BigPrivate::isEntryActionButton(widget) && !toolButton->graphicsEffect()) {
             auto effect = new QGraphicsOpacityEffect(toolButton);
@@ -1289,7 +1249,6 @@ void Style::polish(QWidget *widget)
                 toolButton->setProperty(EntryActionEffectProperty, QVariant());
             });
             toolButton->setGraphicsEffect(effect);
-            addEventFilter(toolButton);
         }
         if (toolButton->autoRaise()) {
             // for flat toolbuttons, adjust foreground and background role accordingly
@@ -1302,11 +1261,6 @@ void Style::polish(QWidget *widget)
         }
 
     } else if (qobject_cast<QDockWidget *>(widget)) {
-        // add event filter on dock widgets
-        // and alter palette
-        if (!widget->property(DockTranslucentBackgroundProperty).isValid()) {
-            widget->setProperty(DockTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
-        }
         setTranslucentBackground(widget);
         widget->setAutoFillBackground(false);
         if (!widget->property(BarContentsMarginsProperty).isValid()) {
@@ -1314,11 +1268,9 @@ void Style::polish(QWidget *widget)
             widget->setProperty(BarContentsMarginsProperty, QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()});
         }
         widget->setContentsMargins({});
-        addEventFilter(widget);
 
     } else if (qobject_cast<QMdiSubWindow *>(widget)) {
         widget->setAutoFillBackground(false);
-        addEventFilter(widget);
 
     } else if (qobject_cast<QToolBox *>(widget)) {
         widget->setBackgroundRole(QPalette::NoRole);
@@ -1337,9 +1289,6 @@ void Style::polish(QWidget *widget)
             _blurRegions->registerWidget(widget->window());
         }
 
-    } else if (qobject_cast<QCommandLinkButton *>(widget)) {
-        addEventFilter(widget);
-
     } else if (auto comboBox = qobject_cast<QComboBox *>(widget)) {
         auto itemView(comboBox->view());
         if (itemView && !itemView->property(ComboPopupMinimumWidthProperty).isValid()) {
@@ -1353,7 +1302,6 @@ void Style::polish(QWidget *widget)
         }
 
     } else if (widget->inherits("QComboBoxPrivateContainer")) {
-        addEventFilter(widget);
         setTranslucentBackground(widget);
 
     } else if (widget->inherits("QTipLabel")) {
@@ -1386,11 +1334,9 @@ void Style::polish(QWidget *widget)
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
-        addEventFilter(widget);
     } else if (qobject_cast<QDialog *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
-        addEventFilter(widget);
-    } else if (auto pushButton = qobject_cast<QPushButton *>(widget)) {
+    } else if (auto pushButton = qobject_cast<QPushButton *>(widget); pushButton && !qobject_cast<QCommandLinkButton *>(widget)) {
         QDialog *dialog = nullptr;
         for (auto p = pushButton->parentWidget(); p && !dialog; p = p->parentWidget()) {
             dialog = qobject_cast<QDialog *>(p);
@@ -1416,11 +1362,9 @@ void Style::polish(QWidget *widget)
         if (widget->objectName() == QLatin1String("KPageView::TitleWidget")) {
             widget->setAutoFillBackground(true);
             widget->setPalette(_toolsArea->palette());
-            addEventFilter(widget);
         } else if (widget->objectName() == QLatin1String("KPageView::Search")) {
             widget->setBackgroundRole(QPalette::Window);
             widget->setPalette(_toolsArea->palette());
-            addEventFilter(widget);
         }
     }
 
@@ -1449,9 +1393,6 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         scrollArea->viewport()->setBackgroundRole(QPalette::Base);
         scrollArea->viewport()->setForegroundRole(QPalette::Text);
     }
-
-    // add event filter, to make sure proper background is rendered behind scrollbars
-    addEventFilter(scrollArea);
 
     if (BigPrivate::isTranslucentContentView(scrollArea)) {
         scrollArea->viewport()->setAutoFillBackground(false);
@@ -1574,8 +1515,7 @@ void Style::updateSpinBoxEditorPalette(QAbstractSpinBox *spinBox) const
     const QPalette &spinBoxPalette = spinBox->palette();
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
         const QColor surface = BigPrivate::widgetSurfaceColor(spinBoxPalette, spinBox, group);
-        const QColor background =
-            spinBox->hasFrame() ? KColorUtils::mix(surface, spinBoxPalette.color(group, QPalette::Text), AdwaitaMetrics::EntryFillMix) : surface;
+        const QColor background = spinBox->hasFrame() ? BigPrivate::entryFill(surface, spinBoxPalette.color(group, QPalette::Text)) : surface;
         editorPalette.setColor(group, QPalette::Base, background);
     }
     const QColor disabledSurface = BigPrivate::widgetSurfaceColor(spinBoxPalette, spinBox);
@@ -1730,17 +1670,7 @@ void Style::unpolish(QWidget *widget)
         widget->setProperty(CalendarForegroundRoleProperty, QVariant());
     }
 
-    const QVariant windowTranslucentBackground = widget->property(WindowTranslucentBackgroundProperty);
-    if (windowTranslucentBackground.isValid()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground, windowTranslucentBackground.toBool());
-        widget->setProperty(WindowTranslucentBackgroundProperty, QVariant());
-    }
-
-    const QVariant dockTranslucentBackground = widget->property(DockTranslucentBackgroundProperty);
-    if (dockTranslucentBackground.isValid()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground, dockTranslucentBackground.toBool());
-        widget->setProperty(DockTranslucentBackgroundProperty, QVariant());
-    }
+    restoreBackground(widget);
 
     const QVariant dockMask = widget->property(DockMaskProperty);
     if (dockMask.isValid()) {
@@ -3093,7 +3023,7 @@ bool Style::eventFilter(QObject *object, QEvent *event)
 
         if (widget->objectName() == QLatin1String("KPageView::Search") || widget->objectName() == QLatin1String("KPageView::TitleWidget")) {
             return eventFilterPageViewHeader(widget, event);
-        } else if (widget->inherits("QAbstractScrollArea") || widget->inherits("KTextEditor::View")) {
+        } else if (qobject_cast<QAbstractScrollArea *>(widget) || widget->inherits("KTextEditor::View")) {
             return eventFilterScrollArea(widget, event);
         } else if (widget->inherits("QComboBoxPrivateContainer")) {
             return eventFilterComboBoxContainer(widget, event);
@@ -3166,16 +3096,13 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             break;
         }
 
-        // get scrollarea horizontal and vertical containers
-        QWidget *child(nullptr);
+        // Qt holds each scroll bar in a container of its own.
         QList<QWidget *> children;
         if (!widget->inherits("QComboBoxListView")) {
-            if ((child = scrollArea->findChild<QWidget *>("qt_scrollarea_vcontainer")) && child->isVisible()) {
-                children.append(child);
-            }
-
-            if ((child = scrollArea->findChild<QWidget *>("qt_scrollarea_hcontainer")) && child->isVisible()) {
-                children.append(child);
+            for (auto scrollBar : {scrollArea->verticalScrollBar(), scrollArea->horizontalScrollBar()}) {
+                if (scrollBar->parentWidget()->isVisible()) {
+                    children.append(scrollBar->parentWidget());
+                }
             }
         }
 
@@ -3376,7 +3303,7 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
     }
 #endif
 
-    auto rect = _toolsArea->toolsAreaRect(*mw);
+    const QRect rect = _toolsArea->toolsAreaRect(*mw);
     if (rect.height() == 0) {
         auto bg = mw->rect();
         painter->setPen(Qt::NoPen);
@@ -3384,7 +3311,6 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
         painter->drawRect(bg);
     } else {
         auto bg = mw->rect();
-        auto rect = _toolsArea->toolsAreaRect(*mw);
         bg.setTop(rect.height() - 1);
 
         painter->setPen(Qt::NoPen);
@@ -3406,11 +3332,12 @@ void Style::blurBehindTranslucentWindow(const QWidget *window) const
     const int radius = square ? 0 : qRound(_renderer->decorationConfig()->windowCornerRadius());
     const QRect rect = window->rect();
     // Painting happens far more often than the shape changes.
-    const QString shape = QStringLiteral("%1 %2x%3 %4").arg(quintptr(window->windowHandle())).arg(rect.width()).arg(rect.height()).arg(radius);
-    if (window->property(WindowBlurRegionProperty).toString() == shape) {
+    QWindow *handle = window->windowHandle();
+    if (handle->property(WindowBlurRectProperty).toRect() == rect && handle->property(WindowBlurRadiusProperty).toInt() == radius) {
         return;
     }
-    const_cast<QWidget *>(window)->setProperty(WindowBlurRegionProperty, shape);
+    handle->setProperty(WindowBlurRectProperty, rect);
+    handle->setProperty(WindowBlurRadiusProperty, radius);
 
     QRegion region(rect);
     if (radius > 0) {
@@ -3422,7 +3349,7 @@ void Style::blurBehindTranslucentWindow(const QWidget *window) const
         region += leftRound.intersected(QRegion(left));
         region += rightRound.intersected(QRegion(right));
     }
-    KWindowEffects::enableBlurBehind(window->windowHandle(), true, region);
+    KWindowEffects::enableBlurBehind(handle, true, region);
 }
 
 void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
@@ -3508,11 +3435,10 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
                 // The blur renderer blurs whole windows; the tools area needs a
                 // region. Painting happens far more often than it changes.
                 w->winId(); // force creation of the window handle
-                const QString shape =
-                    QStringLiteral("%1 %2,%3 %4x%5").arg(quintptr(w->windowHandle())).arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height());
-                if (w->property(ToolsAreaBlurRegionProperty).toString() != shape) {
-                    const_cast<QWidget *>(w)->setProperty(ToolsAreaBlurRegionProperty, shape);
-                    KWindowEffects::enableBlurBehind(w->windowHandle(), true, rect);
+                QWindow *handle = w->windowHandle();
+                if (handle->property(ToolsAreaBlurRectProperty).toRect() != rect) {
+                    handle->setProperty(ToolsAreaBlurRectProperty, rect);
+                    KWindowEffects::enableBlurBehind(handle, true, rect);
                 }
             }
         }
@@ -3532,9 +3458,6 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
 bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
 {
     if (event->type() == QEvent::Show && dockWidget->isFloating()) {
-        if (!dockWidget->property(DockTranslucentBackgroundProperty).isValid()) {
-            dockWidget->setProperty(DockTranslucentBackgroundProperty, dockWidget->testAttribute(Qt::WA_TranslucentBackground));
-        }
         if (!dockWidget->property(DockMaskProperty).isValid()) {
             dockWidget->setProperty(DockMaskProperty, QVariant::fromValue(dockWidget->mask()));
         }
@@ -3655,16 +3578,7 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
                 painter.drawRoundedRect(frameRect, AdwaitaMetrics::cardRadius(), AdwaitaMetrics::cardRadius());
                 painter.restore();
             }
-            if (focusOpacity > 0) {
-                painter.save();
-                painter.setRenderHint(QPainter::Antialiasing, true);
-                painter.setBrush(Qt::NoBrush);
-                const auto outline = _renderer->alphaColor(_renderer->focusColor(paintPalette), focusOpacity);
-                painter.setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
-                const QRectF focusRect = _renderer->strokedRect(QRectF(option.rect), AdwaitaMetrics::FocusOutlineWidth);
-                painter.drawRoundedRect(focusRect, AdwaitaMetrics::cardRadius(), AdwaitaMetrics::cardRadius());
-                painter.restore();
-            }
+            _renderer->renderFocusRing(&painter, option.rect, paintPalette, focusOpacity, AdwaitaMetrics::cardRadius());
         } else {
             drawControl(QStyle::CE_PushButton, &option, &painter, button);
         }
@@ -3888,13 +3802,17 @@ void Style::loadConfiguration()
     // compositor without blur, which paint them opaque: the next paint asks
     // for blur again where it is on.
     for (QWidget *window : qApp->topLevelWidgets()) {
-        window->setProperty(ToolsAreaBlurRegionProperty, QVariant());
-        if (!window->windowHandle() || !_renderer->hasAlphaChannel(window)) {
+        QWindow *handle = window->windowHandle();
+        if (!handle) {
             continue;
         }
-        window->setProperty(WindowBlurRegionProperty, QVariant());
+        handle->setProperty(ToolsAreaBlurRectProperty, QVariant());
+        if (!_renderer->hasAlphaChannel(window)) {
+            continue;
+        }
+        handle->setProperty(WindowBlurRectProperty, QVariant());
         if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::opaqueSurfaces()) {
-            KWindowEffects::enableBlurBehind(window->windowHandle(), false);
+            KWindowEffects::enableBlurBehind(handle, false);
         }
         window->update();
     }
@@ -5698,11 +5616,7 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     // chrome. Adwaita entries are composed over the window surface.
     const auto surface =
         isQuickControl ? QApplication::palette().color(QPalette::Active, QPalette::Window) : BigPrivate::widgetSurfaceColor(activePalette, widget);
-    // Under depth a field is a well, darker than its plane in either scheme.
-    const QColor wellTone = AdwaitaMetrics::depthRecipe().wellTone;
-    const auto background = AdwaitaMetrics::functionalDepthEnabled() && wellTone.alpha() > 0
-        ? wellTone
-        : KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::EntryFillMix);
+    const auto background = BigPrivate::entryFill(surface, activePalette.color(QPalette::Text));
     const qreal focusProgress = mode == AnimationFocus && opacity != AnimationData::OpacityInvalid ? qBound(0.0, opacity, 1.0) : (hasFocus ? 1.0 : 0.0);
     QPen outline(Qt::NoPen);
     if (focusProgress > 0) {
@@ -5750,18 +5664,11 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         if ((state & State_Selected) && !selectsSeveral) {
             return true;
         }
-        QRectF focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,
-                                                 AdwaitaMetrics::SelectionVerticalInset,
-                                                 -AdwaitaMetrics::SelectionHorizontalInset,
-                                                 -AdwaitaMetrics::SelectionVerticalInset);
-        const auto outline = _renderer->alphaColor(_renderer->focusColor(option->palette), 1.0);
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        painter->setBrush(Qt::NoBrush);
-        painter->setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
-        focusRect = _renderer->strokedRect(focusRect, AdwaitaMetrics::FocusOutlineWidth);
-        painter->drawRoundedRect(focusRect, AdwaitaMetrics::selectionRadius(), AdwaitaMetrics::selectionRadius());
-        painter->restore();
+        const QRect focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,
+                                                      AdwaitaMetrics::SelectionVerticalInset,
+                                                      -AdwaitaMetrics::SelectionHorizontalInset,
+                                                      -AdwaitaMetrics::SelectionVerticalInset);
+        _renderer->renderFocusRing(painter, focusRect, option->palette, 1.0, AdwaitaMetrics::selectionRadius());
         return true;
     }
 
@@ -6426,12 +6333,6 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                                 : state.testFlag(State_Sunken) ? AdwaitaMetrics::ViewPressedOverlayAlpha
                                                                : AdwaitaMetrics::ViewHoverOverlayAlpha);
         }
-    } else if (mouseOver && !hasCustomBackground) {
-        if (!selected) {
-            color.setAlphaF(Metrics::Blend_Value);
-        } else {
-            color = color.lighter(Metrics::Focus_LightenColorValue);
-        }
     }
 
     // A sidebar's current row wears an accent tint BigStyle weighed against
@@ -6863,18 +6764,14 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool checked(state & State_On);
     const bool sunken(state & (State_On | State_Sunken));
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
-    const bool useAdwaitaDisabledOpacity = !enabled;
-    if (useAdwaitaDisabledOpacity) {
-        const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
-        painter->setOpacity(painter->opacity() * disabledOpacity);
+    if (!enabled) {
+        painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
     QPalette contentPalette(palette);
-    if (!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) {
+    if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
         contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
-    } else if (checked && AdwaitaMetrics::tonalButtons()) {
-        contentPalette = BigPrivate::checkedTonalButtonPalette(contentPalette);
     }
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         contentPalette.setCurrentColorGroup(QPalette::Active);
     }
     // content
@@ -6951,21 +6848,14 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     if (hasIcon && iconRect.isValid()) {
         // icon state and mode
         const QIcon::State iconState(sunken ? QIcon::On : QIcon::Off);
-        QIcon::Mode iconMode;
-        if (!enabled && !useAdwaitaDisabledOpacity) {
-            iconMode = QIcon::Disabled;
-        } else {
-            iconMode = QIcon::Normal;
-        }
-
         const qreal dpr = _renderer->devicePixelRatio(painter);
-        const auto pixmap = _renderer->coloredIcon(buttonOption->icon, contentPalette, iconSize, dpr, iconMode, iconState);
+        const auto pixmap = _renderer->coloredIcon(buttonOption->icon, contentPalette, iconSize, dpr, QIcon::Normal, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
     }
 
     // render text
     if (hasText && textRect.isValid()) {
-        drawItemText(painter, textRect, textFlags, contentPalette, enabled || useAdwaitaDisabledOpacity, buttonOption->text, textRole);
+        drawItemText(painter, textRect, textFlags, contentPalette, true, buttonOption->text, textRole);
     }
 
     painter->restore();
@@ -7063,17 +6953,15 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool mouseOver(enabled && (option->state & State_MouseOver));
     const bool flat(state & State_AutoRaise);
     const bool toolBarButton = BigPrivate::isToolBarButton(option, widget);
-    const bool useAdwaitaDisabledOpacity = !enabled;
     BigPrivate::PainterStateSaver painterState(painter);
     QPalette contentPalette(option->palette);
     if (checked && AdwaitaMetrics::tonalButtons()) {
-        contentPalette = BigPrivate::checkedTonalButtonPalette(contentPalette);
+        contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
     } else if (toolBarButton && AdwaitaMetrics::tonalButtons()) {
         contentPalette = BigPrivate::tonalToolBarButtonPalette(contentPalette);
     }
-    if (useAdwaitaDisabledOpacity) {
-        const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
-        painter->setOpacity(painter->opacity() * disabledOpacity);
+    if (!enabled) {
+        painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
         contentPalette.setCurrentColorGroup(QPalette::Active);
     }
 
@@ -7160,7 +7048,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         if (hasArrow) {
             QStyleOptionToolButton copy(*toolButtonOption);
             copy.rect = iconRect;
-            if (useAdwaitaDisabledOpacity) {
+            if (!enabled) {
                 copy.state |= State_Enabled;
                 copy.palette = contentPalette;
             }
@@ -7184,14 +7072,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         } else {
             // icon state and mode
             const QIcon::State iconState(sunken ? QIcon::On : QIcon::Off);
-            QIcon::Mode iconMode;
-            if (!enabled && !useAdwaitaDisabledOpacity) {
-                iconMode = QIcon::Disabled;
-            } else if (mouseOver && flat) {
-                iconMode = QIcon::Active;
-            } else {
-                iconMode = QIcon::Normal;
-            }
+            const QIcon::Mode iconMode = mouseOver && flat ? QIcon::Active : QIcon::Normal;
 
             const qreal dpr = _renderer->devicePixelRatio(painter);
             const QPixmap pixmap = _renderer->coloredIcon(toolButtonOption->icon, contentPalette, iconSize, dpr, iconMode, iconState);
@@ -7207,7 +7088,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         }
 
         painter->setFont(toolButtonOption->font);
-        drawItemText(painter, textRect, textFlags, contentPalette, enabled || useAdwaitaDisabledOpacity, toolButtonOption->text, textRole);
+        drawItemText(painter, textRect, textFlags, contentPalette, true, toolButtonOption->text, textRole);
     }
 
     return true;
@@ -7277,7 +7158,7 @@ bool Style::drawCheckBoxLabelControl(const QStyleOption *option, QPainter *paint
     const qreal animatedFocusOpacity = _animations->widgetStateEngine().visualFocusOpacity(styleObject);
     const qreal focusOpacity = animatedFocusOpacity == AnimationData::OpacityInvalid ? (visualFocus ? 1.0 : 0.0) : animatedFocusOpacity;
     if (widget) {
-        BigPrivate::drawCheckButtonFocusOutline(painter, _renderer.get(), widget->rect(), palette, focusOpacity);
+        _renderer->renderFocusRing(painter, widget->rect(), palette, focusOpacity, AdwaitaMetrics::checkBoxRadius() + 3);
     }
     return true;
 }
@@ -8027,8 +7908,9 @@ bool Style::drawFocusFrame(const QStyleOption *option, QPainter *painter, const 
     if (!focusFrame) {
         focusFramePath.addRoundedRect(innerRect, innerRadius, innerRadius);
         focusFramePath.addRoundedRect(outerRect, outerRadius, outerRadius);
-    } else if (targetWidget->inherits("QLineEdit") || targetWidget->inherits("QTextEdit") || targetWidget->inherits("QAbstractSpinBox")
-               || targetWidget->inherits("QComboBox") || targetWidget->inherits("QPushButton") || targetWidget->inherits("QToolButton")) {
+    } else if (qobject_cast<const QLineEdit *>(targetWidget) || qobject_cast<const QTextEdit *>(targetWidget)
+               || qobject_cast<const QAbstractSpinBox *>(targetWidget) || qobject_cast<const QComboBox *>(targetWidget)
+               || qobject_cast<const QPushButton *>(targetWidget) || qobject_cast<const QToolButton *>(targetWidget)) {
         /* It's OK to check for QAbstractSpinBox instead of more specific classes
          * because QAbstractSpinBox handles the painting for spinboxes,
          * unlike most abstract widget classes.
@@ -8643,16 +8525,7 @@ bool Style::drawToolBoxTabShapeControl(const QStyleOption *option, QPainter *pai
     }
     const qreal focusAnimation = animationTarget ? _animations->widgetStateEngine().visualFocusOpacity(animationTarget) : AnimationData::OpacityInvalid;
     const qreal focusProgress = focusAnimation == AnimationData::OpacityInvalid ? (visualFocus ? 1.0 : 0.0) : focusAnimation;
-    if (focusProgress > 0) {
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        const auto outline = _renderer->alphaColor(_renderer->focusColor(palette), focusProgress);
-        painter->setBrush(Qt::NoBrush);
-        painter->setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
-        const auto focusRect = _renderer->strokedRect(rect, AdwaitaMetrics::FocusOutlineWidth);
-        painter->drawRoundedRect(focusRect, AdwaitaMetrics::DisclosureRadius, AdwaitaMetrics::DisclosureRadius);
-        painter->restore();
-    }
+    _renderer->renderFocusRing(painter, rect, palette, focusProgress, AdwaitaMetrics::DisclosureRadius);
     return true;
 
     // update animation state
@@ -8844,7 +8717,7 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
         const qreal animatedFocusOpacity = _animations->widgetStateEngine().visualFocusOpacity(animationTarget);
         const qreal focusOpacity = animatedFocusOpacity == AnimationData::OpacityInvalid ? (visualFocus && enabled ? 1.0 : 0.0) : animatedFocusOpacity;
         const QRect focusRect = checkBoxRect.united(textRect).adjusted(-3, -3, 3, 3);
-        BigPrivate::drawCheckButtonFocusOutline(painter, _renderer.get(), focusRect, groupBoxOption->palette, focusOpacity);
+        _renderer->renderFocusRing(painter, focusRect, groupBoxOption->palette, focusOpacity, AdwaitaMetrics::checkBoxRadius() + 3);
         return true;
     }
 
@@ -9195,8 +9068,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
     const bool enabled(state & State_Enabled);
     const bool mouseOver(enabled && (state & State_MouseOver));
     const bool hasFocus(enabled && (state & State_HasFocus));
-    const bool useAdwaitaDisabledOpacity = !enabled;
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->save();
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::DisabledOpacity);
         palette.setCurrentColorGroup(QPalette::Active);
@@ -9352,18 +9224,10 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
 
         // render
         _renderer->renderSliderHandle(painter, handleRect, background, outline, shadow, sunken);
-        if (focusOpacity > 0) {
-            painter->save();
-            painter->setRenderHint(QPainter::Antialiasing, true);
-            painter->setBrush(Qt::NoBrush);
-            const auto focusOutline = _renderer->alphaColor(_renderer->focusColor(palette), focusOpacity);
-            painter->setPen(QPen(focusOutline, AdwaitaMetrics::FocusOutlineWidth));
-            painter->drawEllipse(_renderer->strokedRect(QRectF(handleRect), AdwaitaMetrics::FocusOutlineWidth));
-            painter->restore();
-        }
+        _renderer->renderFocusRing(painter, handleRect, palette, focusOpacity, handleRect.width() / 2.0);
     }
 
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->restore();
     }
 
@@ -9392,8 +9256,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
     const qreal hoverOpacity = animatedHoverOpacity == AnimationData::OpacityInvalid ? ((mouseOver || sunken) && enabled ? 1.0 : 0.0) : animatedHoverOpacity;
     const qreal animatedFocusOpacity = _animations->dialEngine().visualFocusOpacity(widget);
     const qreal focusOpacity = animatedFocusOpacity == AnimationData::OpacityInvalid ? (visualFocus && enabled ? 1.0 : 0.0) : animatedFocusOpacity;
-    const bool useAdwaitaDisabledOpacity = !enabled;
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->save();
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::DisabledOpacity);
         palette.setCurrentColorGroup(QPalette::Active);
@@ -9452,18 +9315,10 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
 
         // render
         _renderer->renderSliderHandle(painter, handleRect, background, outline, shadow, sunken);
-        if (focusOpacity > 0) {
-            painter->save();
-            painter->setRenderHint(QPainter::Antialiasing, true);
-            painter->setBrush(Qt::NoBrush);
-            const auto focusOutline = _renderer->alphaColor(_renderer->focusColor(palette), focusOpacity);
-            painter->setPen(QPen(focusOutline, AdwaitaMetrics::FocusOutlineWidth));
-            painter->drawEllipse(_renderer->strokedRect(QRectF(handleRect), AdwaitaMetrics::FocusOutlineWidth));
-            painter->restore();
-        }
+        _renderer->renderFocusRing(painter, handleRect, palette, focusOpacity, handleRect.width() / 2.0);
     }
 
-    if (useAdwaitaDisabledOpacity) {
+    if (!enabled) {
         painter->restore();
     }
     return true;
@@ -9693,7 +9548,7 @@ void Style::renderSpinBoxArrow(const SubControl &subControl, const QStyleOptionS
     QPalette activePalette(palette);
     activePalette.setCurrentColorGroup(QPalette::Active);
     const QColor parentSurface = BigPrivate::widgetSurfaceColor(activePalette, widget);
-    const QColor surface = option->frame ? KColorUtils::mix(parentSurface, activePalette.color(QPalette::Text), AdwaitaMetrics::EntryFillMix) : parentSurface;
+    const QColor surface = option->frame ? BigPrivate::entryFill(parentSurface, activePalette.color(QPalette::Text)) : parentSurface;
     const QColor text = activePalette.color(QPalette::Text);
 
     if (!option->frame) {
@@ -9775,12 +9630,6 @@ qreal Style::dialAngle(const QStyleOptionSlider *sliderOption, int value) const
     }
 
     return angle;
-}
-
-//____________________________________________________________________________________
-void Style::setTranslucentBackground(QWidget *widget) const
-{
-    widget->setAttribute(Qt::WA_TranslucentBackground);
 }
 
 //____________________________________________________________________________________

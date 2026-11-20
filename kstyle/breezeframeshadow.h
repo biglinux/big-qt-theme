@@ -14,7 +14,6 @@
 #include <QObject>
 #include <QSet>
 
-#include <KColorScheme>
 #include <QPaintEvent>
 #include <QWidget>
 

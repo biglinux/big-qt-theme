@@ -2,7 +2,6 @@
 
 #include "breezerenderer.h"
 #include "breezestyle.h"
-#include <KSharedConfig>
 #include <QObject>
 
 namespace Big

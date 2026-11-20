@@ -41,6 +41,7 @@ from PyQt6.QtWidgets import (
     QGraphicsOpacityEffect,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QPushButton,
     QSpinBox,
     QSplitter,
@@ -219,6 +220,22 @@ class AdwaitaLifecycleTest(unittest.TestCase):
                 self.assertNotEqual(widget.contentsMargins(), margins)
                 widget.style().unpolish(widget)
                 self.assertEqual(widget.contentsMargins(), margins)
+
+    def test_translucency_is_restored(self) -> None:
+        attributes = (
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            Qt.WidgetAttribute.WA_NoSystemBackground,
+        )
+        for widget in (QMenu(), QDockWidget()):
+            with self.subTest(widget=type(widget).__name__):
+                original = [widget.testAttribute(a) for a in attributes]
+                widget.ensurePolished()
+
+                self.assertTrue(widget.testAttribute(attributes[0]))
+                widget.style().unpolish(widget)
+                self.assertEqual(
+                    [widget.testAttribute(a) for a in attributes], original
+                )
 
     def test_calendar_frame_state_is_restored(self) -> None:
         calendar = QCalendarWidget()

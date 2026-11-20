@@ -7,8 +7,6 @@
 #include "breezestyleplugin.h"
 #include "breezestyle.h"
 
-#include <QApplication>
-
 namespace Big
 {
 

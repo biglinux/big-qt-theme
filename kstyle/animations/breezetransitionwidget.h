@@ -37,17 +37,10 @@ public:
     //@{
     enum Flag {
         None = 0,
-        GrabFromWindow = 1 << 0,
-        Transparent = 1 << 1,
-        PaintOnWidget = 1 << 2,
+        PaintOnWidget = 1 << 0,
     };
 
     Q_DECLARE_FLAGS(Flags, Flag)
-
-    void setFlags(Flags value)
-    {
-        _flags = value;
-    }
 
     void setFlag(Flag flag, bool value = true)
     {
@@ -102,28 +95,9 @@ public:
     //@{
 
     //* start
-    void resetStartPixmap()
-    {
-        setStartPixmap(QPixmap());
-    }
-
-    //* start
     void setStartPixmap(QPixmap pixmap)
     {
         _startPixmap = pixmap;
-    }
-
-    //* end
-    void setEndPixmap(QPixmap pixmap)
-    {
-        _endPixmap = pixmap;
-        _currentPixmap = pixmap;
-    }
-
-    //* start
-    const QPixmap &endPixmap() const
-    {
-        return _endPixmap;
     }
 
     //@}
@@ -189,9 +163,6 @@ private:
 
     //* animation starting pixmap
     QPixmap _localStartPixmap;
-
-    //* animation starting pixmap
-    QPixmap _endPixmap;
 
     //* current pixmap
     QPixmap _currentPixmap;

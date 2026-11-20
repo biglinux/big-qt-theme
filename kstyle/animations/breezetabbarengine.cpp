@@ -6,8 +6,6 @@
 
 #include "breezetabbarengine.h"
 
-#include <QEvent>
-
 namespace Big
 {
 

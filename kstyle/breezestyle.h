@@ -140,18 +140,6 @@ public:
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
 
-    //* install event filter to object, in a unique way; under Qt 6 the
-    //* application's filter already sees its events
-    void addEventFilter(QObject *object)
-    {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        Q_UNUSED(object)
-#else
-        object->removeEventFilter(this);
-        object->installEventFilter(this);
-#endif
-    }
-
     //@}
 
 protected Q_SLOTS:
@@ -362,9 +350,6 @@ private:
     qreal dialAngle(const QStyleOptionSlider *, int) const;
 
     //@}
-
-    //* translucent background
-    void setTranslucentBackground(QWidget *) const;
 
     void drawMainWindow(QPainter *painter, const QMainWindow *mw) const;
     void drawDialog(QPainter *painter, const QDialog *dialog) const;

@@ -6,8 +6,6 @@
 
 #include "breezedialengine.h"
 
-#include <QEvent>
-
 namespace Big
 {
 
