@@ -39,12 +39,14 @@ sha256sums=('SKIP')
 
 build() {
   cmake -B build -S $pkgbase \
+    -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBUILD_TESTING=ON \
     -DBUILD_QT5=OFF
   cmake --build build
 
   CMAKE_PREFIX_PATH=/usr/lib/cmake/plasma5 cmake -B build5 -S $pkgbase \
+    -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBUILD_TESTING=OFF \
     -DBUILD_QT6=OFF
