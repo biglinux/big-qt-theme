@@ -1,6 +1,7 @@
 ################# shared library #################
 set(breezecommon_LIB_SRCS
     breezeboxshadowrenderer.cpp
+    titlebaropacity.cpp
     windowbuttonglyph.cpp
 )
 

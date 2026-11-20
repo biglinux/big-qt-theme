@@ -13,6 +13,7 @@
 #include "breezebutton.h"
 #include "breezeframe.h"
 #include "breezesettingsprovider.h"
+#include "titlebaropacity.h"
 
 #include <KDecoration3/DecorationButtonGroup>
 #include <KDecoration3/DecorationShadow>
@@ -96,16 +97,7 @@ int Decoration::titleBarAlpha() const
 {
     // High contrast promises the title over a plane of known color, which
     // the desktop showing through would break.
-    if (SettingsProvider::self()->highContrast()) {
-        return 255;
-    }
-    // A maximised window drawn opaque wears an opaque bar; one that shows the
-    // desktop shows it through its bar too.
-    if (isMaximized() && m_internalSettings->opaqueMaximizedTitleBars() && m_internalSettings->windowOpacity() >= 100) {
-        return 255;
-    }
-    const int percent = window()->isActive() ? m_internalSettings->titleBarOpacityActive() : m_internalSettings->titleBarOpacityInactive();
-    return percent * 255 / 100;
+    return Big::titleBarAlpha(*m_internalSettings, window()->isActive(), isMaximized(), SettingsProvider::self()->highContrast());
 }
 
 QColor Decoration::titleBarColor() const

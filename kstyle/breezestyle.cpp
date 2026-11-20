@@ -21,6 +21,7 @@
 #include "breezetranslucentbackground.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
+#include "titlebaropacity.h"
 #include "windowbuttonglyph.h"
 
 #include <KColorScheme>
@@ -3425,7 +3426,8 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
     }
 
     if (_renderer->decorationConfig()->applyOpacityToHeader() && color.color().alpha() < 255) {
-        if ((w->isMaximized() || w->isFullScreen()) && _renderer->decorationConfig()->opaqueMaximizedTitleBars() && AdwaitaMetrics::windowOpacity() >= 1.0) {
+        const bool maximized = w->isMaximized() || w->isFullScreen();
+        if (maximized && titleBarAlpha(*_renderer->decorationConfig(), w->isActiveWindow(), true, AdwaitaMetrics::opaqueSurfaces()) == 255) {
             QColor colorWithoutAlpha = color.color();
             colorWithoutAlpha.setAlpha(255);
             color.setColor(colorWithoutAlpha);
