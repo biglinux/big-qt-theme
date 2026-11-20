@@ -8,6 +8,7 @@
 
 #include "breezestyle.h"
 
+#include "animationfactor.h"
 #include "breezeanimations.h"
 #include "breezeblurregions.h"
 #include "breezeframeshadow.h"
@@ -3619,14 +3620,11 @@ void Style::configurationChanged()
 //_____________________________________________________________________
 void Style::loadGlobalAnimationSettings()
 {
-    const KConfigGroup globalGroup(KSharedConfig::openConfig(), QStringLiteral("KDE"));
-
     const KConfigGroup styleGroup(KSharedConfig::openConfig(QStringLiteral("big-qt-themerc")), QStringLiteral("Style"));
     // Read raw, as the setter below overwrites the stored value; bounded as the
-    // kcfg bounds it, since a NaN or infinite factor has no integer duration.
+    // kcfg bounds it.
     const int configuredDuration = std::clamp(styleGroup.readEntry("AnimationsDuration", AdwaitaMetrics::AnimationDuration), 0, 5000);
-    const qreal factor = globalGroup.readEntry("AnimationDurationFactor", 1.0);
-    const qreal durationFactor = std::isfinite(factor) ? std::clamp(factor, 0.0, 10.0) : 1.0;
+    const qreal durationFactor = animationDurationFactor(KSharedConfig::openConfig());
     const int effectiveDuration = qRound(configuredDuration * durationFactor);
     const bool motion = durationFactor > 0 && !reducedMotion();
 

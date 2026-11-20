@@ -7,10 +7,9 @@
 
 #include "breezesettingsprovider.h"
 
-#include <KConfigGroup>
+#include "animationfactor.h"
 
-#include <algorithm>
-#include <cmath>
+#include <KConfigGroup>
 
 namespace Big
 {
@@ -53,9 +52,7 @@ void SettingsProvider::reconfigure()
 
 void SettingsProvider::readAnimationDuration()
 {
-    const KConfigGroup kde(m_globals->config(), QStringLiteral("KDE"));
-    const qreal factor = kde.readEntry("AnimationDurationFactor", 1.0);
-    m_animationDuration = std::isfinite(factor) ? 150 * std::clamp(factor, 0.0, 10.0) : 150;
+    m_animationDuration = 150 * animationDurationFactor(m_globals->config());
 }
 
 } // namespace Big

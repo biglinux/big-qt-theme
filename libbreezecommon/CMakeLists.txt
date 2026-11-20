@@ -1,5 +1,6 @@
 ################# shared library #################
 set(breezecommon_LIB_SRCS
+    animationfactor.cpp
     breezeboxshadowrenderer.cpp
     portalappearance.cpp
     titlebaropacity.cpp
