@@ -12,10 +12,12 @@
 
 #if BREEZE_HAVE_QTQUICK
 #include <QQuickItem>
+#include <QQuickWindow>
 #endif
 
 #include <QVariant>
 #include <QWidget>
+#include <QWindow>
 
 namespace Big
 {
@@ -157,8 +159,12 @@ void BusyIndicatorEngine::setValue(int value)
             QObject *obj = const_cast<QObject *>(static_cast<const QObject *>(key));
 #if BREEZE_HAVE_QTQUICK
             if (QQuickItem *item = qobject_cast<QQuickItem *>(obj)) {
-                animated = true;
                 item->polish();
+                if (item->window() && !item->window()->isExposed()) {
+                    iter.value().data()->setAnimated(false);
+                    continue;
+                }
+                animated = true;
             } else
 #endif
                 if (QWidget *widget = qobject_cast<QWidget *>(obj)) {
@@ -168,8 +174,16 @@ void BusyIndicatorEngine::setValue(int value)
                     iter.value().data()->setAnimated(false);
                     continue;
                 }
-                animated = true;
                 widget->update();
+                // In a window nobody sees, such as a minimized one, the update
+                // waits for the window's next exposure, whose paint starts the
+                // bar again.
+                const QWindow *window = widget->window()->windowHandle();
+                if (window && !window->isExposed()) {
+                    iter.value().data()->setAnimated(false);
+                    continue;
+                }
+                animated = true;
             }
         }
     }
