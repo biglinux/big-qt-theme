@@ -6,18 +6,26 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-# Searched before the build's plugins, an empty file stands in for a helper
-# that cannot load, whatever an installed package puts in the system's plugins.
-BROKEN_PLUGIN_ROOT = tempfile.TemporaryDirectory(prefix="big-qt-theme-no-helper-")
+# Beside a copy of the style and searched before the build's plugins, an empty
+# file stands in for a helper that cannot load, whatever an installed package
+# puts in the system's plugins. In the build tree: dlopen refuses a plugin on a
+# noexec /tmp.
+BUILD_PLUGIN_ROOT = Path(os.environ["STYLE_PLUGIN_ROOT"])
+BROKEN_PLUGIN_ROOT = tempfile.TemporaryDirectory(
+    prefix="no-helper-plugins-", dir=BUILD_PLUGIN_ROOT.parent
+)
+shutil.copytree(BUILD_PLUGIN_ROOT / "styles", Path(BROKEN_PLUGIN_ROOT.name, "styles"))
 Path(BROKEN_PLUGIN_ROOT.name, "big-qt-theme").mkdir()
 Path(BROKEN_PLUGIN_ROOT.name, "big-qt-theme", "big-qt-theme6-quick.so").touch()
 os.environ["QT_PLUGIN_PATH"] = os.pathsep.join(
-    (BROKEN_PLUGIN_ROOT.name, os.environ["STYLE_PLUGIN_ROOT"])
+    (BROKEN_PLUGIN_ROOT.name, str(BUILD_PLUGIN_ROOT))
 )
+os.environ["STYLE_PLUGIN_ROOT"] = BROKEN_PLUGIN_ROOT.name
 # The environment may silence every category.
 os.environ["QT_LOGGING_RULES"] = "big-qt-theme6.warning=true"
 
