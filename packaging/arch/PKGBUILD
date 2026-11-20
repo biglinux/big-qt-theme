@@ -30,13 +30,17 @@ makedepends=(
   qt6-base
   qt6-declarative
 )
+checkdepends=(
+  dbus
+  python-pyqt6
+)
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
 
 build() {
   cmake -B build -S $pkgbase \
     -DCMAKE_INSTALL_PREFIX=/usr \
-    -DBUILD_TESTING=OFF \
+    -DBUILD_TESTING=ON \
     -DBUILD_QT5=OFF
   cmake --build build
 
@@ -45,6 +49,10 @@ build() {
     -DBUILD_TESTING=OFF \
     -DBUILD_QT6=OFF
   cmake --build build5
+}
+
+check() {
+  ctest --test-dir build --no-tests=error --output-on-failure
 }
 
 _licenses() {

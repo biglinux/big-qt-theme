@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import os
 import unittest
@@ -25,7 +26,7 @@ from PyQt6.QtWidgets import (
     QToolButton,
     QWidget,
 )
-
+from style_under_test import big_application
 
 WINDOW = QColor("#f4f3f2")
 BUTTON = QColor("#deddda")
@@ -56,10 +57,8 @@ class AdwaitaButtonTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
 
     def render_button(
         self,
@@ -282,6 +281,18 @@ class AdwaitaButtonTest(unittest.TestCase):
                     )
         return max(samples, default=0.0)
 
+    def test_check_indicator_size(self) -> None:
+        # libadwaita's check and radio: 14 px plus 3 px of padding each side.
+        style = self.application.style()
+        for metric in (
+            QStyle.PixelMetric.PM_IndicatorWidth,
+            QStyle.PixelMetric.PM_IndicatorHeight,
+            QStyle.PixelMetric.PM_ExclusiveIndicatorWidth,
+            QStyle.PixelMetric.PM_ExclusiveIndicatorHeight,
+        ):
+            with self.subTest(metric=metric):
+                self.assertEqual(style.pixelMetric(metric, None, QCheckBox()), 20)
+
     def test_default_button_fills_with_the_accent(self) -> None:
         """The primary action is painted as GTK paints suggested-action."""
         neutral = self.render_button(default=False)
@@ -304,13 +315,18 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         self.assertGreater(self.edge_difference(default, default_focused), 12)
         self.assertLess(
-            color_distance(self.center_color(default), self.center_color(default_focused)), 4
+            color_distance(
+                self.center_color(default), self.center_color(default_focused)
+            ),
+            4,
         )
 
     def test_disabled_default_keeps_its_accent_dimmed(self) -> None:
         neutral = self.render_button(default=False, enabled=False)
         default = self.render_button(default=True, enabled=False)
-        distance = color_distance(self.center_color(neutral), self.center_color(default))
+        distance = color_distance(
+            self.center_color(neutral), self.center_color(default)
+        )
         self.assertGreater(distance, 12)
         self.assertGreater(self.edge_difference(neutral, default), 4)
 
@@ -327,7 +343,9 @@ class AdwaitaButtonTest(unittest.TestCase):
             for y in range(10, default.height() - 10)
             for x in range(12, default.width() - 12)
         ]
-        self.assertLess(min(color_distance(pixel, HIGHLIGHTED_TEXT) for pixel in interior), 40)
+        self.assertLess(
+            min(color_distance(pixel, HIGHLIGHTED_TEXT) for pixel in interior), 40
+        )
         self.assertGreater(min(color_distance(pixel, TEXT) for pixel in interior), 60)
 
     def test_neutral_button_face_follows_the_mode(self) -> None:
@@ -335,10 +353,14 @@ class AdwaitaButtonTest(unittest.TestCase):
         flat = self.render_button(default=False, flat=True)
         # Under depth a resting face is the palette's button colour, which
         # BigStyle sets lighter than the plane; otherwise a tint of the plane.
-        expected_raised = BUTTON if self.has_depth else QColor(
-            round(WINDOW.red() * 0.90 + TEXT.red() * 0.10),
-            round(WINDOW.green() * 0.90 + TEXT.green() * 0.10),
-            round(WINDOW.blue() * 0.90 + TEXT.blue() * 0.10),
+        expected_raised = (
+            BUTTON
+            if self.has_depth
+            else QColor(
+                round(WINDOW.red() * 0.90 + TEXT.red() * 0.10),
+                round(WINDOW.green() * 0.90 + TEXT.green() * 0.10),
+                round(WINDOW.blue() * 0.90 + TEXT.blue() * 0.10),
+            )
         )
 
         self.assertLess(color_distance(self.center_color(raised), expected_raised), 4)
@@ -448,7 +470,7 @@ class AdwaitaButtonTest(unittest.TestCase):
             for y in range(image.height() - 4, image.height())
         ]
         self.assertGreater(profile[0], 2)
-        for upper, lower in zip(profile, profile[1:]):
+        for upper, lower in itertools.pairwise(profile):
             self.assertGreaterEqual(upper + 0.5, lower)
         self.assertLess(profile[-1], 2)
 

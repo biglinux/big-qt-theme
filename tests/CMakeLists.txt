@@ -10,8 +10,11 @@ execute_process(
     ERROR_QUIET
 )
 
+# Without PyQt6 the build still configures, and ctest reports the missing
+# suites as one failing test rather than passing without them.
 if(NOT PYQT6_IMPORT_RESULT EQUAL 0)
-    message(STATUS "PyQt6 is unavailable; skipping the Qt widget contract tests")
+    message(WARNING "PyQt6 is unavailable; the Qt widget contract tests cannot run")
+    add_test(NAME style-contracts-need-pyqt6 COMMAND "${CMAKE_COMMAND}" -E false)
     return()
 endif()
 
@@ -64,3 +67,6 @@ add_style_contract_test(paint-smoke-adwaita-elevated adwaita-elevated test_qt_wi
 add_style_contract_test(lifecycle-adwaita adwaita test_qt_adwaita_lifecycle.py)
 add_style_contract_test(layout-integrated adwaita test_qt_layout.py)
 add_style_contract_test(layout-floating adwaita test_qt_layout.py --layout floating)
+add_style_contract_test(session-isolation adwaita test_qt_session_isolation.py)
+add_style_contract_test(contrast-adwaita adwaita test_qt_adwaita_contrast.py)
+add_style_contract_test(contrast-high adwaita-high-contrast test_qt_adwaita_contrast.py)

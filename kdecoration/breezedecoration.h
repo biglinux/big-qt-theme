@@ -9,6 +9,7 @@
 #pragma once
 
 #include "breeze.h"
+#include "breezeframe.h"
 #include "breezesettings.h"
 
 #include <KDecoration3/DecoratedWindow>
@@ -51,6 +52,8 @@ public:
     qreal buttonIcon() const;
 
     QColor titleBarColor() const;
+    //* the bar's outline, which its integrated buttons stay inside
+    QPainterPath barShape() const;
     QColor fontColor() const;
 
     bool isMaximized() const
@@ -74,7 +77,7 @@ private:
     QPair<QRectF, Qt::Alignment> captionRect() const;
     void createButtons();
     void paintTitleBar(QPainter *painter, const QRectF &repaintRegion);
-    std::shared_ptr<KDecoration3::DecorationShadow> createShadowObject(qreal strength);
+    std::shared_ptr<KDecoration3::DecorationShadow> createShadowObject(const QList<FrameShadowLayer> &layers, qreal radius);
     //* the bar's opacity, 0 to 255, for the window's state
     int titleBarAlpha() const;
     bool isLeftEdge() const;

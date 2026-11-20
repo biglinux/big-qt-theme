@@ -11,7 +11,6 @@ import unittest
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
-    QApplication,
     QFrame,
     QLineEdit,
     QListWidget,
@@ -24,6 +23,7 @@ from PyQt6.QtWidgets import (
     QToolButton,
     QWidget,
 )
+from style_under_test import big_application
 
 
 class KUrlNavigator(QWidget):
@@ -90,11 +90,9 @@ class AdwaitaNavigationTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.is_compact = os.environ["EXPECTED_COMPACT"] == "1"
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
 
     def test_dolphin_space_menu_fits_status_bar(self) -> None:
         space_info = StatusBarSpaceInfo()

@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
-
+from pathlib import Path
 
 # The [Style] keys of each button look BigStyle writes.
 BUTTON_LOOKS = {
@@ -31,12 +30,30 @@ BUTTON_LOOKS = {
     ),
 }
 
+# Compact, depth, translucent, high contrast.
 MODES = {
-    "adwaita": (False, False, False),
-    "adwaita-compact": (True, False, False),
-    "adwaita-elevated": (False, True, False),
-    "adwaita-translucent": (False, False, True),
+    "adwaita": (False, False, False, False),
+    "adwaita-compact": (True, False, False, False),
+    "adwaita-elevated": (False, True, False, False),
+    "adwaita-translucent": (False, False, True, False),
+    "adwaita-high-contrast": (False, False, False, True),
 }
+
+# A session bus of the test's own; with no service directories nothing on it
+# starts by activation.
+PRIVATE_BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir={directory}</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+"""
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -44,7 +61,9 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--mode", choices=MODES, required=True)
     parser.add_argument("--plugin-root", type=Path, required=True)
     parser.add_argument("--sidebar-current-tint", type=int, default=0)
-    parser.add_argument("--layout", choices=("integrated", "floating"), default="integrated")
+    parser.add_argument(
+        "--layout", choices=("integrated", "floating"), default="integrated"
+    )
     parser.add_argument("--buttons", choices=BUTTON_LOOKS, default="plain")
     parser.add_argument("--library-root", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
@@ -53,7 +72,7 @@ def parse_arguments() -> argparse.Namespace:
 
 def main() -> int:
     arguments = parse_arguments()
-    is_compact, has_depth, translucent = MODES[arguments.mode]
+    is_compact, has_depth, translucent, high_contrast = MODES[arguments.mode]
 
     with tempfile.TemporaryDirectory(prefix="big-qt-theme-test-") as config_home:
         config_root = Path(config_home)
@@ -82,7 +101,9 @@ def main() -> int:
             encoding="utf-8",
         )
         # A header colour gives the menu and tool bars a plane of their own.
-        header = "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
+        header = (
+            "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
+        )
         (config_root / "kdeglobals").write_text(
             f"[KDE]\nShowIconsOnPushButtons=false\n{header}",
             encoding="utf-8",
@@ -94,12 +115,16 @@ def main() -> int:
                 "EXPECTED_COMPACT": "1" if is_compact else "0",
                 "EXPECTED_DEPTH": "1" if has_depth else "0",
                 "EXPECTED_TRANSLUCENT": "1" if translucent else "0",
+                "EXPECTED_HIGH_CONTRAST": "1" if high_contrast else "0",
                 "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
                 "EXPECTED_LAYOUT": arguments.layout,
                 "EXPECTED_BUTTONS": arguments.buttons,
+                # The suites import a module beside them; no cache in the source tree.
+                "PYTHONDONTWRITEBYTECODE": "1",
                 "QT_QPA_PLATFORM": "offscreen",
                 "QT_STYLE_OVERRIDE": "Big",
                 "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
+                "STYLE_PLUGIN_ROOT": str(arguments.plugin_root.resolve()),
                 "XDG_CONFIG_HOME": str(config_root),
                 "XDG_DATA_HOME": str(config_root / "data"),
             }
@@ -107,14 +132,31 @@ def main() -> int:
         # The desktop's platform theme sets fonts and palettes, and its portal
         # high contrast; neither belongs to the mode under test.
         environment.pop("QT_QPA_PLATFORMTHEME", None)
-        environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.
+        environment["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={config_root / 'no-bus'}"
         library_path = str(arguments.library_root.resolve())
         if inherited_path := environment.get("LD_LIBRARY_PATH"):
             library_path = f"{library_path}{os.pathsep}{inherited_path}"
         environment["LD_LIBRARY_PATH"] = library_path
 
+        command = [sys.executable, str(arguments.script.resolve())]
+        if high_contrast:
+            # The style takes high contrast from the settings portal only.
+            bus_config = config_root / "session.conf"
+            bus_config.write_text(
+                PRIVATE_BUS_CONFIG.format(directory=config_root), encoding="utf-8"
+            )
+            portal = Path(__file__).with_name("contrast_portal.py")
+            command = [
+                "dbus-run-session",
+                f"--config-file={bus_config}",
+                "--",
+                sys.executable,
+                str(portal),
+                *command,
+            ]
         completed = subprocess.run(
-            [sys.executable, str(arguments.script.resolve())],
+            command,
             check=False,
             env=environment,
         )
