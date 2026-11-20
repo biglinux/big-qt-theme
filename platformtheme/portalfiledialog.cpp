@@ -110,6 +110,7 @@ void FileChooserPortal::follow()
     m_following = true;
     auto owner = new QDBusServiceWatcher(PortalService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange, this);
     connect(owner, &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString &, const QString &, const QString &newOwner) {
+        Q_EMIT ownerChanged();
         if (newOwner.isEmpty()) {
             delete m_answer;
             m_version = 0;
@@ -151,6 +152,15 @@ PortalFileDialog::PortalFileDialog(FileChooserPortal *portal)
     qDBusRegisterMetaType<QList<FileFilterCondition>>();
     qDBusRegisterMetaType<FileFilter>();
     qDBusRegisterMetaType<QList<FileFilter>>();
+
+    // A portal that leaves the bus takes its chooser with it and will never
+    // answer; without this the dialog, and a program waiting on it, stay open.
+    connect(portal, &FileChooserPortal::ownerChanged, this, [this] {
+        if (!m_request.isEmpty()) {
+            forgetRequest();
+            Q_EMIT reject();
+        }
+    });
 }
 
 PortalFileDialog::~PortalFileDialog()

@@ -29,6 +29,11 @@ public:
     //* before the portal answered, it waits for the answer, a second at most.
     uint version();
 
+Q_SIGNALS:
+    //* The portal left the bus or another process took its name: requests
+    //* the old one had open are lost.
+    void ownerChanged();
+
 private:
     void follow();
     void ask();

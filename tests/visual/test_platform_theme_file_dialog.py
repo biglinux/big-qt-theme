@@ -324,6 +324,17 @@ class FileDialogTest(unittest.TestCase):
         dialog.reject()
         self.assertTrue(self.wait_for(lambda: chooser.requests[-1].closed))
 
+    def test_vanished_portal_ends_dialog(self) -> None:
+        chooser = self.start_portal()
+        dialog = QFileDialog()
+        finished = []
+        dialog.finished.connect(finished.append)
+        self.open_dialog(chooser, dialog)
+        # A portal that crashes takes its chooser, and the answer, with it.
+        QDBusConnection.disconnectFromBus(PORTAL_CONNECTION)
+        self.assertTrue(self.wait_for(lambda: finished), "the dialog never ended")
+        self.assertEqual(finished, [QDialog.DialogCode.Rejected.value])
+
     def test_directories_need_portal_version_three(self) -> None:
         chooser = self.start_portal(version=2)
         dialog = QFileDialog()
