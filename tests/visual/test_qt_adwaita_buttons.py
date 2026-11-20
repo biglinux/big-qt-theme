@@ -10,7 +10,7 @@ import os
 import unittest
 
 from PyQt6.QtCore import QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -241,6 +241,32 @@ class AdwaitaButtonTest(unittest.TestCase):
             raise AssertionError("alignment marker text was not rendered")
         return (min(rows) + max(rows)) / 2
 
+    @classmethod
+    def face_centred_text_rows(cls, text: str, size: QSize) -> set[float]:
+        """Where the text's ink sits when its line is centred on a raised face.
+
+        The face leaves 2 pixels of room above it and 5 below. A line that
+        cannot be centred exactly may round either way.
+        """
+        face_top = 2
+        face_height = size.height() - face_top - 5
+        line_height = QFontMetrics(QApplication.font()).height()
+        ideal_top = face_top + (face_height - line_height) / 2
+        centres = set()
+        for top in {math.floor(ideal_top), math.ceil(ideal_top)}:
+            image = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(WINDOW)
+            painter = QPainter(image)
+            painter.setPen(ALIGNMENT_MARKER)
+            painter.drawText(
+                QRect(0, top, size.width(), line_height),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
+                text,
+            )
+            painter.end()
+            centres.add(cls.marker_vertical_center(image))
+        return centres
+
     @staticmethod
     def center_color(image: QImage) -> QColor:
         return image.pixelColor(image.width() // 2, image.height() // 2)
@@ -357,7 +383,10 @@ class AdwaitaButtonTest(unittest.TestCase):
             height=38,
         )
 
-        self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
+        self.assertIn(
+            self.marker_vertical_center(image),
+            self.face_centred_text_rows("Center", image.size()),
+        )
 
     def test_elevated_tool_button_text_centred(self) -> None:
         if not self.has_depth:
@@ -365,7 +394,10 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         image = self.render_text_tool_button(height=38)
 
-        self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
+        self.assertIn(
+            self.marker_vertical_center(image),
+            self.face_centred_text_rows("Center", image.size()),
+        )
 
     def test_elevated_combo_text_centred_on_face(self) -> None:
         if not self.has_depth:
@@ -373,7 +405,12 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         image = self.render_combo_box()
 
-        self.assertAlmostEqual(self.marker_vertical_center(image), 12.5, delta=0.25)
+        self.assertIn(
+            self.marker_vertical_center(image),
+            self.face_centred_text_rows(
+                "Pode ver e modificar o conteúdo", image.size()
+            ),
+        )
 
     def test_elevated_combo_arrow_centred_on_face(self) -> None:
         if not self.has_depth:

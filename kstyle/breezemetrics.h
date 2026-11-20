@@ -87,7 +87,6 @@ static constexpr qreal DepthShadowTopInset = 2.0;
 static constexpr qreal DepthShadowBottomInset = 5.0;
 // How far a toolbar's light falls before it is just its plane.
 static constexpr int DepthSweepReach = 44;
-static constexpr int DepthContentVerticalOffset = -1;
 static constexpr int DepthButtonHeight = 38;
 // A toolbar's moulded buttons keep the toolbar's height: their mould is at
 // most this short, so their face loses a pixel of height to it.
@@ -387,9 +386,12 @@ inline QSize depthRoomGrowth(bool raised)
     return QSize(qRound(growth.left() + growth.right()), qRound(growth.top() + growth.bottom()));
 }
 
-inline int depthContentVerticalOffset(bool raised)
+//* A label is centred on the face, not on the widget: the face leaves more
+//* room below it than above.
+inline QRect depthContentRect(const QRect &rect, bool raised)
 {
-    return raised && mouldedDepth() ? 0 : DepthContentVerticalOffset;
+    const QMarginsF room = depthRoom(raised);
+    return rect.adjusted(0, 0, 0, qRound(room.top() - room.bottom()));
 }
 
 inline const LayoutRecipe &layoutRecipe()

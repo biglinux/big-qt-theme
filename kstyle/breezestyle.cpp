@@ -3858,7 +3858,7 @@ QRect Style::pushButtonContentsRect(const QStyleOption *option, const QWidget *)
     if (AdwaitaMetrics::raisedRoom()) {
         const auto buttonOption = qstyleoption_cast<const QStyleOptionButton *>(option);
         const bool flat = buttonOption && (buttonOption->features & QStyleOptionButton::Flat);
-        rect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat));
+        rect = AdwaitaMetrics::depthContentRect(rect, !flat);
     }
     return rect;
 }
@@ -7029,7 +7029,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     // contents
     auto contentsRect(rect);
     if (AdwaitaMetrics::raisedRoom()) {
-        contentsRect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat || toolBarButton));
+        contentsRect = AdwaitaMetrics::depthContentRect(contentsRect, !flat || toolBarButton);
     }
 
     const auto menuStyle = BigPrivate::toolButtonMenuArrowStyle(option);
@@ -7275,7 +7275,7 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
     if (const auto cb = qstyleoption_cast<const QStyleOptionComboBox *>(option)) {
         auto editRect = proxy()->subControlRect(CC_ComboBox, cb, SC_ComboBoxEditField, widget);
         if (AdwaitaMetrics::raisedRoom()) {
-            editRect.translate(0, AdwaitaMetrics::depthContentVerticalOffset(!flat && !cb->editable));
+            editRect = AdwaitaMetrics::depthContentRect(editRect, !flat && !cb->editable);
         }
         painter->save();
         painter->setClipRect(editRect);
