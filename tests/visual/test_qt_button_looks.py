@@ -23,7 +23,9 @@ WINDOW = (224, 229, 236)
 BUTTON = (227, 233, 246)
 BUTTON_TEXT = (29, 79, 174)
 TEXT = (40, 40, 40)
-HIGHLIGHT = (44, 100, 210)
+ACCENT = (44, 100, 210)
+# The selection, which no control fill takes.
+SELECTION = (192, 97, 203)
 HIGHLIGHTED_TEXT = (255, 255, 255)
 # DepthCastOffset + DepthCastBlur / 2, as run_style_contract_test.py sets them.
 MOULD_REACH = 3 + 7 // 2
@@ -55,7 +57,8 @@ class ButtonLooksTest(unittest.TestCase):
                 (QPalette.ColorRole.Text, TEXT),
                 (QPalette.ColorRole.Button, BUTTON),
                 (QPalette.ColorRole.ButtonText, BUTTON_TEXT),
-                (QPalette.ColorRole.Highlight, HIGHLIGHT),
+                (QPalette.ColorRole.Accent, ACCENT),
+                (QPalette.ColorRole.Highlight, SELECTION),
                 (QPalette.ColorRole.HighlightedText, HIGHLIGHTED_TEXT),
             ):
                 palette.setColor(group, role, QColor(*rgb))
@@ -120,9 +123,9 @@ class ButtonLooksTest(unittest.TestCase):
         self.assertEqual(self.face_pixel(self.button), BUTTON)
         self.assertEqual(self.face_pixel(self.combo), BUTTON)
 
-    def test_tonal_checked_is_highlight(self) -> None:
+    def test_tonal_checked_is_accent(self) -> None:
         self.require("tonal")
-        self.assertEqual(self.face_pixel(self.checked), HIGHLIGHT)
+        self.assertEqual(self.face_pixel(self.checked), ACCENT)
         geometry = self.checked.geometry()
         label = [
             self.pixel(x, geometry.center().y())
@@ -130,14 +133,14 @@ class ButtonLooksTest(unittest.TestCase):
         ]
         self.assertGreater(max(lightness(color) for color in label), 230)
 
-    def test_tonal_toolbar_toggle_is_highlight(self) -> None:
+    def test_tonal_toolbar_toggle_is_accent(self) -> None:
         self.require("tonal")
         toggle = (
             self.tool_button(self.toggle_action)
             .geometry()
             .translated(self.toolbar.pos())
         )
-        self.assertEqual(self.pixel(toggle.left() + 3, toggle.center().y()), HIGHLIGHT)
+        self.assertEqual(self.pixel(toggle.left() + 3, toggle.center().y()), ACCENT)
 
     def test_tonal_toolbar_button_is_faced(self) -> None:
         self.require("tonal")

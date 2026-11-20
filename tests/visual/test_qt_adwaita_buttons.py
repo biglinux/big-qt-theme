@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QDialogButtonBox,
     QPushButton,
+    QRadioButton,
     QStyle,
     QStyleOptionButton,
     QStyleOptionComboBox,
@@ -31,7 +32,9 @@ from style_under_test import big_application
 WINDOW = QColor("#f4f3f2")
 BUTTON = QColor("#deddda")
 TEXT = QColor("#202020")
-HIGHLIGHT = QColor("#3584e4")
+ACCENT = QColor("#3584e4")
+# The selection, which no control fill takes.
+SELECTION = QColor("#c061cb")
 HIGHLIGHTED_TEXT = QColor("#ffffff")
 ALIGNMENT_MARKER = QColor("#ff00ff")
 
@@ -92,7 +95,8 @@ class AdwaitaButtonTest(unittest.TestCase):
             palette.setColor(group, QPalette.ColorRole.Button, button_color)
             palette.setColor(group, QPalette.ColorRole.WindowText, TEXT)
             palette.setColor(group, QPalette.ColorRole.ButtonText, button_text_color)
-            palette.setColor(group, QPalette.ColorRole.Highlight, HIGHLIGHT)
+            palette.setColor(group, QPalette.ColorRole.Accent, ACCENT)
+            palette.setColor(group, QPalette.ColorRole.Highlight, SELECTION)
             palette.setColor(
                 group, QPalette.ColorRole.HighlightedText, HIGHLIGHTED_TEXT
             )
@@ -299,8 +303,27 @@ class AdwaitaButtonTest(unittest.TestCase):
         default = self.render_button(default=True)
         default_fill = self.center_color(default)
 
-        self.assertLess(color_distance(default_fill, HIGHLIGHT), 24)
+        self.assertLess(color_distance(default_fill, ACCENT), 24)
         self.assertGreater(color_distance(default_fill, self.center_color(neutral)), 60)
+
+    def test_checked_marks_fill_with_the_accent(self) -> None:
+        for control in (QCheckBox(), QRadioButton()):
+            with self.subTest(control=type(control).__name__):
+                control.setChecked(True)
+                control.setProperty("_kde_no_animations", True)
+                palette = QPalette(control.palette())
+                palette.setColor(QPalette.ColorRole.Accent, ACCENT)
+                palette.setColor(QPalette.ColorRole.Highlight, SELECTION)
+                control.setPalette(palette)
+                control.resize(40, 40)
+                image = control.grab().toImage()
+                pixels = [
+                    image.pixelColor(x, y)
+                    for y in range(image.height())
+                    for x in range(image.width())
+                ]
+                self.assertTrue(any(color_distance(p, ACCENT) < 24 for p in pixels))
+                self.assertFalse(any(color_distance(p, SELECTION) < 60 for p in pixels))
 
     def test_button_role_keeps_neutral_look(self) -> None:
         neutral = self.render_button(default=False)
@@ -369,11 +392,11 @@ class AdwaitaButtonTest(unittest.TestCase):
     def test_explicit_semantic_button_surface_remains_opaque(self) -> None:
         semantic = self.render_button(
             default=False,
-            button_color=HIGHLIGHT,
+            button_color=ACCENT,
             button_text_color=HIGHLIGHTED_TEXT,
         )
         fill = self.center_color(semantic)
-        self.assertLess(color_distance(fill, HIGHLIGHT), 45)
+        self.assertLess(color_distance(fill, ACCENT), 45)
         self.assertGreater(color_distance(fill, WINDOW), 100)
 
     def test_elevated_button_uses_balanced_depth_height(self) -> None:

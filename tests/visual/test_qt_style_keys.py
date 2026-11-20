@@ -6,33 +6,40 @@
 from __future__ import annotations
 
 import os
-import sys
-import time
 import unittest
-from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt, QVariant
-from PyQt6.QtDBus import QDBusConnection, QDBusMessage, QDBusVariant
+from private_portal import (
+    bus_round_trip,
+    main_on_private_bus,
+    portal_connection,
+    send_appearance,
+    wait_until,
+)
+from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt
+from PyQt6.QtDBus import QDBusConnection
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
+    QHBoxLayout,
     QLabel,
     QListView,
+    QListWidget,
+    QMainWindow,
+    QMenu,
     QStyle,
     QStyleOptionSlider,
     QStyleOptionViewItem,
     QToolBar,
     QVBoxLayout,
+    QWidget,
 )
 from style_under_test import big_application
 
 CONFIG_HOME = Path(os.environ["XDG_CONFIG_HOME"])
 STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
-PRIVATE_BUS_MARKER = "BIG_QT_THEME_STYLE_KEYS_BUS"
-PORTAL_SERVICE = "org.freedesktop.portal.Desktop"
 CONTRAST_SCHEME = "StyleKeysContrast"
 CONTRAST_WINDOW = QColor(4, 5, 6)
 
@@ -52,7 +59,9 @@ def prepare_settings() -> str:
     schemes = Path(os.environ["XDG_DATA_HOME"]) / "color-schemes"
     schemes.mkdir(parents=True, exist_ok=True)
     (schemes / f"{CONTRAST_SCHEME}.colors").write_text(
-        "[Colors:Window]\nBackgroundNormal=4,5,6\n", encoding="utf-8"
+        "[Colors:Window]\nBackgroundNormal=4,5,6\n"
+        "[Colors:Header]\nBackgroundNormal=8,9,10\n",
+        encoding="utf-8",
     )
     settings = STYLE_CONFIG.read_text(encoding="utf-8").replace(
         "[Style]\n", f"[Style]\nHighContrastColorScheme={CONTRAST_SCHEME}\n", 1
@@ -70,16 +79,6 @@ def reload_style_settings(
     )
     QMetaObject.invokeMethod(application.style(), "configurationChanged")
     application.processEvents()
-
-
-def wait_until(condition: Callable[[], bool], step: Callable[[], None]) -> bool:
-    deadline = time.monotonic() + 5
-    while not condition():
-        if time.monotonic() > deadline:
-            return False
-        step()
-        QTest.qWait(50)
-    return True
 
 
 def scroll_bar_handle_width(style: QStyle, *, hovered: bool) -> int:
@@ -124,23 +123,6 @@ def window_color(application: QApplication) -> QColor:
     )
 
 
-def send_contrast(connection: QDBusConnection, contrast: int) -> None:
-    signal = QDBusMessage.createSignal(
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-        "SettingChanged",
-    )
-    signal.setArguments(
-        ["org.freedesktop.appearance", "contrast", QDBusVariant(QVariant(contrast))]
-    )
-    connection.send(signal)
-
-
-def bus_round_trip(connection: QDBusConnection) -> None:
-    """Return once the bus has handled what the connection sent before."""
-    connection.interface().isServiceRegistered(PORTAL_SERVICE)
-
-
 class StyleKeysTest(unittest.TestCase):
     """Settings keys reach what they name, and only the portal sets contrast."""
 
@@ -172,6 +154,34 @@ class StyleKeysTest(unittest.TestCase):
                     scroll_bar_handle_width(style, hovered=False),
                 )
                 self.assertEqual(measured, expected)
+
+    def test_shortcut_underline_follows_mnemonics(self) -> None:
+        style = self.application.style()
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        label = QLabel("&File")
+        label.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(label))
+        self.addCleanup(label.close)
+
+        def underlined() -> bool:
+            return bool(style.styleHint(QStyle.StyleHint.SH_UnderlineShortcut))
+
+        # Auto shows them only while Alt is held.
+        cases = {
+            "MN_NEVER": (False, False),
+            "MN_AUTO": (False, True),
+            "MN_ALWAYS": (True, True),
+        }
+        for mode, expected in cases.items():
+            with self.subTest(mode=mode):
+                reload_style_settings(
+                    self.application, self.stock_settings, f"MnemonicsMode={mode}\n"
+                )
+                at_rest = underlined()
+                QTest.keyPress(label, Qt.Key.Key_Alt)
+                with_alt = underlined()
+                QTest.keyRelease(label, Qt.Key.Key_Alt)
+                self.assertEqual((at_rest, with_alt), expected)
 
     def test_item_view_property_connects_once(self) -> None:
         model = QStringListModel(["Display"])
@@ -225,60 +235,138 @@ class StyleKeysTest(unittest.TestCase):
         top, window = top_and_window(False)
         self.assertEqual(top.name(), window.name())
 
-    def test_contrast_follows_portal_sender_only(self) -> None:
-        portal = QDBusConnection.connectToBus(
-            QDBusConnection.BusType.SessionBus, "style-keys-portal"
+    def high_contrast(self) -> bool:
+        return window_color(self.application).name() == CONTRAST_WINDOW.name()
+
+    def stock_contrast(self) -> bool:
+        return not self.high_contrast()
+
+    def turn_high_contrast_on(self, portal: QDBusConnection) -> None:
+        self.addCleanup(
+            wait_until,
+            self.stock_contrast,
+            lambda: send_appearance(portal, "contrast", 0),
         )
+        # Repeated until the style has learned who owns the portal's name.
+        self.assertTrue(
+            wait_until(
+                self.high_contrast, lambda: send_appearance(portal, "contrast", 1)
+            )
+        )
+
+    def test_contrast_follows_portal_sender_only(self) -> None:
+        portal = portal_connection(self, "style-keys-portal")
         intruder = QDBusConnection.connectToBus(
             QDBusConnection.BusType.SessionBus, "style-keys-intruder"
         )
-        self.addCleanup(QDBusConnection.disconnectFromBus, "style-keys-portal")
         self.addCleanup(QDBusConnection.disconnectFromBus, "style-keys-intruder")
-        self.assertTrue(portal.registerService(PORTAL_SERVICE))
+        self.turn_high_contrast_on(portal)
 
-        def high_contrast() -> bool:
-            return window_color(self.application).name() == CONTRAST_WINDOW.name()
-
-        def stock_contrast() -> bool:
-            return not high_contrast()
-
-        self.addCleanup(wait_until, stock_contrast, lambda: send_contrast(portal, 0))
-        # Repeated until the style has learned who owns the portal's name.
-        self.assertTrue(wait_until(high_contrast, lambda: send_contrast(portal, 1)))
-
-        send_contrast(intruder, 0)
+        send_appearance(intruder, "contrast", 0)
         bus_round_trip(intruder)
         bus_round_trip(QDBusConnection.sessionBus())
         QTest.qWait(200)
-        self.assertTrue(high_contrast())
+        self.assertTrue(self.high_contrast())
 
-        self.assertTrue(wait_until(stock_contrast, lambda: send_contrast(portal, 0)))
-
-
-def main() -> None:
-    # The portal and another sender need a bus of their own, which nothing
-    # else is on and which activates nothing.
-    if os.environ.get(PRIVATE_BUS_MARKER) != "1":
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        from run_style_contract_test import PRIVATE_BUS_CONFIG
-
-        config = CONFIG_HOME / "session-bus.conf"
-        config.write_text(
-            PRIVATE_BUS_CONFIG.format(directory=CONFIG_HOME), encoding="utf-8"
+        self.assertTrue(
+            wait_until(
+                self.stock_contrast, lambda: send_appearance(portal, "contrast", 0)
+            )
         )
-        os.environ[PRIVATE_BUS_MARKER] = "1"
-        os.execvp(
-            "dbus-run-session",
-            [
-                "dbus-run-session",
-                f"--config-file={config}",
-                "--",
-                sys.executable,
-                *sys.argv,
-            ],
+
+    def test_high_contrast_surfaces_opaque(self) -> None:
+        # Every opacity key, and the sidebar's alpha, at 60 %: alpha 153.
+        translucent = self.stock_settings.replace("=100\n", "=60\n").replace(
+            "SidebarBackground=200,210,230\n", "SidebarBackground=200,210,230,153\n"
         )
-    unittest.main()
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        reload_style_settings(self.application, translucent, "MenuOpacity=60\n")
+        portal = portal_connection(self, "style-keys-opacity-portal")
+
+        def shown_main_window() -> QMainWindow:
+            window = QMainWindow()
+            window.menuBar().addMenu("File")
+            window.addToolBar("Tools").addAction("New")
+            window.resize(200, 120)
+            window.ensurePolished()
+            window.show()
+            self.assertTrue(QTest.qWaitForWindowExposed(window))
+            return window
+
+        open_window = shown_main_window()
+        self.addCleanup(open_window.close)
+        # A sidebar on the left half, the window's plane on the right.
+        central = QWidget()
+        layout = QHBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        sidebar = QListWidget()
+        sidebar.setProperty("_kde_side_panel_view", True)
+        palette = sidebar.viewport().palette()
+        palette.setColor(sidebar.viewport().backgroundRole(), QColor(0, 0, 0, 0))
+        sidebar.viewport().setPalette(palette)
+        layout.addWidget(sidebar, 1)
+        layout.addWidget(QWidget(), 1)
+        open_window.setCentralWidget(central)
+        open_window.resize(400, 160)
+        QTest.qWait(50)
+
+        def surfaces() -> dict[str, int]:
+            window = shown_main_window()
+            image = window.grab().toImage()
+            window.close()
+            dialog = QDialog()
+            dialog.resize(200, 120)
+            dialog.ensurePolished()
+            menu = QMenu()
+            menu.addAction("Open")
+            menu.ensurePolished()
+            menu_image = menu.grab().toImage()
+            open_image = open_window.grab().toImage()
+            translucent_window = window.testAttribute(
+                Qt.WidgetAttribute.WA_TranslucentBackground
+            )
+            return {
+                "window": image.pixelColor(100, 100).alpha(),
+                "window alpha channel": 255 if translucent_window else 0,
+                "tools area": image.pixelColor(100, 5).alpha(),
+                "dialog": dialog.grab().toImage().pixelColor(100, 60).alpha(),
+                "menu": menu_image.pixelColor(
+                    menu_image.width() // 2, menu_image.height() // 2
+                ).alpha(),
+                "open window": open_image.pixelColor(300, 140).alpha(),
+                "open tools area": open_image.pixelColor(300, 5).alpha(),
+                "open sidebar": open_image.pixelColor(100, 140).alpha(),
+            }
+
+        translucent_surfaces = dict.fromkeys(
+            (
+                "window",
+                "tools area",
+                "dialog",
+                "menu",
+                "open window",
+                "open tools area",
+                "open sidebar",
+            ),
+            153,
+        )
+        self.assertEqual(
+            surfaces(), {**translucent_surfaces, "window alpha channel": 255}
+        )
+        self.turn_high_contrast_on(portal)
+        self.assertEqual(
+            surfaces(),
+            {**dict.fromkeys(translucent_surfaces, 255), "window alpha channel": 0},
+        )
+        self.assertTrue(
+            wait_until(
+                self.stock_contrast, lambda: send_appearance(portal, "contrast", 0)
+            )
+        )
+        self.assertEqual(
+            surfaces(), {**translucent_surfaces, "window alpha channel": 255}
+        )
 
 
 if __name__ == "__main__":
-    main()
+    main_on_private_bus()

@@ -177,6 +177,9 @@ protected:
 private:
     //* follow the portal's contrast
     void setHighContrast(bool on);
+    void setPortalReducedMotion(bool on);
+    //* whether the desktop asks for animations to stop
+    bool reducedMotion() const;
     //* lay the high-contrast scheme over the application, or take it off
     void applyContrastPalette();
 
@@ -474,6 +477,7 @@ private:
     bool _configurationLoaded = false;
     //* whether the application's palette is the high-contrast one this style set
     bool _contrastPaletteSet = false;
+    bool _portalReducedMotion = false;
 
     //* the compact and depth modes the widgets were last sized for
     int _sizingModes = -1;

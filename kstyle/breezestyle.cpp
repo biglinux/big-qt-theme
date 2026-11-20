@@ -64,6 +64,7 @@
 #include <QSplitterHandle>
 #include <QStackedLayout>
 #include <QStackedWidget>
+#include <QStyleHints>
 #include <QTabWidget>
 #include <QTableView>
 #include <QTextBrowser>
@@ -79,6 +80,10 @@
 #include <memory>
 #include <optional>
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+#include <QAccessibilityHints>
+#endif
+
 #if HAVE_QTDBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -89,11 +94,6 @@
 
 #include "breeze_logging.h"
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-constexpr auto HighlightColor = QPalette::Accent;
-#else
-constexpr auto HighlightColor = QPalette::Highlight;
-#endif
 constexpr auto CalendarViewObjectName = "qt_calendar_calendarview";
 
 // Secondary text: BigStyle derives the weight that keeps it at 4.5:1 on every
@@ -121,6 +121,8 @@ constexpr auto SidePanelAutoFillProperty = "_bigAdwaitaSidePanelAutoFill";
 constexpr auto TextSelectionPaletteProperty = "_bigAdwaitaTextSelectionPalette";
 constexpr auto SpinBoxEditorPaletteProperty = "_bigAdwaitaSpinBoxEditorPalette";
 constexpr auto ComboPopupMinimumWidthProperty = "_bigAdwaitaComboPopupMinimumWidth";
+constexpr auto PushButtonAutoDefaultProperty = "_bigAdwaitaPushButtonAutoDefault";
+constexpr auto BarContentsMarginsProperty = "_bigAdwaitaBarContentsMargins";
 constexpr auto EntryActionEffectProperty = "_bigAdwaitaEntryActionEffect";
 constexpr auto ButtonVisualFocusProperty = "_bigAdwaitaButtonVisualFocus";
 constexpr auto TabVisualFocusProperty = "_bigAdwaitaTabVisualFocus";
@@ -250,6 +252,12 @@ public:
         const int horizontalInset = Big::AdwaitaMetrics::MenuMargin + Big::AdwaitaMetrics::MenuPadding;
         opt.rect.adjust(horizontalInset, 0, -horizontalInset, 0);
         QItemDelegate::paint(painter, opt, index);
+    }
+
+    //* the delegate this one took the place of
+    QAbstractItemDelegate *proxy() const
+    {
+        return _proxy.data();
     }
 
     //* size hint for index
@@ -791,7 +799,7 @@ void updateTextSelectionPalette(QWidget *widget, bool focused)
     QPalette palette = originalPalette.value<QPalette>();
     const qreal opacity = focused ? Big::AdwaitaMetrics::TextSelectionAlpha : Big::AdwaitaMetrics::TextSelectionInactiveAlpha;
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        const auto sourceRole = focused ? HighlightColor : QPalette::Text;
+        const auto sourceRole = focused ? Big::AccentRole : QPalette::Text;
         palette.setColor(group, QPalette::Highlight, KColorUtils::mix(palette.color(group, QPalette::Base), palette.color(group, sourceRole), opacity));
         palette.setColor(group, QPalette::HighlightedText, palette.color(group, QPalette::Text));
     }
@@ -863,19 +871,19 @@ private:
 };
 
 //* The default button is the dialog's primary action. It is filled
-//* with the accent, as GTK fills a suggested-action button, by handing the
-//* frame and the label the selection's pair.
+//* with the accent, as GTK fills a suggested-action button, and its label
+//* takes the selection's text.
 QPalette defaultButtonPalette(const QPalette &palette)
 {
     QPalette accent(palette);
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        accent.setColor(group, QPalette::Button, palette.color(group, QPalette::Highlight));
+        accent.setColor(group, QPalette::Button, palette.color(group, Big::AccentRole));
         accent.setColor(group, QPalette::ButtonText, palette.color(group, QPalette::HighlightedText));
     }
     return accent;
 }
 
-//* A checked button under the tonal look is filled with the selection, as
+//* A checked button under the tonal look is filled with the accent, as
 //* Renderer::renderButtonFrame draws it; its label and icons take the
 //* selection's text whichever role they are drawn in.
 QPalette checkedTonalButtonPalette(const QPalette &palette)
@@ -990,21 +998,25 @@ Style::Style()
                  this,
                  SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
 
-    // Asked without waiting, so a program starts in stock contrast and turns
-    // to high contrast as soon as the portal answers.
-    auto contrast = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
+    // Asked without waiting, so a program starts in stock contrast and motion
+    // and turns to the portal's as soon as it answers.
+    auto readAppearance = [this, &dbus](const QString &key, void (Style::*apply)(bool)) {
+        auto read = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
                                                    QStringLiteral("/org/freedesktop/portal/desktop"),
                                                    QStringLiteral("org.freedesktop.portal.Settings"),
                                                    QStringLiteral("ReadOne"));
-    contrast << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("contrast");
-    auto watcher = new QDBusPendingCallWatcher(dbus.asyncCall(contrast), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
-        call->deleteLater();
-        const QDBusPendingReply<QDBusVariant> reply = *call;
-        if (!reply.isError()) {
-            setHighContrast(reply.value().variant().toUInt() == 1);
-        }
-    });
+        read << QStringLiteral("org.freedesktop.appearance") << key;
+        auto watcher = new QDBusPendingCallWatcher(dbus.asyncCall(read), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, apply](QDBusPendingCallWatcher *call) {
+            call->deleteLater();
+            const QDBusPendingReply<QDBusVariant> reply = *call;
+            if (!reply.isError()) {
+                (this->*apply)(reply.value().variant().toUInt() == 1);
+            }
+        });
+    };
+    readAppearance(QStringLiteral("contrast"), &Style::setHighContrast);
+    readAppearance(QStringLiteral("reduced-motion"), &Style::setPortalReducedMotion);
 #endif
 
     // The configuration reaches into the application, which a style made
@@ -1022,9 +1034,32 @@ void Style::portalSettingChanged(const QString &group, const QString &key, const
         scheduleConfigurationReload();
     } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("contrast")) {
         setHighContrast(value.variant().toUInt() == 1);
+    } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("reduced-motion")) {
+        setPortalReducedMotion(value.variant().toUInt() == 1);
     }
 }
 #endif
+
+//______________________________________________________________
+void Style::setPortalReducedMotion(bool on)
+{
+    if (_portalReducedMotion == on) {
+        return;
+    }
+    _portalReducedMotion = on;
+    scheduleConfigurationReload();
+}
+
+//______________________________________________________________
+bool Style::reducedMotion() const
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    // Plasma's platform theme leaves Qt's preference empty; the portal fills in.
+    return _portalReducedMotion || QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+#else
+    return _portalReducedMotion;
+#endif
+}
 
 //______________________________________________________________
 void Style::setHighContrast(bool on)
@@ -1080,6 +1115,13 @@ void Style::polish(QApplication *application)
 #else
     connect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload, Qt::UniqueConnection);
 #endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    connect(application->styleHints()->accessibility(),
+            &QAccessibilityHints::motionPreferenceChanged,
+            this,
+            &Style::scheduleConfigurationReload,
+            Qt::UniqueConnection);
+#endif
 }
 
 //______________________________________________________________
@@ -1089,6 +1131,9 @@ void Style::unpolish(QApplication *application)
     application->removeEventFilter(this);
 #else
     disconnect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload);
+#endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    disconnect(application->styleHints()->accessibility(), &QAccessibilityHints::motionPreferenceChanged, this, &Style::scheduleConfigurationReload);
 #endif
     ParentStyleClass::unpolish(application);
 }
@@ -1247,6 +1292,10 @@ void Style::polish(QWidget *widget)
         }
         setTranslucentBackground(widget);
         widget->setAutoFillBackground(false);
+        if (!widget->property(BarContentsMarginsProperty).isValid()) {
+            const QMargins margins = widget->contentsMargins();
+            widget->setProperty(BarContentsMarginsProperty, QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()});
+        }
         widget->setContentsMargins({});
         addEventFilter(widget);
 
@@ -1267,7 +1316,7 @@ void Style::polish(QWidget *widget)
     } else if (qobject_cast<QMenu *>(widget)) {
         setTranslucentBackground(widget);
 
-        if (_renderer->hasAlphaChannel(widget) && StyleConfigData::menuOpacity() < 100) {
+        if (_renderer->hasAlphaChannel(widget) && AdwaitaMetrics::menuOpacity() < 1.0) {
             _blurRegions->registerWidget(widget->window());
         }
 
@@ -1312,6 +1361,10 @@ void Style::polish(QWidget *widget)
                    || (position == Position::Left && widget->layoutDirection() == Qt::RightToLeft)) {
             left += splitterWidth;
         }
+        if (!widget->property(BarContentsMarginsProperty).isValid()) {
+            const QMargins margins = widget->contentsMargins();
+            widget->setProperty(BarContentsMarginsProperty, QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()});
+        }
         widget->setContentsMargins(left, splitterWidth, right, splitterWidth);
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
@@ -1337,6 +1390,9 @@ void Style::polish(QWidget *widget)
         bool autoDefaultNoDialog = pushButton->autoDefault() && !dialog;
         bool autoDefaultInDialog = pushButton->autoDefault() && dialog;
         auto dialogButtonBox = qobject_cast<QDialogButtonBox *>(pushButton->parent());
+        if (!pushButton->property(PushButtonAutoDefaultProperty).isValid()) {
+            pushButton->setProperty(PushButtonAutoDefaultProperty, pushButton->autoDefault());
+        }
         pushButton->setAutoDefault(autoDefaultNoDialog || (autoDefaultInDialog && dialogButtonBox));
     }
     if (_toolsArea->hasHeaderColors()) {
@@ -1629,7 +1685,25 @@ void Style::unpolish(QWidget *widget)
                 itemView->setMinimumWidth(originalMinimumWidth.toInt());
                 itemView->setProperty(ComboPopupMinimumWidthProperty, QVariant());
             }
+            auto delegate = dynamic_cast<BigPrivate::ComboBoxItemDelegate *>(itemView->itemDelegate());
+            if (delegate && delegate->proxy()) {
+                itemView->setItemDelegate(delegate->proxy());
+                delete delegate;
+            }
         }
+    }
+
+    // A button's automatic default is lost to the explicit value it had.
+    const QVariant autoDefault = widget->property(PushButtonAutoDefaultProperty);
+    if (autoDefault.isValid()) {
+        static_cast<QPushButton *>(widget)->setAutoDefault(autoDefault.toBool());
+        widget->setProperty(PushButtonAutoDefaultProperty, QVariant());
+    }
+
+    const QVariantList barContentsMargins = widget->property(BarContentsMarginsProperty).toList();
+    if (barContentsMargins.size() == 4) {
+        widget->setContentsMargins(barContentsMargins[0].toInt(), barContentsMargins[1].toInt(), barContentsMargins[2].toInt(), barContentsMargins[3].toInt());
+        widget->setProperty(BarContentsMarginsProperty, QVariant());
     }
 
     const QVariant calendarBackgroundRole = widget->property(CalendarBackgroundRoleProperty);
@@ -1979,6 +2053,13 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
 
     case SH_ComboBox_ListMouseTracking:
         return true;
+    // libadwaita leaves a choice to clicks and keys; the wheel scrolls the page.
+    case SH_ComboBox_AllowWheelScrolling:
+        return false;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 1, 0)
+    case SH_TabBar_AllowWheelScrolling:
+        return false;
+#endif
     case SH_MenuBar_MouseTracking:
         return true;
     case SH_Menu_Scrollable:
@@ -2009,6 +2090,8 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
 
     case SH_DialogButtonBox_ButtonsHaveIcons:
         return showIconsOnPushButtons();
+    case SH_UnderlineShortcut:
+        return _mnemonics->enabled();
 
     case SH_GroupBox_TextLabelVerticalAlignment:
         return Qt::AlignVCenter;
@@ -2426,7 +2509,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
             QStyleOptionViewItem backgroundOption(*viewOption);
             backgroundOption.rect.adjust(AdwaitaMetrics::MenuMargin, 0, -AdwaitaMetrics::MenuMargin, 0);
             for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-                backgroundOption.palette.setColor(group, HighlightColor, backgroundOption.palette.color(group, QPalette::Text));
+                backgroundOption.palette.setColor(group, AccentRole, backgroundOption.palette.color(group, QPalette::Text));
                 backgroundOption.palette.setColor(group, QPalette::HighlightedText, backgroundOption.palette.color(group, QPalette::Text));
             }
             drawPanelItemViewItemPrimitive(&backgroundOption, painter, widget);
@@ -2476,7 +2559,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
                                      AdwaitaMetrics::CalendarDayInset,
                                      -AdwaitaMetrics::CalendarDayInset,
                                      -AdwaitaMetrics::CalendarDayInset);
-                _renderer->renderFocusRect(painter, selectionRect, option->palette.color(HighlightColor), QColor(), {}, AdwaitaMetrics::frameRadius());
+                _renderer->renderFocusRect(painter, selectionRect, option->palette.color(AccentRole), QColor(), {}, AdwaitaMetrics::frameRadius());
                 painter->setFont(viewOption->font);
                 drawItemText(painter,
                              option->rect,
@@ -2496,7 +2579,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
                 const auto backgroundRole = viewOption->features.testFlag(QStyleOptionViewItem::Alternate) ? QPalette::AlternateBase : QPalette::Base;
                 painter->fillRect(option->rect,
                                   viewOption->backgroundBrush.style() == Qt::NoBrush ? option->palette.brush(backgroundRole) : viewOption->backgroundBrush);
-                auto selection = option->palette.color(HighlightColor);
+                auto selection = option->palette.color(AccentRole);
                 const qreal selectionOpacity = rowHovered && QApplication::mouseButtons().testFlag(Qt::LeftButton)
                     ? AdwaitaMetrics::ViewSelectedPressedOverlayAlpha
                     : rowHovered ? AdwaitaMetrics::ViewSelectedHoverOverlayAlpha
@@ -3043,9 +3126,9 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
         const bool clearViewport = !viewport->autoFillBackground() || viewport->palette().color(viewport->backgroundRole()).alpha() == 0;
         if (sidebar.alpha() > 0 && clearViewport && scrollArea->property(PropertyNames::sidePanelView).toBool() && scrollArea->styleSheet().isEmpty()) {
             QPainter painter(scrollArea);
-            // Over a translucent window the sidebar replaces the plane rather
+            // Over a window translucent now, the sidebar replaces the plane rather
             // than adding to it, so it shows its own opacity.
-            if (_renderer->hasAlphaChannel(scrollArea->window())) {
+            if (_renderer->hasAlphaChannel(scrollArea->window()) && AdwaitaMetrics::windowOpacity() < 1.0) {
                 painter.setCompositionMode(QPainter::CompositionMode_Source);
             }
             painter.fillRect(static_cast<QPaintEvent *>(event)->rect(), sidebar);
@@ -3648,9 +3731,11 @@ void Style::loadGlobalAnimationSettings()
     const qreal factor = globalGroup.readEntry("AnimationDurationFactor", 1.0);
     const qreal durationFactor = std::isfinite(factor) ? std::clamp(factor, 0.0, 10.0) : 1.0;
     const int effectiveDuration = qRound(configuredDuration * durationFactor);
+    const bool motion = durationFactor > 0 && !reducedMotion();
 
     StyleConfigData::setAnimationsDuration(qMax(0, effectiveDuration));
-    StyleConfigData::setAnimationsEnabled(styleGroup.readEntry("AnimationsEnabled", true) && effectiveDuration > 0);
+    StyleConfigData::setAnimationsEnabled(styleGroup.readEntry("AnimationsEnabled", true) && effectiveDuration > 0 && motion);
+    StyleConfigData::setProgressBarAnimated(styleGroup.readEntry("ProgressBarAnimated", true) && motion);
 }
 
 //____________________________________________________________________
@@ -3742,7 +3827,7 @@ void Style::loadConfiguration()
         if (!menu || !_renderer->hasAlphaChannel(menu)) {
             continue;
         }
-        if (StyleConfigData::menuOpacity() < 100) {
+        if (AdwaitaMetrics::menuOpacity() < 1.0) {
             _blurRegions->registerWidget(menu);
         } else {
             _blurRegions->unregisterWidget(menu);
@@ -3752,15 +3837,15 @@ void Style::loadConfiguration()
         }
     }
 
-    // Windows already open follow the blur switch: the next paint asks for
-    // blur again where it is on.
+    // Windows already open follow the blur switch and high contrast, which
+    // paints them opaque: the next paint asks for blur again where it is on.
     for (QWidget *window : qApp->topLevelWidgets()) {
         window->setProperty(ToolsAreaBlurRegionProperty, QVariant());
         if (!window->windowHandle() || !_renderer->hasAlphaChannel(window)) {
             continue;
         }
         window->setProperty(WindowBlurRegionProperty, QVariant());
-        if (!_renderer->decorationConfig()->blurTransparentTitleBars()) {
+        if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::highContrast()) {
             KWindowEffects::enableBlurBehind(window->windowHandle(), false);
         }
         window->update();
@@ -5640,7 +5725,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     }
 
     const auto &palette(option->palette);
-    auto outlineColor(palette.color(HighlightColor));
+    auto outlineColor(palette.color(AccentRole));
     const auto focusRectOption = qstyleoption_cast<const QStyleOptionFocusRect *>(option);
     if (focusRectOption && focusRectOption->backgroundColor.isValid()) {
         outlineColor = focusRectOption->backgroundColor;
@@ -6096,11 +6181,11 @@ bool Style::drawPanelMenuPrimitive(const QStyleOption *option, QPainter *painter
 
     painter->save();
 
-    if (StyleConfigData::menuOpacity() < 100) {
+    if (AdwaitaMetrics::menuOpacity() < 1.0) {
         if (widget && widget->isWindow()) {
             painter->setCompositionMode(QPainter::CompositionMode_Source);
         }
-        background.setAlphaF(StyleConfigData::menuOpacity() / 100.0);
+        background.setAlphaF(AdwaitaMetrics::menuOpacity());
         outline = _renderer->alphaColor(palette.color(QPalette::WindowText), 0.25);
     }
 
@@ -6280,7 +6365,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         color = viewItemOption->backgroundBrush.color();
     } else {
         color = isNavigationSidebar ? palette.color(QPalette::Active, QPalette::WindowText)
-                                    : palette.color(colorGroup, isCompletionBox ? QPalette::Text : HighlightColor);
+                                    : palette.color(colorGroup, isCompletionBox ? QPalette::Text : AccentRole);
     }
 
     // change color to implement mouse over
@@ -6313,7 +6398,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const int currentTint = StyleConfigData::sidebarCurrentTint();
     const bool currentSidebarRow = isNavigationSidebar && selected && !hasCustomBackground && currentTint > 0;
     if (currentSidebarRow) {
-        color = palette.color(QPalette::Active, HighlightColor);
+        color = palette.color(QPalette::Active, AccentRole);
         color.setAlphaF(currentTint / 100.0);
     }
 
@@ -7345,7 +7430,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         const int separatorMargin = hasSectionTitle ? AdwaitaMetrics::MenuPadding + titleInset : AdwaitaMetrics::MenuMargin;
         auto contentsRect = rect.adjusted(separatorMargin, 0, -separatorMargin, 0);
         QColor separatorColor;
-        if (StyleConfigData::menuOpacity() < 100) {
+        if (AdwaitaMetrics::menuOpacity() < 1.0) {
             separatorColor = _renderer->alphaColor(palette.color(QPalette::WindowText), _renderer->frameIntensityBias());
         } else {
             separatorColor = _renderer->separatorColor(palette);
@@ -7648,8 +7733,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
     if (busy) {
         const int progress(_animations->busyIndicatorEngine().value());
 
-        const auto &first = palette.color(HighlightColor);
-        const auto second(KColorUtils::mix(palette.color(HighlightColor), palette.color(QPalette::Window), 0.7));
+        const auto &first = palette.color(AccentRole);
+        const auto second(KColorUtils::mix(palette.color(AccentRole), palette.color(QPalette::Window), 0.7));
         _renderer->renderProgressBarBusyContents(painter, rect, first, second, horizontal, reverse, progress);
 
     } else {
@@ -7675,7 +7760,7 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             }
         }
 
-        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(HighlightColor));
+        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(AccentRole));
 
         _renderer->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
         painter->setClipRegion(oldClipRegion);
@@ -7813,7 +7898,7 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
     if (const auto card = BigPrivate::layoutCard(widget)) {
         // The layout's cards; the sidebar is the scroll area of the two.
         const bool sidebar = qobject_cast<const QAbstractScrollArea *>(widget);
-        const bool replace = _renderer->hasAlphaChannel(widget->window());
+        const bool replace = _renderer->hasAlphaChannel(widget->window()) && AdwaitaMetrics::windowOpacity() < 1.0;
         QColor fill = sidebar ? StyleConfigData::sidebarBackground() : AdwaitaMetrics::layoutRecipe().view;
         if (replace && !sidebar) {
             fill.setAlphaF(fill.alphaF() * AdwaitaMetrics::windowOpacity());
@@ -8049,8 +8134,8 @@ bool Style::drawRubberBandControl(const QStyleOption *option, QPainter *painter,
     painter->setRenderHints(QPainter::Antialiasing);
 
     const auto &palette(option->palette);
-    const auto outline = palette.color(HighlightColor);
-    auto background = palette.color(HighlightColor);
+    const auto outline = palette.color(AccentRole);
+    auto background = palette.color(AccentRole);
     background.setAlphaF(0.20);
 
     QPen pen(outline);
@@ -9146,7 +9231,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             // colors
             const auto reverse(option->direction == Qt::RightToLeft);
             const auto base(_renderer->separatorColor(palette));
-            const auto &highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(HighlightColor);
+            const auto &highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(AccentRole);
 
             while (current <= sliderOption->maximum) {
                 // adjust color
@@ -9179,7 +9264,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         const bool upsideDown(sliderOption->upsideDown);
 
         // highlight color
-        auto highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(HighlightColor);
+        auto highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(AccentRole);
         highlight = KColorUtils::mix(highlight, palette.color(QPalette::HighlightedText), AdwaitaMetrics::ButtonFillMix * hoverOpacity);
 
         if (sliderOption->orientation == Qt::Horizontal) {
@@ -9292,7 +9377,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
         _renderer->renderDialGroove(painter, grooveRect, grooveColor, first, last);
 
         // highlight
-        auto highlight = palette.color(HighlightColor);
+        auto highlight = palette.color(AccentRole);
         highlight = KColorUtils::mix(highlight, palette.color(QPalette::HighlightedText), AdwaitaMetrics::ButtonFillMix * hoverOpacity);
 
         // angles

@@ -65,6 +65,9 @@ def parse_arguments() -> argparse.Namespace:
         "--layout", choices=("integrated", "floating"), default="integrated"
     )
     parser.add_argument("--buttons", choices=BUTTON_LOOKS, default="plain")
+    # Qt's portal theme fills QAccessibilityHints from the portal; offscreen's own leaves them empty.
+    parser.add_argument("--platform-theme", choices=("xdgdesktopportal",))
+    parser.add_argument("--animation-duration-factor", type=float, default=1.0)
     parser.add_argument("--library-root", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
     return parser.parse_args()
@@ -98,7 +101,10 @@ def write_configuration(config_root: Path, arguments: argparse.Namespace) -> Non
     # A header colour gives the menu and tool bars a plane of their own.
     header = "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
     (config_root / "kdeglobals").write_text(
-        f"[KDE]\nShowIconsOnPushButtons=false\n{header}",
+        "[KDE]\n"
+        "ShowIconsOnPushButtons=false\n"
+        f"AnimationDurationFactor={arguments.animation_duration_factor}\n"
+        f"{header}",
         encoding="utf-8",
     )
 
@@ -117,6 +123,9 @@ def isolated_environment(
             "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
             "EXPECTED_LAYOUT": arguments.layout,
             "EXPECTED_BUTTONS": arguments.buttons,
+            "EXPECTED_ANIMATION_DURATION_FACTOR": str(
+                arguments.animation_duration_factor
+            ),
             # The suites import a module beside them; no cache in the source tree.
             "PYTHONDONTWRITEBYTECODE": "1",
             "QT_QPA_PLATFORM": "offscreen",
@@ -130,6 +139,8 @@ def isolated_environment(
     # The desktop's platform theme sets fonts and palettes, and its portal
     # high contrast; neither belongs to the mode under test.
     environment.pop("QT_QPA_PLATFORMTHEME", None)
+    if arguments.platform_theme:
+        environment["QT_QPA_PLATFORMTHEME"] = arguments.platform_theme
     # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.
     environment["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={config_root / 'no-bus'}"
     library_path = str(arguments.library_root.resolve())
