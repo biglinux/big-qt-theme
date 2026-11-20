@@ -14,14 +14,12 @@
 #include <QComboBox>
 #include <QDial>
 #include <QGroupBox>
-#include <QHeaderView>
 #include <QLineEdit>
 #include <QProgressBar>
 #include <QRadioButton>
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QTextEdit>
-#include <QToolBox>
 #include <QToolButton>
 
 namespace Big
@@ -35,9 +33,7 @@ Animations::Animations()
     _comboBoxEngine = new WidgetStateEngine(this);
     _toolButtonEngine = new WidgetStateEngine(this);
     _spinBoxEngine = new SpinBoxEngine(this);
-    _toolBoxEngine = new ToolBoxEngine(this);
 
-    registerEngine(_headerViewEngine = new HeaderViewEngine(this));
     registerEngine(_widgetStateEngine = new WidgetStateEngine(this));
     registerEngine(_inputWidgetEngine = new WidgetStateEngine(this));
     registerEngine(_scrollBarEngine = new ScrollBarEngine(this));
@@ -58,13 +54,11 @@ void Animations::setupEngines()
     _comboBoxEngine->setEnabled(animationsEnabled);
     _toolButtonEngine->setEnabled(animationsEnabled);
     _spinBoxEngine->setEnabled(animationsEnabled);
-    _toolBoxEngine->setEnabled(animationsEnabled);
 
     _comboBoxEngine->setDuration(animationsDuration);
     _toolButtonEngine->setDuration(animationsDuration);
     _spinBoxEngine->setDuration(animationsDuration);
     _stackedWidgetEngine->setDuration(animationsDuration);
-    _toolBoxEngine->setDuration(animationsDuration);
 
     // registered engines
     for (const BaseEngine::Pointer &engine : std::as_const(_engines)) {
@@ -125,11 +119,6 @@ void Animations::registerWidget(QObject *widget) const
         _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
 
     } else if (auto button = qobject_cast<QAbstractButton *>(widget)) {
-        // register to toolbox engine if needed
-        if (auto toolBox = qobject_cast<QToolBox *>(widget->parent())) {
-            _toolBoxEngine->registerWidget(toolBox);
-        }
-
         _widgetStateEngine->registerWidget(button, AnimationHover | AnimationFocus);
 
     }
@@ -179,15 +168,9 @@ void Animations::registerWidget(QObject *widget) const
         _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
     }
 
-    // header views
-    // need to come before abstract item view, otherwise is skipped
-    else if (auto headerView = qobject_cast<QHeaderView *>(widget)) {
-        _headerViewEngine->registerWidget(headerView);
-    }
-
-    // lists
-    else if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
-        _inputWidgetEngine->registerWidget(itemView, AnimationHover | AnimationFocus);
+    // lists; header views draw no input frame
+    else if (qobject_cast<QAbstractItemView *>(widget) && !qobject_cast<QHeaderView *>(widget)) {
+        _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
     }
 
     // tabbar

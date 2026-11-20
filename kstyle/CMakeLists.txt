@@ -21,8 +21,6 @@ set(breeze_PART_SRCS
     animations/breezedialdata.cpp
     animations/breezedialengine.cpp
     animations/breezegenericdata.cpp
-    animations/breezeheaderviewdata.cpp
-    animations/breezeheaderviewengine.cpp
     animations/breezescrollbardata.cpp
     animations/breezescrollbarengine.cpp
     animations/breezespinboxengine.cpp
@@ -31,7 +29,6 @@ set(breeze_PART_SRCS
     animations/breezestackedwidgetengine.cpp
     animations/breezetabbarengine.cpp
     animations/breezetabbardata.cpp
-    animations/breezetoolboxengine.cpp
     animations/breezetransitiondata.cpp
     animations/breezetransitionwidget.cpp
     animations/breezewidgetstateengine.cpp
