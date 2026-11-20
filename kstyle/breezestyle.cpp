@@ -1375,11 +1375,10 @@ void Style::polish(QWidget *widget)
         addEventFilter(widget);
     } else if (auto pushButton = qobject_cast<QPushButton *>(widget)) {
         QDialog *dialog = nullptr;
-        auto p = pushButton->parentWidget();
-        while (p && !p->isWindow()) {
-            p = p->parentWidget();
-            if (auto d = qobject_cast<QDialog *>(p)) {
-                dialog = d;
+        for (auto p = pushButton->parentWidget(); p && !dialog; p = p->parentWidget()) {
+            dialog = qobject_cast<QDialog *>(p);
+            if (p->isWindow()) {
+                break;
             }
         }
         // Internally, QPushButton::autoDefault can be explicitly on,
