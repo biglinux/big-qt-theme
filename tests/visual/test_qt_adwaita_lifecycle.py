@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import unittest
 
-from PyQt6.QtCore import QEvent, QMargins, Qt
-from PyQt6.QtGui import QAction, QColor, QFocusEvent, QPalette
+from PyQt6.QtCore import QEvent, QMargins, QRect, Qt
+from PyQt6.QtGui import QAction, QColor, QFocusEvent, QImage, QPainter, QPalette
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QCalendarWidget,
@@ -17,6 +18,8 @@ from PyQt6.QtWidgets import (
     QGraphicsOpacityEffect,
     QLineEdit,
     QSpinBox,
+    QStyle,
+    QStyleOptionToolButton,
     QToolButton,
     QWidget,
 )
@@ -24,6 +27,29 @@ from PyQt6.QtWidgets import (
 
 def palette_color(palette: QPalette, role: QPalette.ColorRole) -> QColor:
     return palette.color(QPalette.ColorGroup.Active, role)
+
+
+def menu_arrow_image(button: QToolButton, *, hovered: bool) -> QImage:
+    """Draw the menu arrow of a flat split tool button, the arrow hovered or not."""
+    option = QStyleOptionToolButton()
+    option.initFrom(button)
+    option.rect = QRect(0, 0, 16, 16)
+    option.features = (
+        QStyleOptionToolButton.ToolButtonFeature.HasMenu
+        | QStyleOptionToolButton.ToolButtonFeature.MenuButtonPopup
+    )
+    option.state = QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_AutoRaise
+    if hovered:
+        option.state |= QStyle.StateFlag.State_MouseOver
+        option.activeSubControls = QStyle.SubControl.SC_ToolButtonMenu
+    image = QImage(16, 16, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor("#ffffff"))
+    painter = QPainter(image)
+    button.style().drawPrimitive(
+        QStyle.PrimitiveElement.PE_IndicatorArrowDown, option, painter, button
+    )
+    painter.end()
+    return image
 
 
 class AdwaitaLifecycleTest(unittest.TestCase):
@@ -141,6 +167,25 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.assertIs(checkbox.property("_bigAdwaitaButtonVisualFocus"), True)
         checkbox.style().unpolish(checkbox)
         self.assertIsNone(checkbox.property("_bigAdwaitaButtonVisualFocus"))
+
+    def test_unpolish_forgets_menu_arrow_hover(self) -> None:
+        fresh = QToolButton()
+        fresh.ensurePolished()
+        expected = menu_arrow_image(fresh, hovered=False)
+
+        button = QToolButton()
+        button.ensurePolished()
+        menu_arrow_image(button, hovered=False)
+        menu_arrow_image(button, hovered=True)
+        # Long enough for the hover fade to finish at the default duration.
+        QTest.qWait(600)
+        button.style().unpolish(button)
+        button.style().polish(button)
+
+        self.assertTrue(
+            menu_arrow_image(button, hovered=False) == expected,
+            "a re-polished tool button draws its menu arrow with the old hover",
+        )
 
 
 if __name__ == "__main__":

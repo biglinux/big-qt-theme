@@ -29,11 +29,11 @@ namespace Big
 Animations::Animations()
     : QObject()
 {
+    // The busy indicator follows its own settings, not the shared ones.
     _busyIndicatorEngine = new BusyIndicatorEngine(this);
-    _comboBoxEngine = new WidgetStateEngine(this);
-    _toolButtonEngine = new WidgetStateEngine(this);
-    _spinBoxEngine = new SpinBoxEngine(this);
-
+    registerEngine(_comboBoxEngine = new WidgetStateEngine(this));
+    registerEngine(_toolButtonEngine = new WidgetStateEngine(this));
+    registerEngine(_spinBoxEngine = new SpinBoxEngine(this));
     registerEngine(_widgetStateEngine = new WidgetStateEngine(this));
     registerEngine(_inputWidgetEngine = new WidgetStateEngine(this));
     registerEngine(_scrollBarEngine = new ScrollBarEngine(this));
@@ -51,16 +51,6 @@ void Animations::setupEngines()
     const bool animationsEnabled(StyleConfigData::animationsEnabled());
     const int animationsDuration(StyleConfigData::animationsDuration());
 
-    _comboBoxEngine->setEnabled(animationsEnabled);
-    _toolButtonEngine->setEnabled(animationsEnabled);
-    _spinBoxEngine->setEnabled(animationsEnabled);
-
-    _comboBoxEngine->setDuration(animationsDuration);
-    _toolButtonEngine->setDuration(animationsDuration);
-    _spinBoxEngine->setDuration(animationsDuration);
-    _stackedWidgetEngine->setDuration(animationsDuration);
-
-    // registered engines
     for (const BaseEngine::Pointer &engine : std::as_const(_engines)) {
         engine.data()->setEnabled(animationsEnabled);
         engine.data()->setDuration(animationsDuration);
@@ -198,16 +188,11 @@ void Animations::unregisterWidget(QObject *widget) const
         return;
     }
 
-    _spinBoxEngine->unregisterWidget(widget);
-    _comboBoxEngine->unregisterWidget(widget);
     _busyIndicatorEngine->unregisterWidget(widget);
-
-    // the following allows some optimization of widget unregistration
-    // it assumes that a widget can be registered atmost in one of the
-    // engines stored in the list.
+    // A widget can be registered in several engines.
     for (const BaseEngine::Pointer &engine : std::as_const(_engines)) {
-        if (engine && engine.data()->unregisterWidget(widget)) {
-            break;
+        if (engine) {
+            engine.data()->unregisterWidget(widget);
         }
     }
 }
