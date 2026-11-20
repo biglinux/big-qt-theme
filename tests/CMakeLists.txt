@@ -85,3 +85,36 @@ add_style_contract_test(motion-adwaita adwaita test_qt_motion.py)
 add_style_contract_test(motion-portal-theme adwaita test_qt_motion.py --platform-theme xdgdesktopportal)
 add_style_contract_test(animation-speed-adwaita adwaita test_qt_animation_speed.py)
 add_style_contract_test(animation-speed-zero adwaita test_qt_animation_speed.py --animation-duration-factor 0)
+
+# The Qt 5 style, under PyQt5 when it is installed.
+if(TARGET bigqttheme5)
+    execute_process(
+        COMMAND "${Python3_EXECUTABLE}" -c "import PyQt5.QtWidgets"
+        RESULT_VARIABLE PYQT5_IMPORT_RESULT
+        OUTPUT_QUIET
+        ERROR_QUIET
+    )
+    if(PYQT5_IMPORT_RESULT EQUAL 0)
+        set(TEST_QT5_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins5")
+        add_custom_target(style-test-plugin5 ALL
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${TEST_QT5_PLUGIN_ROOT}/styles"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "$<TARGET_FILE:bigqttheme5>"
+                "${TEST_QT5_PLUGIN_ROOT}/styles/$<TARGET_FILE_NAME:bigqttheme5>"
+            DEPENDS bigqttheme5
+            VERBATIM
+        )
+        add_test(
+            NAME qt5-event-filter
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/run_style_contract_test.py"
+                --mode adwaita
+                --plugin-root "${TEST_QT5_PLUGIN_ROOT}"
+                --library-root "$<TARGET_FILE_DIR:bigqtthemecommon5>"
+                --script "${CMAKE_CURRENT_SOURCE_DIR}/visual/test_qt5_event_filter.py"
+        )
+        set_tests_properties(qt5-event-filter PROPERTIES TIMEOUT 60)
+    else()
+        message(WARNING "PyQt5 is unavailable; the Qt 5 style is built but not tested")
+    endif()
+endif()

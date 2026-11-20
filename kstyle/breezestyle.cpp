@@ -1110,11 +1110,9 @@ void Style::applyContrastPalette()
 //______________________________________________________________
 Style::~Style()
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     if (qApp) {
         qApp->removeEventFilter(this);
     }
-#endif
 }
 
 //______________________________________________________________
@@ -1124,12 +1122,11 @@ void Style::polish(QApplication *application)
     if (!_configurationLoaded) {
         loadConfiguration();
     }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // Under Qt 6 the style watches every object through the application, so
-    // a widget needs no filter of its own (see addEventFilter).
+    // The style watches every object through the application, so a widget
+    // needs no filter of its own.
     application->removeEventFilter(this);
     application->installEventFilter(this);
-#else
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     connect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload, Qt::UniqueConnection);
 #endif
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
@@ -1144,9 +1141,8 @@ void Style::polish(QApplication *application)
 //______________________________________________________________
 void Style::unpolish(QApplication *application)
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     application->removeEventFilter(this);
-#else
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     disconnect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload);
 #endif
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
@@ -1177,11 +1173,6 @@ void Style::polish(QWidget *widget)
         || qobject_cast<QSplitterHandle *>(widget) || qobject_cast<QTabBar *>(widget) || qobject_cast<QTextEdit *>(widget)
         || qobject_cast<QToolButton *>(widget) || widget->inherits("KTextEditor::View")) {
         widget->setAttribute(Qt::WA_Hover);
-    }
-
-    if (qobject_cast<QAbstractButton *>(widget) || widget->isWindow() || qobject_cast<QComboBox *>(widget) || qobject_cast<QTabBar *>(widget)
-        || qobject_cast<QSlider *>(widget) || qobject_cast<QDial *>(widget) || qobject_cast<QGroupBox *>(widget)) {
-        addEventFilter(widget);
     }
 
     if (auto spinBox = qobject_cast<QAbstractSpinBox *>(widget)) {
@@ -1240,13 +1231,6 @@ void Style::polish(QWidget *widget)
     // scrollarea polishing is somewhat complex. It is moved to a dedicated method
     polishScrollArea(qobject_cast<QAbstractScrollArea *>(widget));
 
-    // A frame that may become the layout's content card follows where it lies (eventFilter()).
-    if (qobject_cast<QFrame *>(widget)
-        && (qobject_cast<QMainWindow *>(widget->parentWidget())
-            || (qobject_cast<QStackedWidget *>(widget) && qobject_cast<QTabWidget *>(widget->parentWidget())))) {
-        addEventFilter(widget);
-    }
-
     if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
         // enable mouse over effects in the viewport of the itemview
         itemView->viewport()->setAttribute(Qt::WA_Hover);
@@ -1277,9 +1261,6 @@ void Style::polish(QWidget *widget)
     } else if (widget->parent() && widget->parent()->inherits("QComboBoxListView")) {
         widget->setAutoFillBackground(false);
 
-    } else if (widget->inherits("KTextEditor::View")) {
-        addEventFilter(widget);
-
     } else if (auto toolButton = qobject_cast<QToolButton *>(widget)) {
         if (BigPrivate::isEntryActionButton(widget) && !toolButton->graphicsEffect()) {
             auto effect = new QGraphicsOpacityEffect(toolButton);
@@ -1289,7 +1270,6 @@ void Style::polish(QWidget *widget)
                 toolButton->setProperty(EntryActionEffectProperty, QVariant());
             });
             toolButton->setGraphicsEffect(effect);
-            addEventFilter(toolButton);
         }
         if (toolButton->autoRaise()) {
             // for flat toolbuttons, adjust foreground and background role accordingly
@@ -1314,11 +1294,9 @@ void Style::polish(QWidget *widget)
             widget->setProperty(BarContentsMarginsProperty, QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()});
         }
         widget->setContentsMargins({});
-        addEventFilter(widget);
 
     } else if (qobject_cast<QMdiSubWindow *>(widget)) {
         widget->setAutoFillBackground(false);
-        addEventFilter(widget);
 
     } else if (qobject_cast<QToolBox *>(widget)) {
         widget->setBackgroundRole(QPalette::NoRole);
@@ -1337,9 +1315,6 @@ void Style::polish(QWidget *widget)
             _blurRegions->registerWidget(widget->window());
         }
 
-    } else if (qobject_cast<QCommandLinkButton *>(widget)) {
-        addEventFilter(widget);
-
     } else if (auto comboBox = qobject_cast<QComboBox *>(widget)) {
         auto itemView(comboBox->view());
         if (itemView && !itemView->property(ComboPopupMinimumWidthProperty).isValid()) {
@@ -1353,7 +1328,6 @@ void Style::polish(QWidget *widget)
         }
 
     } else if (widget->inherits("QComboBoxPrivateContainer")) {
-        addEventFilter(widget);
         setTranslucentBackground(widget);
 
     } else if (widget->inherits("QTipLabel")) {
@@ -1386,11 +1360,9 @@ void Style::polish(QWidget *widget)
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
-        addEventFilter(widget);
     } else if (qobject_cast<QDialog *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
-        addEventFilter(widget);
-    } else if (auto pushButton = qobject_cast<QPushButton *>(widget)) {
+    } else if (auto pushButton = qobject_cast<QPushButton *>(widget); pushButton && !qobject_cast<QCommandLinkButton *>(widget)) {
         QDialog *dialog = nullptr;
         for (auto p = pushButton->parentWidget(); p && !dialog; p = p->parentWidget()) {
             dialog = qobject_cast<QDialog *>(p);
@@ -1416,11 +1388,9 @@ void Style::polish(QWidget *widget)
         if (widget->objectName() == QLatin1String("KPageView::TitleWidget")) {
             widget->setAutoFillBackground(true);
             widget->setPalette(_toolsArea->palette());
-            addEventFilter(widget);
         } else if (widget->objectName() == QLatin1String("KPageView::Search")) {
             widget->setBackgroundRole(QPalette::Window);
             widget->setPalette(_toolsArea->palette());
-            addEventFilter(widget);
         }
     }
 
@@ -1449,9 +1419,6 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         scrollArea->viewport()->setBackgroundRole(QPalette::Base);
         scrollArea->viewport()->setForegroundRole(QPalette::Text);
     }
-
-    // add event filter, to make sure proper background is rendered behind scrollbars
-    addEventFilter(scrollArea);
 
     if (BigPrivate::isTranslucentContentView(scrollArea)) {
         scrollArea->viewport()->setAutoFillBackground(false);
