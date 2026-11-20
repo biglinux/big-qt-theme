@@ -253,6 +253,12 @@ inline qreal &windowOpacityCache()
     return value;
 }
 
+inline qreal &menuOpacityCache()
+{
+    static qreal value = 1.0;
+    return value;
+}
+
 inline qreal &highContrastEdgeCache()
 {
     static qreal value = 0.5;
@@ -314,6 +320,7 @@ inline void refreshConfigurationCache()
     };
     frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
     windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
+    menuOpacityCache() = StyleConfigData::menuOpacity() / 100.0;
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
     scrollBarSizesCache() = {
         // LibreOffice's Qt renders scroll bars badly with margins at their ends.
@@ -432,9 +439,15 @@ inline const ScrollBarSizes &scrollBarSizes()
     return scrollBarSizesCache();
 }
 
+//* Under high contrast windows and menus are opaque, whatever their opacity says.
 inline qreal windowOpacity()
 {
-    return windowOpacityCache();
+    return highContrastCache() ? 1.0 : windowOpacityCache();
+}
+
+inline qreal menuOpacity()
+{
+    return highContrastCache() ? 1.0 : menuOpacityCache();
 }
 
 inline qreal checkBoxRadius()

@@ -23,13 +23,18 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
+    QHBoxLayout,
     QLabel,
     QListView,
+    QListWidget,
+    QMainWindow,
+    QMenu,
     QStyle,
     QStyleOptionSlider,
     QStyleOptionViewItem,
     QToolBar,
     QVBoxLayout,
+    QWidget,
 )
 from style_under_test import big_application
 
@@ -54,7 +59,9 @@ def prepare_settings() -> str:
     schemes = Path(os.environ["XDG_DATA_HOME"]) / "color-schemes"
     schemes.mkdir(parents=True, exist_ok=True)
     (schemes / f"{CONTRAST_SCHEME}.colors").write_text(
-        "[Colors:Window]\nBackgroundNormal=4,5,6\n", encoding="utf-8"
+        "[Colors:Window]\nBackgroundNormal=4,5,6\n"
+        "[Colors:Header]\nBackgroundNormal=8,9,10\n",
+        encoding="utf-8",
     )
     settings = STYLE_CONFIG.read_text(encoding="utf-8").replace(
         "[Style]\n", f"[Style]\nHighContrastColorScheme={CONTRAST_SCHEME}\n", 1
@@ -200,35 +207,136 @@ class StyleKeysTest(unittest.TestCase):
         top, window = top_and_window(False)
         self.assertEqual(top.name(), window.name())
 
+    def high_contrast(self) -> bool:
+        return window_color(self.application).name() == CONTRAST_WINDOW.name()
+
+    def stock_contrast(self) -> bool:
+        return not self.high_contrast()
+
+    def turn_high_contrast_on(self, portal: QDBusConnection) -> None:
+        self.addCleanup(
+            wait_until,
+            self.stock_contrast,
+            lambda: send_appearance(portal, "contrast", 0),
+        )
+        # Repeated until the style has learned who owns the portal's name.
+        self.assertTrue(
+            wait_until(
+                self.high_contrast, lambda: send_appearance(portal, "contrast", 1)
+            )
+        )
+
     def test_contrast_follows_portal_sender_only(self) -> None:
         portal = portal_connection(self, "style-keys-portal")
         intruder = QDBusConnection.connectToBus(
             QDBusConnection.BusType.SessionBus, "style-keys-intruder"
         )
         self.addCleanup(QDBusConnection.disconnectFromBus, "style-keys-intruder")
-
-        def high_contrast() -> bool:
-            return window_color(self.application).name() == CONTRAST_WINDOW.name()
-
-        def stock_contrast() -> bool:
-            return not high_contrast()
-
-        self.addCleanup(
-            wait_until, stock_contrast, lambda: send_appearance(portal, "contrast", 0)
-        )
-        # Repeated until the style has learned who owns the portal's name.
-        self.assertTrue(
-            wait_until(high_contrast, lambda: send_appearance(portal, "contrast", 1))
-        )
+        self.turn_high_contrast_on(portal)
 
         send_appearance(intruder, "contrast", 0)
         bus_round_trip(intruder)
         bus_round_trip(QDBusConnection.sessionBus())
         QTest.qWait(200)
-        self.assertTrue(high_contrast())
+        self.assertTrue(self.high_contrast())
 
         self.assertTrue(
-            wait_until(stock_contrast, lambda: send_appearance(portal, "contrast", 0))
+            wait_until(
+                self.stock_contrast, lambda: send_appearance(portal, "contrast", 0)
+            )
+        )
+
+    def test_high_contrast_surfaces_opaque(self) -> None:
+        # Every opacity key, and the sidebar's alpha, at 60 %: alpha 153.
+        translucent = self.stock_settings.replace("=100\n", "=60\n").replace(
+            "SidebarBackground=200,210,230\n", "SidebarBackground=200,210,230,153\n"
+        )
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        reload_style_settings(self.application, translucent, "MenuOpacity=60\n")
+        portal = portal_connection(self, "style-keys-opacity-portal")
+
+        def shown_main_window() -> QMainWindow:
+            window = QMainWindow()
+            window.menuBar().addMenu("File")
+            window.addToolBar("Tools").addAction("New")
+            window.resize(200, 120)
+            window.ensurePolished()
+            window.show()
+            self.assertTrue(QTest.qWaitForWindowExposed(window))
+            return window
+
+        open_window = shown_main_window()
+        self.addCleanup(open_window.close)
+        # A sidebar on the left half, the window's plane on the right.
+        central = QWidget()
+        layout = QHBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        sidebar = QListWidget()
+        sidebar.setProperty("_kde_side_panel_view", True)
+        palette = sidebar.viewport().palette()
+        palette.setColor(sidebar.viewport().backgroundRole(), QColor(0, 0, 0, 0))
+        sidebar.viewport().setPalette(palette)
+        layout.addWidget(sidebar, 1)
+        layout.addWidget(QWidget(), 1)
+        open_window.setCentralWidget(central)
+        open_window.resize(400, 160)
+        QTest.qWait(50)
+
+        def surfaces() -> dict[str, int]:
+            window = shown_main_window()
+            image = window.grab().toImage()
+            window.close()
+            dialog = QDialog()
+            dialog.resize(200, 120)
+            dialog.ensurePolished()
+            menu = QMenu()
+            menu.addAction("Open")
+            menu.ensurePolished()
+            menu_image = menu.grab().toImage()
+            open_image = open_window.grab().toImage()
+            translucent_window = window.testAttribute(
+                Qt.WidgetAttribute.WA_TranslucentBackground
+            )
+            return {
+                "window": image.pixelColor(100, 100).alpha(),
+                "window alpha channel": 255 if translucent_window else 0,
+                "tools area": image.pixelColor(100, 5).alpha(),
+                "dialog": dialog.grab().toImage().pixelColor(100, 60).alpha(),
+                "menu": menu_image.pixelColor(
+                    menu_image.width() // 2, menu_image.height() // 2
+                ).alpha(),
+                "open window": open_image.pixelColor(300, 140).alpha(),
+                "open tools area": open_image.pixelColor(300, 5).alpha(),
+                "open sidebar": open_image.pixelColor(100, 140).alpha(),
+            }
+
+        translucent_surfaces = dict.fromkeys(
+            (
+                "window",
+                "tools area",
+                "dialog",
+                "menu",
+                "open window",
+                "open tools area",
+                "open sidebar",
+            ),
+            153,
+        )
+        self.assertEqual(
+            surfaces(), {**translucent_surfaces, "window alpha channel": 255}
+        )
+        self.turn_high_contrast_on(portal)
+        self.assertEqual(
+            surfaces(),
+            {**dict.fromkeys(translucent_surfaces, 255), "window alpha channel": 0},
+        )
+        self.assertTrue(
+            wait_until(
+                self.stock_contrast, lambda: send_appearance(portal, "contrast", 0)
+            )
+        )
+        self.assertEqual(
+            surfaces(), {**translucent_surfaces, "window alpha channel": 255}
         )
 
 

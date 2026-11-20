@@ -129,10 +129,10 @@ void Renderer::loadConfig()
         _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
         _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
     }
-    if (_activeTitleBarColor.alpha() == 255) {
+    if (_activeTitleBarColor.alpha() == 255 && !AdwaitaMetrics::highContrast()) {
         _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
     }
-    if (_inactiveTitleBarColor.alpha() == 255) {
+    if (_inactiveTitleBarColor.alpha() == 255 && !AdwaitaMetrics::highContrast()) {
         _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
     }
 }

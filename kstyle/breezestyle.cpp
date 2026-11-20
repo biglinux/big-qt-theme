@@ -1309,7 +1309,7 @@ void Style::polish(QWidget *widget)
     } else if (qobject_cast<QMenu *>(widget)) {
         setTranslucentBackground(widget);
 
-        if (_renderer->hasAlphaChannel(widget) && StyleConfigData::menuOpacity() < 100) {
+        if (_renderer->hasAlphaChannel(widget) && AdwaitaMetrics::menuOpacity() < 1.0) {
             _blurRegions->registerWidget(widget->window());
         }
 
@@ -3085,9 +3085,9 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
         const bool clearViewport = !viewport->autoFillBackground() || viewport->palette().color(viewport->backgroundRole()).alpha() == 0;
         if (sidebar.alpha() > 0 && clearViewport && scrollArea->property(PropertyNames::sidePanelView).toBool() && scrollArea->styleSheet().isEmpty()) {
             QPainter painter(scrollArea);
-            // Over a translucent window the sidebar replaces the plane rather
+            // Over a window translucent now, the sidebar replaces the plane rather
             // than adding to it, so it shows its own opacity.
-            if (_renderer->hasAlphaChannel(scrollArea->window())) {
+            if (_renderer->hasAlphaChannel(scrollArea->window()) && AdwaitaMetrics::windowOpacity() < 1.0) {
                 painter.setCompositionMode(QPainter::CompositionMode_Source);
             }
             painter.fillRect(static_cast<QPaintEvent *>(event)->rect(), sidebar);
@@ -3786,7 +3786,7 @@ void Style::loadConfiguration()
         if (!menu || !_renderer->hasAlphaChannel(menu)) {
             continue;
         }
-        if (StyleConfigData::menuOpacity() < 100) {
+        if (AdwaitaMetrics::menuOpacity() < 1.0) {
             _blurRegions->registerWidget(menu);
         } else {
             _blurRegions->unregisterWidget(menu);
@@ -3796,15 +3796,15 @@ void Style::loadConfiguration()
         }
     }
 
-    // Windows already open follow the blur switch: the next paint asks for
-    // blur again where it is on.
+    // Windows already open follow the blur switch and high contrast, which
+    // paints them opaque: the next paint asks for blur again where it is on.
     for (QWidget *window : qApp->topLevelWidgets()) {
         window->setProperty(ToolsAreaBlurRegionProperty, QVariant());
         if (!window->windowHandle() || !_renderer->hasAlphaChannel(window)) {
             continue;
         }
         window->setProperty(WindowBlurRegionProperty, QVariant());
-        if (!_renderer->decorationConfig()->blurTransparentTitleBars()) {
+        if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::highContrast()) {
             KWindowEffects::enableBlurBehind(window->windowHandle(), false);
         }
         window->update();
@@ -6140,11 +6140,11 @@ bool Style::drawPanelMenuPrimitive(const QStyleOption *option, QPainter *painter
 
     painter->save();
 
-    if (StyleConfigData::menuOpacity() < 100) {
+    if (AdwaitaMetrics::menuOpacity() < 1.0) {
         if (widget && widget->isWindow()) {
             painter->setCompositionMode(QPainter::CompositionMode_Source);
         }
-        background.setAlphaF(StyleConfigData::menuOpacity() / 100.0);
+        background.setAlphaF(AdwaitaMetrics::menuOpacity());
         outline = _renderer->alphaColor(palette.color(QPalette::WindowText), 0.25);
     }
 
@@ -7389,7 +7389,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         const int separatorMargin = hasSectionTitle ? AdwaitaMetrics::MenuPadding + titleInset : AdwaitaMetrics::MenuMargin;
         auto contentsRect = rect.adjusted(separatorMargin, 0, -separatorMargin, 0);
         QColor separatorColor;
-        if (StyleConfigData::menuOpacity() < 100) {
+        if (AdwaitaMetrics::menuOpacity() < 1.0) {
             separatorColor = _renderer->alphaColor(palette.color(QPalette::WindowText), _renderer->frameIntensityBias());
         } else {
             separatorColor = _renderer->separatorColor(palette);
@@ -7857,7 +7857,7 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
     if (const auto card = BigPrivate::layoutCard(widget)) {
         // The layout's cards; the sidebar is the scroll area of the two.
         const bool sidebar = qobject_cast<const QAbstractScrollArea *>(widget);
-        const bool replace = _renderer->hasAlphaChannel(widget->window());
+        const bool replace = _renderer->hasAlphaChannel(widget->window()) && AdwaitaMetrics::windowOpacity() < 1.0;
         QColor fill = sidebar ? StyleConfigData::sidebarBackground() : AdwaitaMetrics::layoutRecipe().view;
         if (replace && !sidebar) {
             fill.setAlphaF(fill.alphaF() * AdwaitaMetrics::windowOpacity());
