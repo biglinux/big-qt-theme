@@ -89,6 +89,31 @@ add_style_contract_test(animation-speed-adwaita adwaita test_qt_animation_speed.
 add_style_contract_test(animation-speed-zero adwaita test_qt_animation_speed.py --animation-duration-factor 0)
 add_style_contract_test(quick-isolation adwaita test_qt_quick_isolation.py)
 
+# The platform theme, under the plugin root the style is in.
+add_custom_target(platform-theme-test-plugin ALL
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${TEST_PLUGIN_ROOT}/platformthemes"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "$<TARGET_FILE:bigplatformtheme6>"
+        "${TEST_PLUGIN_ROOT}/platformthemes/$<TARGET_FILE_NAME:bigplatformtheme6>"
+    DEPENDS bigplatformtheme6
+    VERBATIM
+)
+
+# Reports the theme Qt chose; Qt keeps the accessor to it private.
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Test)
+add_executable(platform-theme-probe platform_theme_probe.cpp)
+target_link_libraries(platform-theme-probe PRIVATE Qt6::Widgets Qt6::GuiPrivate Qt6::Test)
+set_target_properties(platform-theme-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${TEST_PLUGIN_ROOT}")
+
+# Qt names themes after the desktop only on Wayland and X11, hence a compositor.
+find_program(WESTON_EXECUTABLE weston)
+if(WESTON_EXECUTABLE)
+    add_style_contract_test(platform-theme-selection adwaita test_platform_theme_selection.py --platform-theme big)
+else()
+    message(WARNING "weston is unavailable; the platform theme selection test cannot run")
+    add_test(NAME platform-theme-selection-needs-weston COMMAND "${CMAKE_COMMAND}" -E false)
+endif()
+
 # The style finds its Qt Quick helper in big-qt-theme/ under a Qt plugin path.
 if(TARGET bigqtthemequick6)
     set(TEST_QUICK_HELPER_DIR "${TEST_PLUGIN_ROOT}/big-qt-theme")
