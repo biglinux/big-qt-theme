@@ -94,11 +94,6 @@
 
 #include "breeze_logging.h"
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-constexpr auto HighlightColor = QPalette::Accent;
-#else
-constexpr auto HighlightColor = QPalette::Highlight;
-#endif
 constexpr auto CalendarViewObjectName = "qt_calendar_calendarview";
 
 // Secondary text: BigStyle derives the weight that keeps it at 4.5:1 on every
@@ -796,7 +791,7 @@ void updateTextSelectionPalette(QWidget *widget, bool focused)
     QPalette palette = originalPalette.value<QPalette>();
     const qreal opacity = focused ? Big::AdwaitaMetrics::TextSelectionAlpha : Big::AdwaitaMetrics::TextSelectionInactiveAlpha;
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        const auto sourceRole = focused ? HighlightColor : QPalette::Text;
+        const auto sourceRole = focused ? Big::AccentRole : QPalette::Text;
         palette.setColor(group, QPalette::Highlight, KColorUtils::mix(palette.color(group, QPalette::Base), palette.color(group, sourceRole), opacity));
         palette.setColor(group, QPalette::HighlightedText, palette.color(group, QPalette::Text));
     }
@@ -868,19 +863,19 @@ private:
 };
 
 //* The default button is the dialog's primary action. It is filled
-//* with the accent, as GTK fills a suggested-action button, by handing the
-//* frame and the label the selection's pair.
+//* with the accent, as GTK fills a suggested-action button, and its label
+//* takes the selection's text.
 QPalette defaultButtonPalette(const QPalette &palette)
 {
     QPalette accent(palette);
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        accent.setColor(group, QPalette::Button, palette.color(group, QPalette::Highlight));
+        accent.setColor(group, QPalette::Button, palette.color(group, Big::AccentRole));
         accent.setColor(group, QPalette::ButtonText, palette.color(group, QPalette::HighlightedText));
     }
     return accent;
 }
 
-//* A checked button under the tonal look is filled with the selection, as
+//* A checked button under the tonal look is filled with the accent, as
 //* Renderer::renderButtonFrame draws it; its label and icons take the
 //* selection's text whichever role they are drawn in.
 QPalette checkedTonalButtonPalette(const QPalette &palette)
@@ -2470,7 +2465,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
             QStyleOptionViewItem backgroundOption(*viewOption);
             backgroundOption.rect.adjust(AdwaitaMetrics::MenuMargin, 0, -AdwaitaMetrics::MenuMargin, 0);
             for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-                backgroundOption.palette.setColor(group, HighlightColor, backgroundOption.palette.color(group, QPalette::Text));
+                backgroundOption.palette.setColor(group, AccentRole, backgroundOption.palette.color(group, QPalette::Text));
                 backgroundOption.palette.setColor(group, QPalette::HighlightedText, backgroundOption.palette.color(group, QPalette::Text));
             }
             drawPanelItemViewItemPrimitive(&backgroundOption, painter, widget);
@@ -2520,7 +2515,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
                                      AdwaitaMetrics::CalendarDayInset,
                                      -AdwaitaMetrics::CalendarDayInset,
                                      -AdwaitaMetrics::CalendarDayInset);
-                _renderer->renderFocusRect(painter, selectionRect, option->palette.color(HighlightColor), QColor(), {}, AdwaitaMetrics::frameRadius());
+                _renderer->renderFocusRect(painter, selectionRect, option->palette.color(AccentRole), QColor(), {}, AdwaitaMetrics::frameRadius());
                 painter->setFont(viewOption->font);
                 drawItemText(painter,
                              option->rect,
@@ -2540,7 +2535,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
                 const auto backgroundRole = viewOption->features.testFlag(QStyleOptionViewItem::Alternate) ? QPalette::AlternateBase : QPalette::Base;
                 painter->fillRect(option->rect,
                                   viewOption->backgroundBrush.style() == Qt::NoBrush ? option->palette.brush(backgroundRole) : viewOption->backgroundBrush);
-                auto selection = option->palette.color(HighlightColor);
+                auto selection = option->palette.color(AccentRole);
                 const qreal selectionOpacity = rowHovered && QApplication::mouseButtons().testFlag(Qt::LeftButton)
                     ? AdwaitaMetrics::ViewSelectedPressedOverlayAlpha
                     : rowHovered ? AdwaitaMetrics::ViewSelectedHoverOverlayAlpha
@@ -5686,7 +5681,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     }
 
     const auto &palette(option->palette);
-    auto outlineColor(palette.color(HighlightColor));
+    auto outlineColor(palette.color(AccentRole));
     const auto focusRectOption = qstyleoption_cast<const QStyleOptionFocusRect *>(option);
     if (focusRectOption && focusRectOption->backgroundColor.isValid()) {
         outlineColor = focusRectOption->backgroundColor;
@@ -6326,7 +6321,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         color = viewItemOption->backgroundBrush.color();
     } else {
         color = isNavigationSidebar ? palette.color(QPalette::Active, QPalette::WindowText)
-                                    : palette.color(colorGroup, isCompletionBox ? QPalette::Text : HighlightColor);
+                                    : palette.color(colorGroup, isCompletionBox ? QPalette::Text : AccentRole);
     }
 
     // change color to implement mouse over
@@ -6359,7 +6354,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const int currentTint = StyleConfigData::sidebarCurrentTint();
     const bool currentSidebarRow = isNavigationSidebar && selected && !hasCustomBackground && currentTint > 0;
     if (currentSidebarRow) {
-        color = palette.color(QPalette::Active, HighlightColor);
+        color = palette.color(QPalette::Active, AccentRole);
         color.setAlphaF(currentTint / 100.0);
     }
 
@@ -7694,8 +7689,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
     if (busy) {
         const int progress(_animations->busyIndicatorEngine().value());
 
-        const auto &first = palette.color(HighlightColor);
-        const auto second(KColorUtils::mix(palette.color(HighlightColor), palette.color(QPalette::Window), 0.7));
+        const auto &first = palette.color(AccentRole);
+        const auto second(KColorUtils::mix(palette.color(AccentRole), palette.color(QPalette::Window), 0.7));
         _renderer->renderProgressBarBusyContents(painter, rect, first, second, horizontal, reverse, progress);
 
     } else {
@@ -7721,7 +7716,7 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             }
         }
 
-        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(HighlightColor));
+        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(AccentRole));
 
         _renderer->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
         painter->setClipRegion(oldClipRegion);
@@ -8095,8 +8090,8 @@ bool Style::drawRubberBandControl(const QStyleOption *option, QPainter *painter,
     painter->setRenderHints(QPainter::Antialiasing);
 
     const auto &palette(option->palette);
-    const auto outline = palette.color(HighlightColor);
-    auto background = palette.color(HighlightColor);
+    const auto outline = palette.color(AccentRole);
+    auto background = palette.color(AccentRole);
     background.setAlphaF(0.20);
 
     QPen pen(outline);
@@ -9192,7 +9187,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             // colors
             const auto reverse(option->direction == Qt::RightToLeft);
             const auto base(_renderer->separatorColor(palette));
-            const auto &highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(HighlightColor);
+            const auto &highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(AccentRole);
 
             while (current <= sliderOption->maximum) {
                 // adjust color
@@ -9225,7 +9220,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         const bool upsideDown(sliderOption->upsideDown);
 
         // highlight color
-        auto highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(HighlightColor);
+        auto highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(AccentRole);
         highlight = KColorUtils::mix(highlight, palette.color(QPalette::HighlightedText), AdwaitaMetrics::ButtonFillMix * hoverOpacity);
 
         if (sliderOption->orientation == Qt::Horizontal) {
@@ -9338,7 +9333,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
         _renderer->renderDialGroove(painter, grooveRect, grooveColor, first, last);
 
         // highlight
-        auto highlight = palette.color(HighlightColor);
+        auto highlight = palette.color(AccentRole);
         highlight = KColorUtils::mix(highlight, palette.color(QPalette::HighlightedText), AdwaitaMetrics::ButtonFillMix * hoverOpacity);
 
         // angles

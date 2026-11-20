@@ -13,6 +13,7 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QMarginsF>
+#include <QPalette>
 #include <QSize>
 #include <QtGlobal>
 
@@ -20,6 +21,13 @@
 
 namespace Big
 {
+
+//* The palette role controls are filled with; Qt 5 has no Accent and keeps it in Highlight.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+constexpr QPalette::ColorRole AccentRole = QPalette::Accent;
+#else
+constexpr QPalette::ColorRole AccentRole = QPalette::Highlight;
+#endif
 
 namespace AdwaitaMetrics
 {

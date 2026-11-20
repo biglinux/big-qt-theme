@@ -60,6 +60,7 @@ class AdwaitaDepthTest(unittest.TestCase):
             palette.setColor(group, QPalette.ColorRole.Button, BUTTON)
             palette.setColor(group, QPalette.ColorRole.WindowText, TEXT)
             palette.setColor(group, QPalette.ColorRole.ButtonText, TEXT)
+            palette.setColor(group, QPalette.ColorRole.Accent, ACCENT)
             palette.setColor(group, QPalette.ColorRole.Highlight, ACCENT)
             palette.setColor(group, QPalette.ColorRole.HighlightedText, ACCENT_TEXT)
         return palette
