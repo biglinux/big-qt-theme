@@ -129,10 +129,10 @@ void Renderer::loadConfig()
         _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
         _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
     }
-    if (_activeTitleBarColor.alpha() == 255) {
+    if (_activeTitleBarColor.alpha() == 255 && !AdwaitaMetrics::highContrast()) {
         _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
     }
-    if (_inactiveTitleBarColor.alpha() == 255) {
+    if (_inactiveTitleBarColor.alpha() == 255 && !AdwaitaMetrics::highContrast()) {
         _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
     }
 }
@@ -538,7 +538,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const bool compactToolBarButton = stateProperties.compactToolBarButton;
     const bool toolBarButton = flat && stateProperties.toolBarButton;
     // A tonal button is opaque in the palette's button colour, and in the
-    // selection's when checked, a flat one too.
+    // accent when checked, a flat one too.
     const bool tonal = AdwaitaMetrics::tonalButtons() && !defaultButton && (!flat || checked || toolBarButton);
 
     if (!enabled) {
@@ -580,7 +580,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const QColor parentSurface = activePalette.window().color();
     const QColor parentTextColor = activePalette.windowText().color();
     const bool tonalChecked = tonal && checked;
-    const QColor buttonColor = tonalChecked ? activePalette.highlight().color() : activePalette.button().color();
+    const QColor buttonColor = tonalChecked ? activePalette.color(AccentRole) : activePalette.button().color();
     const QColor buttonTextColor = tonalChecked ? activePalette.highlightedText().color() : activePalette.buttonText().color();
     const auto colorDifference = [](const QColor &left, const QColor &right) {
         return qAbs(left.red() - right.red()) + qAbs(left.green() - right.green()) + qAbs(left.blue() - right.blue());
@@ -1290,14 +1290,14 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
     QRectF frameRect(rect);
     frameRect = strokedRect(frameRect);
 
-    auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
+    auto transparent = neutalHighlight ? neutralText(palette) : palette.color(AccentRole);
     transparent.setAlphaF(highlightBackgroundAlpha);
 
     QBrush penBrush;
     if (neutalHighlight) {
         penBrush = neutralText(palette);
     } else if (state == CheckOn || state == CheckPartial) {
-        penBrush = palette.highlight().color();
+        penBrush = palette.color(AccentRole);
     } else {
         auto trough = palette.color(QPalette::WindowText);
         trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
@@ -1308,7 +1308,7 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
     painter->setPen(sunken && state == CheckOff ? Qt::NoPen : QPen(penBrush, 2));
 
     const auto radius = AdwaitaMetrics::checkBoxRadius();
-    QColor adwaitaAccent = palette.color(QPalette::Active, QPalette::Highlight);
+    QColor adwaitaAccent = palette.color(QPalette::Active, AccentRole);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
@@ -1458,9 +1458,9 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
     QRectF frameRect(rect);
     frameRect.adjust(0.5, 0.5, -0.5, -0.5);
 
-    auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
+    auto transparent = neutalHighlight ? neutralText(palette) : palette.color(AccentRole);
     transparent.setAlphaF(highlightBackgroundAlpha);
-    QColor adwaitaAccent = palette.color(QPalette::Active, QPalette::Highlight);
+    QColor adwaitaAccent = palette.color(QPalette::Active, AccentRole);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
@@ -1469,7 +1469,7 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
     if (neutalHighlight) {
         penBrush = neutralText(palette);
     } else if (state == RadioOn) {
-        penBrush = palette.highlight().color();
+        penBrush = palette.color(AccentRole);
     } else {
         auto trough = palette.color(QPalette::WindowText);
         trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
