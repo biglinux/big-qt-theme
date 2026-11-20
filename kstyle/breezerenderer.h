@@ -13,7 +13,6 @@
 #include "breezestyle.h"
 #include "config-breeze.h"
 
-#include <KConfigWatcher>
 #include <KSharedConfig>
 #include <KStatefulBrush>
 
