@@ -7,6 +7,11 @@
 
 #include "breezesettingsprovider.h"
 
+#include <KConfigGroup>
+
+#include <algorithm>
+#include <cmath>
+
 namespace Big
 {
 SettingsProvider *SettingsProvider::self()
@@ -18,13 +23,31 @@ SettingsProvider *SettingsProvider::self()
 
 SettingsProvider::SettingsProvider()
     : m_settings(new InternalSettings())
+    , m_globals(KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kdeglobals"))))
 {
     m_settings->load();
+    readAnimationDuration();
+    // A writer that notifies, as System Settings does, reaches the frames at
+    // once; any other when KWin reconfigures.
+    connect(m_globals.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group, const QByteArrayList &names) {
+        if (group.name() == QLatin1String("KDE") && names.contains("AnimationDurationFactor")) {
+            readAnimationDuration();
+        }
+    });
 }
 
 void SettingsProvider::reconfigure()
 {
     m_settings->load();
+    m_globals->config()->reparseConfiguration();
+    readAnimationDuration();
+}
+
+void SettingsProvider::readAnimationDuration()
+{
+    const KConfigGroup kde(m_globals->config(), QStringLiteral("KDE"));
+    const qreal factor = kde.readEntry("AnimationDurationFactor", 1.0);
+    m_animationDuration = std::isfinite(factor) ? 150 * std::clamp(factor, 0.0, 10.0) : 150;
 }
 
 } // namespace Big

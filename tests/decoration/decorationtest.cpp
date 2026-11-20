@@ -13,6 +13,9 @@
 #include <KDecoration3/Private/DecorationBridge>
 #include <KDecoration3/Private/DecorationSettingsPrivate>
 
+#include <KConfig>
+#include <KConfigGroup>
+
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -395,6 +398,20 @@ private Q_SLOTS:
             QCOMPARE(button->geometry().top(), 0.0);
             QCOMPARE(button->geometry().height(), bar);
         }
+    }
+
+    void animationFactorFollowsKdeglobals()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        // 150 ms times AnimationDurationFactor, which kdeglobals leaves at 1.
+        QCOMPARE(frame.decoration->animationsDuration(), 150.0);
+
+        // Written as System Settings writes it, with no KWin reconfigure after.
+        KConfig globals(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
+        KConfigGroup(&globals, QStringLiteral("KDE")).writeEntry("AnimationDurationFactor", 0.5, KConfig::Notify);
+        QVERIFY(globals.sync());
+        QTRY_COMPARE(frame.decoration->animationsDuration(), 75.0);
     }
 
 private:

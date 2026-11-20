@@ -59,10 +59,7 @@ Button::Button(ButtonType type, Decoration *decoration, QObject *parent)
     connect(decoration->window(), &KDecoration3::DecoratedWindow::iconChanged, this, [this]() {
         update();
     });
-    connect(decoration->settings().get(), &KDecoration3::DecorationSettings::reconfigured, this, &Button::reconfigure);
     connect(this, &KDecoration3::DecorationButton::hoveredChanged, this, &Button::updateAnimationState);
-
-    reconfigure();
 }
 
 Button::Button(QObject *parent, const QVariantList &args)
@@ -121,15 +118,6 @@ QSizeF Button::preferredSize() const
     return QSizeF(width, d->barHeight());
 }
 
-void Button::reconfigure()
-{
-    auto d = qobject_cast<Decoration *>(decoration());
-    if (!d) {
-        return;
-    }
-    m_animation->setDuration(d->animationsDuration());
-}
-
 void Button::updateAnimationState(bool hovered)
 {
     auto d = qobject_cast<Decoration *>(decoration());
@@ -140,6 +128,7 @@ void Button::updateAnimationState(bool hovered)
     }
     m_animation->setDirection(hovered ? QAbstractAnimation::Forward : QAbstractAnimation::Backward);
     if (m_animation->state() != QAbstractAnimation::Running) {
+        m_animation->setDuration(d->animationsDuration());
         m_animation->start();
     }
 }

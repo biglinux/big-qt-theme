@@ -18,9 +18,7 @@
 #include <KDecoration3/DecorationShadow>
 #include <KDecoration3/ScaleHelpers>
 
-#include <KConfigGroup>
 #include <KPluginFactory>
-#include <KSharedConfig>
 
 #include <QPainter>
 
@@ -71,6 +69,11 @@ Decoration::~Decoration()
         g_activeShadow = {};
         g_inactiveShadow = {};
     }
+}
+
+qreal Decoration::animationsDuration() const
+{
+    return SettingsProvider::self()->animationDuration();
 }
 
 qreal Decoration::barHeight() const
@@ -189,10 +192,6 @@ void Decoration::reconfigure()
 {
     m_internalSettings = SettingsProvider::self()->internalSettings();
     m_cornerRadius = m_internalSettings->windowCornerRadius();
-
-    const KConfigGroup kde(KSharedConfig::openConfig(), QStringLiteral("KDE"));
-    const qreal factor = kde.readEntry("AnimationDurationFactor", 1.0);
-    m_animationDuration = std::isfinite(factor) ? 150 * std::clamp(factor, 0.0, 10.0) : 150;
 
     recalculateBorders();
     updateTranslucency();

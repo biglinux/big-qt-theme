@@ -34,7 +34,6 @@ public:
     QSizeF preferredSize() const;
 
 private Q_SLOTS:
-    void reconfigure();
     void updateAnimationState(bool hovered);
 
 private:

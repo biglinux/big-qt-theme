@@ -10,11 +10,14 @@
 #include "breeze.h"
 #include "breezesettings.h"
 
+#include <KConfigWatcher>
+
 #include <QObject>
 
 namespace Big
 {
-//* The settings every window's frame shares, read once and again on reconfigure.
+//* The settings every window's frame shares: big-qt-themerc, read again on
+//* reconfigure, and kdeglobals' animation factor, also followed as it changes.
 class SettingsProvider : public QObject
 {
     Q_OBJECT
@@ -27,13 +30,22 @@ public:
         return m_settings;
     }
 
+    //* a hover animation's length in milliseconds, 150 times kdeglobals' AnimationDurationFactor
+    qreal animationDuration() const
+    {
+        return m_animationDuration;
+    }
+
 public Q_SLOTS:
     void reconfigure();
 
 private:
     SettingsProvider();
+    void readAnimationDuration();
 
     InternalSettingsPtr m_settings;
+    KConfigWatcher::Ptr m_globals;
+    qreal m_animationDuration = 150;
 };
 
 } // namespace Big
