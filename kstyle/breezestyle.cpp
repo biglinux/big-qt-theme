@@ -2053,6 +2053,13 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
 
     case SH_ComboBox_ListMouseTracking:
         return true;
+    // libadwaita leaves a choice to clicks and keys; the wheel scrolls the page.
+    case SH_ComboBox_AllowWheelScrolling:
+        return false;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 1, 0)
+    case SH_TabBar_AllowWheelScrolling:
+        return false;
+#endif
     case SH_MenuBar_MouseTracking:
         return true;
     case SH_Menu_Scrollable:
