@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from PyQt6.QtCore import QMetaObject
 from PyQt6.QtWidgets import QApplication
 
 
@@ -22,3 +23,14 @@ def big_application() -> QApplication:
     if not any(path.parent == styles for path in mapped):
         raise AssertionError(f"the Big style did not load from {styles}")
     return application
+
+
+def reload_style_settings(
+    application: QApplication, stock: str, settings: str = ""
+) -> None:
+    """Load the stock settings with these [Style] keys added."""
+    Path(os.environ["XDG_CONFIG_HOME"], "big-qt-themerc").write_text(
+        stock.replace("[Style]\n", f"[Style]\n{settings}", 1), encoding="utf-8"
+    )
+    QMetaObject.invokeMethod(application.style(), "configurationChanged")
+    application.processEvents()

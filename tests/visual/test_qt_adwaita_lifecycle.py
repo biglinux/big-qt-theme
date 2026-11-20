@@ -18,7 +18,6 @@ from private_portal import (
 from PyQt6.QtCore import (
     QEvent,
     QMargins,
-    QMetaObject,
     QPointF,
     QRect,
     Qt,
@@ -55,19 +54,11 @@ from PyQt6.QtWidgets import (
     QToolButton,
     QWidget,
 )
+from style_under_test import reload_style_settings
 
-STYLE_CONFIG = Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc"
-STOCK_STYLE_CONFIG = STYLE_CONFIG.read_text(encoding="utf-8")
-
-
-def reload_style_settings(application: QApplication, settings: str = "") -> None:
-    """Load the runner's settings with these [Style] keys added."""
-    STYLE_CONFIG.write_text(
-        STOCK_STYLE_CONFIG.replace("[Style]\n", f"[Style]\n{settings}", 1),
-        encoding="utf-8",
-    )
-    QMetaObject.invokeMethod(application.style(), "configurationChanged")
-    application.processEvents()
+STOCK_STYLE_CONFIG = (Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc").read_text(
+    encoding="utf-8"
+)
 
 
 def set_portal_contrast(
@@ -334,8 +325,10 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.addCleanup(window.close)
         self.assertEqual(splitter_proxies(window), [])
 
-        self.addCleanup(reload_style_settings, self.application)
-        reload_style_settings(self.application, "SplitterProxyEnabled=true\n")
+        self.addCleanup(reload_style_settings, self.application, STOCK_STYLE_CONFIG)
+        reload_style_settings(
+            self.application, STOCK_STYLE_CONFIG, "SplitterProxyEnabled=true\n"
+        )
         hover = QHoverEvent(
             QEvent.Type.HoverEnter, QPointF(1, 1), QPointF(1, 1), QPointF(-1, -1)
         )
@@ -357,7 +350,7 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         stock = palette_color(self.application.palette(), QPalette.ColorRole.Window)
         portal = portal_connection(self, "contrast-portal")
         self.addCleanup(set_portal_contrast, self, self.application, portal, high=False)
-        self.addCleanup(reload_style_settings, self.application)
+        self.addCleanup(reload_style_settings, self.application, STOCK_STYLE_CONFIG)
         set_portal_contrast(self, self.application, portal, high=True)
 
         cases = {
@@ -370,7 +363,9 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         for name, expected in cases.items():
             with self.subTest(name=name):
                 reload_style_settings(
-                    self.application, f"HighContrastColorScheme={name}\n"
+                    self.application,
+                    STOCK_STYLE_CONFIG,
+                    f"HighContrastColorScheme={name}\n",
                 )
                 window = palette_color(
                     self.application.palette(), QPalette.ColorRole.Window

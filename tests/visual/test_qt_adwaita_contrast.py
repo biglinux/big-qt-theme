@@ -6,9 +6,10 @@
 from __future__ import annotations
 
 import os
-import time
 import unittest
 
+from color_metrics import contrast_ratio
+from private_portal import wait_until
 from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
@@ -29,18 +30,6 @@ TEXT = QColor(0, 0, 0)
 EDGE = QColor(120, 120, 120)
 
 
-def contrast_ratio(first: QColor, second: QColor) -> float:
-    def luminance(color: QColor) -> float:
-        linear = [
-            c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-            for c in (color.redF(), color.greenF(), color.blueF())
-        ]
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-    low, high = sorted((luminance(first), luminance(second)))
-    return (high + 0.05) / (low + 0.05)
-
-
 class ContrastTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -51,10 +40,7 @@ class ContrastTest(unittest.TestCase):
         )
         if cls.high_contrast:
             # The style asks the portal without waiting; give the answer time.
-            deadline = time.monotonic() + 5
-            while cls.caret_width() == cls.stock_caret and time.monotonic() < deadline:
-                cls.application.processEvents()
-                time.sleep(0.01)
+            wait_until(lambda: cls.caret_width() != cls.stock_caret, lambda: None)
 
     @classmethod
     def caret_width(cls) -> int:

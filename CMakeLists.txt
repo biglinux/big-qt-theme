@@ -45,12 +45,10 @@ function(build_Qt5)
     include(KDEInstallDirs5)
     include(KDECMakeSettings)
 
-    find_package(Qt5 ${QT5_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets)
+    find_package(Qt5 ${QT5_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets DBus)
+    set(HAVE_QTDBUS ${Qt5DBus_FOUND})
 
     if(UNIX AND NOT APPLE AND NOT ANDROID)
-        find_package(Qt5 ${QT5_MIN_VERSION} CONFIG REQUIRED DBus)
-        set(HAVE_QTDBUS ${Qt5DBus_FOUND})
-
         find_package(KF5FrameworkIntegration ${KF5_MIN_VERSION} CONFIG )
         set_package_properties(KF${QT_MAJOR_VERSION}FrameworkIntegration PROPERTIES
             DESCRIPTION "KF${QT_MAJOR_VERSION} Framework Integration"
@@ -89,9 +87,6 @@ function(build_Qt6)
     include(KDECMakeSettings)
 
     if(UNIX AND NOT APPLE AND NOT ANDROID)
-        find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED DBus)
-        set(HAVE_QTDBUS ${Qt6DBus_FOUND})
-
         option(WITH_DECORATIONS "Build the window decoration for KWin" ON)
 
         find_package(KF6FrameworkIntegration ${KF6_MIN_VERSION} CONFIG )
@@ -105,7 +100,8 @@ function(build_Qt6)
         set(WITH_DECORATIONS OFF)
     endif()
 
-    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core DBus)
+    set(HAVE_QTDBUS ${Qt6DBus_FOUND})
 
     find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
         CoreAddons

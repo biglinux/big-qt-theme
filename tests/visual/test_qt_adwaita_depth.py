@@ -5,10 +5,10 @@
 
 from __future__ import annotations
 
-import math
 import os
 import unittest
 
+from color_metrics import color_distance, lightness
 from PyQt6.QtCore import QRect
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
@@ -31,18 +31,6 @@ ACCENT = QColor("#1e66f5")
 ACCENT_TEXT = QColor("#eff1f5")
 # DepthWellTone, as run_style_contract_test.py sets it.
 WELL = QColor(40, 60, 80)
-
-
-def color_distance(left: QColor, right: QColor) -> float:
-    return math.sqrt(
-        (left.red() - right.red()) ** 2
-        + (left.green() - right.green()) ** 2
-        + (left.blue() - right.blue()) ** 2
-    )
-
-
-def lightness(color: QColor) -> float:
-    return 0.2126 * color.red() + 0.7152 * color.green() + 0.0722 * color.blue()
 
 
 class AdwaitaDepthTest(unittest.TestCase):
