@@ -882,29 +882,18 @@ private:
     QPalette _palette;
 };
 
-//* The default button is the dialog's primary action. It is filled
-//* with the accent, as GTK fills a suggested-action button, and its label
-//* takes the selection's text.
+//* A button filled with the accent: the dialog's primary action, as GTK fills
+//* a suggested-action button, and a checked button under the tonal look. Its
+//* label and icons take the selection's text whichever role they are drawn in.
 QPalette defaultButtonPalette(const QPalette &palette)
 {
     QPalette accent(palette);
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
         accent.setColor(group, QPalette::Button, palette.color(group, Big::AccentRole));
         accent.setColor(group, QPalette::ButtonText, palette.color(group, QPalette::HighlightedText));
+        accent.setColor(group, QPalette::WindowText, palette.color(group, QPalette::HighlightedText));
     }
     return accent;
-}
-
-//* A checked button under the tonal look is filled with the accent, as
-//* Renderer::renderButtonFrame draws it; its label and icons take the
-//* selection's text whichever role they are drawn in.
-QPalette checkedTonalButtonPalette(const QPalette &palette)
-{
-    QPalette checked(defaultButtonPalette(palette));
-    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        checked.setColor(group, QPalette::WindowText, palette.color(group, QPalette::HighlightedText));
-    }
-    return checked;
 }
 
 //* A flat toolbar button under the tonal look wears the button's face, and
@@ -6836,10 +6825,8 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         painter->setOpacity(painter->opacity() * disabledOpacity);
     }
     QPalette contentPalette(palette);
-    if (!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) {
+    if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
         contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
-    } else if (checked && AdwaitaMetrics::tonalButtons()) {
-        contentPalette = BigPrivate::checkedTonalButtonPalette(contentPalette);
     }
     if (useAdwaitaDisabledOpacity) {
         contentPalette.setCurrentColorGroup(QPalette::Active);
@@ -7034,7 +7021,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     BigPrivate::PainterStateSaver painterState(painter);
     QPalette contentPalette(option->palette);
     if (checked && AdwaitaMetrics::tonalButtons()) {
-        contentPalette = BigPrivate::checkedTonalButtonPalette(contentPalette);
+        contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
     } else if (toolBarButton && AdwaitaMetrics::tonalButtons()) {
         contentPalette = BigPrivate::tonalToolBarButtonPalette(contentPalette);
     }
