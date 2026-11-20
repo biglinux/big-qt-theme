@@ -94,11 +94,11 @@ void Renderer::loadConfig()
 {
     // Take a copy of the configuration flags the metrics header exposes, so
     // nothing on a paint or event path has to reach the config singleton.
-    AdwaitaMetrics::refreshConfigurationCache();
+    _decorationConfig->load();
+    AdwaitaMetrics::refreshConfigurationCache(*_decorationConfig);
     ++_cacheGeneration;
 
     _config->reparseConfiguration();
-    _decorationConfig->load();
 
     const QString contrastScheme = contrastSchemePath();
     const QString colorSchemePath = contrastScheme.isEmpty() ? qApp->property("KDE_COLOR_SCHEME_PATH").toString() : contrastScheme;

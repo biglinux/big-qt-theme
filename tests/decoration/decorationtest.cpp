@@ -474,8 +474,8 @@ private Q_SLOTS:
         const QPointF topLeft(0.5, 0.5);
         const QPointF topRight(WindowWidth - 0.5, 0.5);
 
-        // WindowCornerRadius defaults to 4 in breezesettingsdata.kcfg.
-        QCOMPARE(corners(frame.decoration->borderRadius()), QList<qreal>({4, 4, 4, 4}));
+        // WindowCornerRadius defaults to libadwaita's 15 in breezesettingsdata.kcfg.
+        QCOMPARE(corners(frame.decoration->borderRadius()), QList<qreal>({15, 15, 15, 15}));
         QVERIFY(!frame.decoration->barShape().contains(topLeft));
 
         frame.window().setAdjacentScreenEdges(edges);

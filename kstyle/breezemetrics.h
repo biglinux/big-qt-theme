@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "breezesettings.h"
 #include "breezestyleconfigdata.h"
 #include <KWindowEffects>
 
@@ -313,7 +314,7 @@ inline ScrollBarSizes &scrollBarSizesCache()
     return value;
 }
 
-inline void refreshConfigurationCache()
+inline void refreshConfigurationCache(const InternalSettings &decoration)
 {
     adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
     depthCache() = StyleConfigData::depthMode() != 0;
@@ -350,8 +351,9 @@ inline void refreshConfigurationCache()
         .innerRadius = qreal(StyleConfigData::layoutInnerRadius()),
         .cast = StyleConfigData::layoutCast() / 100.0,
     };
-    frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
-    windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
+    // libadwaita pairs 9 px controls with 15 px windows.
+    frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : decoration.windowCornerRadius() * 9.0 / 15.0;
+    windowOpacityCache() = decoration.windowOpacity() / 100.0;
     menuOpacityCache() = StyleConfigData::menuOpacity() / 100.0;
     refreshBlurAvailability();
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;

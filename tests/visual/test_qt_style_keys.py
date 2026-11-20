@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QMenu,
     QStyle,
+    QStyleOptionFrame,
     QStyleOptionSlider,
     QStyleOptionViewItem,
     QToolBar,
@@ -99,6 +100,20 @@ def scroll_bar_handle_width(style: QStyle, *, hovered: bool) -> int:
     return sum(1 for x in range(extent) if image.pixelColor(x, 50).alpha() > 0)
 
 
+def entry_corner_inset(style: QStyle) -> int:
+    """Return how many pixels of an entry's top row its rounded corner leaves clear."""
+    option = QStyleOptionFrame()
+    option.rect = QRect(0, 0, 120, 40)
+    option.lineWidth = 1
+    option.state = QStyle.StateFlag.State_Enabled
+    image = QImage(option.rect.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor(0, 0, 0, 0))
+    painter = QPainter(image)
+    style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelLineEdit, option, painter, None)
+    painter.end()
+    return next(x for x in range(image.width()) if image.pixelColor(x, 0).alpha() > 127)
+
+
 def item_height(view: QListView) -> int:
     option = QStyleOptionViewItem()
     option.initFrom(view)
@@ -160,6 +175,27 @@ class StyleKeysTest(unittest.TestCase):
                     scroll_bar_handle_width(style, hovered=False),
                 )
                 self.assertEqual(measured, expected)
+
+    def test_frame_radius_follows_window_radius(self) -> None:
+        style = self.application.style()
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        # Unset, the frame radius is the window's at libadwaita's 9 to 15:
+        # what a custom radius of three fifths of the window's draws.
+        for window_radius in (10, 20):
+            with self.subTest(window_radius=window_radius):
+                STYLE_CONFIG.write_text(
+                    f"{self.stock_settings}[Windeco]\nWindowCornerRadius={window_radius}\n",
+                    encoding="utf-8",
+                )
+                QMetaObject.invokeMethod(style, "configurationChanged")
+                self.application.processEvents()
+                derived = entry_corner_inset(style)
+                reload_style_settings(
+                    self.application,
+                    self.stock_settings,
+                    f"FrameCornerRadius=FCR_Custom\nFrameCustomCornerRadius={window_radius * 3 / 5}\n",
+                )
+                self.assertEqual(derived, entry_corner_inset(style))
 
     def test_shortcut_underline_follows_mnemonics(self) -> None:
         style = self.application.style()

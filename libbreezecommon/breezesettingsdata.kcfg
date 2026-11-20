@@ -14,8 +14,9 @@
         <default>true</default>
     </entry>
 
+    <!-- libadwaita's window radius; the style's frames take three fifths of it. -->
     <entry name="WindowCornerRadius" type = "Double">
-       <default>4</default>
+       <default>15</default>
        <min>0</min>
        <max>24.0</max>
     </entry>
@@ -74,10 +75,11 @@
 
   </group>
 
-  <!-- The style's window opacity, in percent: a maximised window keeps an
-       opaque bar only when the window under it is drawn opaque. -->
+  <!-- The style's window opacity, declared here alone: the decoration keeps a
+       maximised window's bar opaque only when the window under it is opaque. -->
   <group name="Style">
     <entry name="WindowOpacity" type="Int">
+      <label>Opacity of main windows and dialogs, in percent, for windows opened afterwards</label>
       <default>100</default>
       <min>0</min>
       <max>100</max>

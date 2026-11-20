@@ -69,9 +69,9 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | `HighContrastColorScheme` | file name | empty | Colour scheme from `color-schemes/` used under high contrast; a path is refused, empty keeps the desktop's |
 | `HighContrastEdgeAlpha` | 0-100 % | `50` | Weight of the text colour in control edges under high contrast |
 | `DimOpacity` | 0-100 % | `55` | Weight of secondary text over its plane |
-| `WindowOpacity` | 0-100 % | `100` | Opacity of main windows and dialogs |
+| `WindowOpacity` | 0-100 % | `100` | Opacity of main windows and dialogs; declared in the decoration's file, which reads it too |
 | `MenuOpacity` | 0-100 % | `100` | Opacity of menus |
-| `FrameCornerRadius` | `FCR_DerivedFromWindow`, `FCR_Custom` | `FCR_DerivedFromWindow` | Frame corners at Adwaita's 9 px, or at `FrameCustomCornerRadius` |
+| `FrameCornerRadius` | `FCR_DerivedFromWindow`, `FCR_Custom` | `FCR_DerivedFromWindow` | Frame corners at three fifths of `WindowCornerRadius` (libadwaita's 9 px at its 15 px windows), or at `FrameCustomCornerRadius` |
 | `FrameCustomCornerRadius` | 0-24 px | `3.0` | Frame corner radius when custom |
 | `AnimationsEnabled` | bool | `true` | Hover, focus and press animations |
 | `AnimationSteps` | 1-100 | `10` | Steps of an animation |
@@ -108,7 +108,7 @@ read by the decoration and, where the style draws next to the bar, by the style.
 |---|---|---|---|
 | `DrawTitleBarSeparator` | bool | `true` | Line between the title bar and the window |
 | `BoldTitle` | bool | `true` | Bold window title |
-| `WindowCornerRadius` | 0-24 px | `4` | Corner radius of the window |
+| `WindowCornerRadius` | 0-24 px | `15` | Corner radius of the window, libadwaita's by default |
 | `ButtonShape` | `circle`, `square`, `icon`, `integrated` | `circle` | Minimise, maximise and close as a circle, a rounded square, the glyph alone with its shape under the pointer, or slots laid into the bar |
 | `ButtonSize` | 16-32 px | `24` | Side of a window button |
 
