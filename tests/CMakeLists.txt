@@ -89,7 +89,8 @@ add_style_contract_test(animation-speed-adwaita adwaita test_qt_animation_speed.
 add_style_contract_test(animation-speed-zero adwaita test_qt_animation_speed.py --animation-duration-factor 0)
 add_style_contract_test(quick-isolation adwaita test_qt_quick_isolation.py)
 
-# The style finds its Qt Quick helper in big-qt-theme/ under a Qt plugin path.
+# The style finds its Qt Quick helper in big-qt-theme/ beside its own styles/
+# directory, else under a Qt plugin path.
 if(TARGET bigqtthemequick6)
     set(TEST_QUICK_HELPER_DIR "${TEST_PLUGIN_ROOT}/big-qt-theme")
     add_custom_target(style-test-quick-helper ALL
@@ -102,6 +103,7 @@ if(TARGET bigqtthemequick6)
     )
     add_style_contract_test(quick-controls adwaita test_qt_quick_controls.py)
     add_style_contract_test(quick-without-helper adwaita test_qt_quick_without_helper.py)
+    add_style_contract_test(quick-extension-layout adwaita test_qt_quick_extension_layout.py)
 endif()
 
 # The Qt 5 style, under PyQt5 when it is installed.
