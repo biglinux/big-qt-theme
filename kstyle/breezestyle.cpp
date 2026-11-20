@@ -2867,10 +2867,12 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         } else if (auto groupBox = qobject_cast<QGroupBox *>(object); groupBox && groupBox->isCheckable()) {
             property = GroupBoxVisualFocusProperty;
         }
-        if (property) {
+        // Focus that leaves and returns with the window, a popup or the menu bar keeps how it was given.
+        const auto reason = static_cast<QFocusEvent *>(event)->reason();
+        const bool returnsFocus = reason == Qt::ActiveWindowFocusReason || reason == Qt::PopupFocusReason || reason == Qt::MenuBarFocusReason;
+        if (property && !returnsFocus) {
             bool visualFocus = false;
             if (event->type() == QEvent::FocusIn) {
-                const auto reason = static_cast<QFocusEvent *>(event)->reason();
                 visualFocus = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason || reason == Qt::ShortcutFocusReason;
             }
             auto widget = static_cast<QWidget *>(object);

@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import unittest
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QFocusEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -20,6 +21,8 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+BUTTON_VISUAL_FOCUS = "_bigAdwaitaButtonVisualFocus"
 
 
 def shown_window(*children: QWidget) -> QWidget:
@@ -76,6 +79,37 @@ class AdwaitaFocusTest(unittest.TestCase):
                 QApplication.processEvents()
                 self.assertIs(widget, QApplication.focusWidget())
                 self.assertIs(focus_frame_target(), widget if wears_frame else None)
+        window.close()
+
+    def test_keyboard_focus_survives_reactivation(self) -> None:
+        button = QPushButton("Keep")
+        window = shown_window(button)
+        button.clearFocus()
+        button.setFocus(Qt.FocusReason.TabFocusReason)
+        QApplication.processEvents()
+        self.assertTrue(button.property(BUTTON_VISUAL_FOCUS))
+
+        other = shown_window(QPushButton("Other"))
+        window.activateWindow()
+        self.assertTrue(QTest.qWaitForWindowActive(window))
+        self.assertIs(button, QApplication.focusWidget())
+        self.assertTrue(button.property(BUTTON_VISUAL_FOCUS))
+
+        for reason in (
+            Qt.FocusReason.ActiveWindowFocusReason,
+            Qt.FocusReason.PopupFocusReason,
+            Qt.FocusReason.MenuBarFocusReason,
+        ):
+            with self.subTest(reason=reason.name):
+                for event_type in (QEvent.Type.FocusOut, QEvent.Type.FocusIn):
+                    QApplication.sendEvent(button, QFocusEvent(event_type, reason))
+                    self.assertTrue(button.property(BUTTON_VISUAL_FOCUS))
+
+        QApplication.sendEvent(
+            button, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason)
+        )
+        self.assertFalse(button.property(BUTTON_VISUAL_FOCUS))
+        other.close()
         window.close()
 
 
