@@ -1,24 +1,26 @@
 include_directories(${CMAKE_SOURCE_DIR}/libbreezecommon)
 include_directories(${CMAKE_BINARY_DIR}/libbreezecommon6)
 
-add_library(bigqtthemedecoration MODULE
+set(bigqtthemedecoration_SRCS
     breezebutton.cpp
     breezedecoration.cpp
     breezeframe.cpp
     breezesettingsprovider.cpp
 )
+set(bigqtthemedecoration_LIBS
+    bigqtthemecommon6
+    KF6::ConfigGui
+    KF6::CoreAddons
+    KDecoration3::KDecoration
+)
+
+add_library(bigqtthemedecoration MODULE ${bigqtthemedecoration_SRCS})
 
 set_target_properties(bigqtthemedecoration PROPERTIES
     OUTPUT_NAME org.biglinux.big-decoration
 )
 
-target_link_libraries(bigqtthemedecoration
-    PRIVATE
-        bigqtthemecommon6
-        KF6::ConfigGui
-        KF6::CoreAddons
-        KDecoration3::KDecoration
-)
+target_link_libraries(bigqtthemedecoration PRIVATE ${bigqtthemedecoration_LIBS})
 
 install(TARGETS bigqtthemedecoration DESTINATION ${KDE_INSTALL_PLUGINDIR}/${KDECORATION_PLUGIN_DIR})
 
@@ -28,4 +30,10 @@ if(BUILD_TESTING)
     target_include_directories(decoration-frame-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(decoration-frame-test PRIVATE bigqtthemecommon6 Qt6::Test)
     add_test(NAME decoration-frame COMMAND decoration-frame-test)
+
+    add_executable(decoration-test ${CMAKE_SOURCE_DIR}/tests/decoration/decorationtest.cpp ${bigqtthemedecoration_SRCS})
+    target_include_directories(decoration-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(decoration-test PRIVATE ${bigqtthemedecoration_LIBS} KDecoration3::KDecoration3Private Qt6::Test)
+    add_test(NAME decoration COMMAND decoration-test)
+    set_tests_properties(decoration PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endif()

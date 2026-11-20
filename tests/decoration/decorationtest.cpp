@@ -1,0 +1,352 @@
+/*
+ * SPDX-FileCopyrightText: 2026 BigLinux Team
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "breezebutton.h"
+#include "breezedecoration.h"
+
+#include <KDecoration3/DecoratedWindow>
+#include <KDecoration3/DecorationSettings>
+#include <KDecoration3/Private/DecoratedWindowPrivate>
+#include <KDecoration3/Private/DecorationBridge>
+#include <KDecoration3/Private/DecorationSettingsPrivate>
+
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace Big;
+using KDecoration3::ColorGroup;
+using KDecoration3::ColorRole;
+using ButtonType = KDecoration3::DecorationButtonType;
+
+namespace
+{
+constexpr qreal WindowWidth = 400;
+constexpr qreal WindowHeight = 300;
+
+//* The window KWin would decorate, in the state a test puts it in.
+class TestWindow : public KDecoration3::DecoratedWindowPrivate
+{
+public:
+    TestWindow(KDecoration3::DecoratedWindow *window, KDecoration3::Decoration *decoration)
+        : DecoratedWindowPrivate(window, decoration)
+    {
+    }
+
+    void setMaximized(bool horizontally, bool vertically)
+    {
+        m_maximizedHorizontally = horizontally;
+        m_maximizedVertically = vertically;
+        Q_EMIT window()->maximizedHorizontallyChanged(horizontally);
+        Q_EMIT window()->maximizedVerticallyChanged(vertically);
+        Q_EMIT window()->maximizedChanged(isMaximized());
+    }
+
+    void setAdjacentScreenEdges(Qt::Edges edges)
+    {
+        m_edges = edges;
+        Q_EMIT window()->adjacentScreenEdgesChanged(edges);
+    }
+
+    bool isActive() const override
+    {
+        return true;
+    }
+    QString caption() const override
+    {
+        return QStringLiteral("Caption");
+    }
+    bool isOnAllDesktops() const override
+    {
+        return false;
+    }
+    bool isShaded() const override
+    {
+        return false;
+    }
+    QIcon icon() const override
+    {
+        return QIcon();
+    }
+    bool isMaximized() const override
+    {
+        return m_maximizedHorizontally && m_maximizedVertically;
+    }
+    bool isMaximizedHorizontally() const override
+    {
+        return m_maximizedHorizontally;
+    }
+    bool isMaximizedVertically() const override
+    {
+        return m_maximizedVertically;
+    }
+    bool isKeepAbove() const override
+    {
+        return false;
+    }
+    bool isKeepBelow() const override
+    {
+        return false;
+    }
+    bool isCloseable() const override
+    {
+        return true;
+    }
+    bool isMaximizeable() const override
+    {
+        return true;
+    }
+    bool isMinimizeable() const override
+    {
+        return true;
+    }
+    bool providesContextHelp() const override
+    {
+        return false;
+    }
+    bool isModal() const override
+    {
+        return false;
+    }
+    bool isShadeable() const override
+    {
+        return false;
+    }
+    bool isMoveable() const override
+    {
+        return true;
+    }
+    bool isResizeable() const override
+    {
+        return true;
+    }
+    qreal width() const override
+    {
+        return WindowWidth;
+    }
+    qreal height() const override
+    {
+        return WindowHeight;
+    }
+    QSizeF size() const override
+    {
+        return QSizeF(WindowWidth, WindowHeight);
+    }
+    QPalette palette() const override
+    {
+        return QPalette();
+    }
+    Qt::Edges adjacentScreenEdges() const override
+    {
+        return m_edges;
+    }
+    qreal scale() const override
+    {
+        return 1;
+    }
+    qreal nextScale() const override
+    {
+        return 1;
+    }
+    QColor color(ColorGroup group, ColorRole role) const override
+    {
+        Q_UNUSED(group)
+        return role == ColorRole::TitleBar ? QColor(30, 30, 30) : QColor(Qt::white);
+    }
+    QString windowClass() const override
+    {
+        return QStringLiteral("decoration-test");
+    }
+    bool hasApplicationMenu() const override
+    {
+        return false;
+    }
+    bool isApplicationMenuActive() const override
+    {
+        return false;
+    }
+
+    void requestShowToolTip(const QString &) override
+    {
+    }
+    void requestHideToolTip() override
+    {
+    }
+    void requestClose() override
+    {
+    }
+    void requestToggleMaximization(Qt::MouseButtons) override
+    {
+    }
+    void requestMinimize() override
+    {
+    }
+    void requestContextHelp() override
+    {
+    }
+    void requestToggleOnAllDesktops() override
+    {
+    }
+    void requestToggleShade() override
+    {
+    }
+    void requestToggleKeepAbove() override
+    {
+    }
+    void requestToggleKeepBelow() override
+    {
+    }
+    void requestShowWindowMenu(const QRect &) override
+    {
+    }
+    void showApplicationMenu(int) override
+    {
+    }
+    void requestShowApplicationMenu(const QRect &, int) override
+    {
+    }
+
+private:
+    bool m_maximizedHorizontally = false;
+    bool m_maximizedVertically = false;
+    Qt::Edges m_edges;
+};
+
+//* KWin's decoration settings: the title font and the button layout.
+class TestSettings : public KDecoration3::DecorationSettingsPrivate
+{
+public:
+    explicit TestSettings(KDecoration3::DecorationSettings *settings)
+        : DecorationSettingsPrivate(settings)
+    {
+        m_font.setPixelSize(12);
+    }
+
+    void setFont(const QFont &font)
+    {
+        m_font = font;
+        Q_EMIT decorationSettings()->fontChanged(font);
+    }
+
+    bool isOnAllDesktopsAvailable() const override
+    {
+        return false;
+    }
+    bool isAlphaChannelSupported() const override
+    {
+        return true;
+    }
+    bool isCloseOnDoubleClickOnMenu() const override
+    {
+        return false;
+    }
+    QList<ButtonType> decorationButtonsLeft() const override
+    {
+        return {};
+    }
+    QList<ButtonType> decorationButtonsRight() const override
+    {
+        return {ButtonType::Minimize, ButtonType::Maximize, ButtonType::Close};
+    }
+    KDecoration3::BorderSize borderSize() const override
+    {
+        return KDecoration3::BorderSize::None;
+    }
+    QFont font() const override
+    {
+        return m_font;
+    }
+
+private:
+    QFont m_font;
+};
+
+class TestBridge : public KDecoration3::DecorationBridge
+{
+public:
+    std::unique_ptr<KDecoration3::DecoratedWindowPrivate> createClient(KDecoration3::DecoratedWindow *client, KDecoration3::Decoration *decoration) override
+    {
+        auto window = std::make_unique<TestWindow>(client, decoration);
+        lastWindow = window.get();
+        return window;
+    }
+
+    std::unique_ptr<KDecoration3::DecorationSettingsPrivate> settings(KDecoration3::DecorationSettings *parent) override
+    {
+        auto settings = std::make_unique<TestSettings>(parent);
+        lastSettings = settings.get();
+        return settings;
+    }
+
+    TestWindow *lastWindow = nullptr;
+    TestSettings *lastSettings = nullptr;
+};
+
+//* A decoration set up as KWin sets one up, its next state applied at once.
+struct Frame {
+    explicit Frame(KDecoration3::Style style = KDecoration3::Style::Titled)
+        : settings(std::make_shared<KDecoration3::DecorationSettings>(&bridge))
+    {
+        const QVariantMap arguments{{QStringLiteral("bridge"), QVariant::fromValue<KDecoration3::DecorationBridge *>(&bridge)},
+                                    {QStringLiteral("style"), QVariant::fromValue(style)}};
+        decoration = std::make_unique<Decoration>(nullptr, QVariantList{arguments});
+        decoration->setSettings(settings);
+        decoration->create();
+        QObject::connect(decoration.get(),
+                         &KDecoration3::Decoration::nextStateChanged,
+                         decoration.get(),
+                         [this](std::shared_ptr<KDecoration3::DecorationState> state) {
+                             decoration->apply(state->clone());
+                         });
+        initialized = decoration->init();
+    }
+
+    TestWindow &window() const
+    {
+        return *bridge.lastWindow;
+    }
+
+    TestBridge bridge;
+    std::shared_ptr<KDecoration3::DecorationSettings> settings;
+    std::unique_ptr<Decoration> decoration;
+    bool initialized = false;
+};
+}
+
+class DecorationTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        // Neither the desktop's big-qt-themerc nor its kdeglobals may reach the frame.
+        QVERIFY(m_config.isValid());
+        qputenv("XDG_CONFIG_HOME", m_config.path().toLocal8Bit());
+        qputenv("XDG_CONFIG_DIRS", m_config.path().toLocal8Bit());
+    }
+
+    void topEdgeResizesUnlessMaximizedVertically()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const qreal reach = frame.decoration->resizeOnlyBorderBottom();
+        QVERIFY(reach > 0);
+        QCOMPARE(frame.decoration->resizeOnlyBorderTop(), reach);
+
+        frame.window().setMaximized(false, true);
+        QCOMPARE(frame.decoration->resizeOnlyBorderTop(), 0.0);
+
+        frame.window().setMaximized(true, false);
+        QCOMPARE(frame.decoration->resizeOnlyBorderTop(), reach);
+    }
+
+private:
+    QTemporaryDir m_config;
+};
+
+QTEST_MAIN(DecorationTest)
+
+#include "decorationtest.moc"

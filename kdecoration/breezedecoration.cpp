@@ -201,9 +201,11 @@ void Decoration::recalculateBorders()
     m_barHeight = KDecoration3::snapToPixelGrid(std::max(BarHeight, text), scale);
     setBorders(QMarginsF(0, m_barHeight, 0, 0));
 
-    // A frame with no sides still resizes from where its sides would be.
+    // A frame with no sides still resizes from where its sides would be, and
+    // from a band above the bar.
     const qreal reach = KDecoration3::snapToPixelGrid(ResizeReach, scale);
-    setResizeOnlyBorders(QMarginsF(isLeftEdge() ? 0 : reach, 0, isRightEdge() ? 0 : reach, isBottomEdge() ? 0 : reach));
+    const qreal top = window()->isMaximizedVertically() ? 0 : reach;
+    setResizeOnlyBorders(QMarginsF(isLeftEdge() ? 0 : reach, top, isRightEdge() ? 0 : reach, isBottomEdge() ? 0 : reach));
 
     // The top corners round with the bar; the bottom ones too, since there
     // are no sides, unless the window meets the screen's edge there.
