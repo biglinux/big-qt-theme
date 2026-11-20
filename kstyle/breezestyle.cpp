@@ -5657,11 +5657,11 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         _renderer->renderFocusRect(painter, rect, Qt::transparent, outlineColor, AllSides);
     };
 
-    if (qobject_cast<const QAbstractItemView *>(widget)) {
-        // Selection already communicates the current item. Drawing the
-        // delegate focus rect as well produces a redundant outline around
-        // the label in icon/list sidebars such as qBittorrent preferences.
-        if (state & State_Selected) {
+    if (const auto view = qobject_cast<const QAbstractItemView *>(widget)) {
+        // Selection already marks the current row of a single-selection view, such as a sidebar;
+        // where several rows can be selected, the ring tells which of them is current.
+        const bool selectsSeveral = view->selectionMode() == QAbstractItemView::MultiSelection || view->selectionMode() == QAbstractItemView::ExtendedSelection;
+        if ((state & State_Selected) && !selectsSeveral) {
             return true;
         }
         QRectF focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,
