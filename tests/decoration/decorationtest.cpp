@@ -376,6 +376,27 @@ private Q_SLOTS:
         QVERIFY(frame.decoration->barShape().contains(topRight));
     }
 
+    void buttonsFollowTallerBar()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const qreal before = frame.decoration->barHeight();
+
+        QFont large;
+        large.setPixelSize(40);
+        frame.bridge.lastSettings->setFont(large);
+        const qreal bar = frame.decoration->barHeight();
+        QVERIFY2(bar > before, qPrintable(QStringLiteral("bar %1 after %2").arg(bar).arg(before)));
+        QCOMPARE(frame.decoration->borderTop(), bar);
+
+        const QList<Button *> buttons = frame.decoration->findChildren<Button *>();
+        QCOMPARE(buttons.size(), 3);
+        for (const Button *button : buttons) {
+            QCOMPARE(button->geometry().top(), 0.0);
+            QCOMPARE(button->geometry().height(), bar);
+        }
+    }
+
 private:
     QTemporaryDir m_config;
 };

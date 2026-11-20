@@ -179,6 +179,7 @@ bool Decoration::init()
     connect(c, &KDecoration3::DecoratedWindow::nextScaleChanged, this, &Decoration::recalculateBorders);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTitleBar);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTranslucency);
+    connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateButtonsGeometry);
 
     createButtons();
     return true;

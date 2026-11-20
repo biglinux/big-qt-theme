@@ -107,19 +107,26 @@ Button *Button::create(ButtonType type, KDecoration3::Decoration *decoration, QO
     return button;
 }
 
+QSizeF Button::preferredSize() const
+{
+    auto d = qobject_cast<Decoration *>(decoration());
+    if (!d) {
+        return QSizeF();
+    }
+    const bool integrated = d->internalSettings()->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
+    // An integrated button is a slot of the bar, as wide as two of its sides
+    // less a little: 36, 44 or 52 pixels for the three sizes.
+    const qreal slot = integrated ? 2 * d->internalSettings()->buttonSize() - 4 : d->buttonCircle() + 2 * CircleMargin;
+    const qreal width = type() == ButtonType::Spacer ? d->buttonCircle() / 2 : slot;
+    return QSizeF(width, d->barHeight());
+}
+
 void Button::reconfigure()
 {
     auto d = qobject_cast<Decoration *>(decoration());
     if (!d) {
         return;
     }
-    const qreal height = d->barHeight();
-    const bool integrated = d->internalSettings()->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
-    // An integrated button is a slot of the bar, as wide as two of its sides
-    // less a little: 36, 44 or 52 pixels for the three sizes.
-    const qreal slot = integrated ? 2 * d->internalSettings()->buttonSize() - 4 : d->buttonCircle() + 2 * CircleMargin;
-    const qreal width = type() == ButtonType::Spacer ? d->buttonCircle() / 2 : slot;
-    m_preferredSize = QSizeF(width, height);
     m_animation->setDuration(d->animationsDuration());
 }
 
