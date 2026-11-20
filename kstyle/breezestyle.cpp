@@ -6754,8 +6754,6 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool enabled(state & State_Enabled);
     const bool checked(state & State_On);
     const bool sunken(state & (State_On | State_Sunken));
-    const bool mouseOver(enabled && (option->state & State_MouseOver));
-    const bool hasFocus(enabled && !mouseOver && (option->state & State_HasFocus));
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
     const bool useAdwaitaDisabledOpacity = !enabled;
     if (useAdwaitaDisabledOpacity) {
@@ -6778,20 +6776,7 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     // contents
     auto contentsRect = pushButtonContentsRect(option, widget);
 
-    // color role
-    QPalette::ColorRole textRole;
-    if (flat) {
-        if (hasFocus && sunken) {
-            textRole = QPalette::WindowText;
-        } else {
-            textRole = QPalette::WindowText;
-        }
-
-    } else if (hasFocus) {
-        textRole = QPalette::ButtonText;
-    } else {
-        textRole = QPalette::ButtonText;
-    }
+    const QPalette::ColorRole textRole = flat ? QPalette::WindowText : QPalette::ButtonText;
 
     // menu arrow
     if (buttonOption->features & QStyleOptionButton::HasMenu) {
@@ -7197,27 +7182,11 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
         return false;
     }
 
-    // need to alter palette for focused buttons
     const State &state(option->state);
     const bool enabled(state & State_Enabled);
-    const bool sunken(state & (State_On | State_Sunken));
-    const bool mouseOver(enabled && (option->state & State_MouseOver));
-    const bool hasFocus(enabled && !mouseOver && (option->state & State_HasFocus));
     const bool flat(!comboBoxOption->frame);
 
-    QPalette::ColorRole textRole;
-    if (flat) {
-        if (hasFocus && sunken) {
-            textRole = QPalette::WindowText;
-        } else {
-            textRole = QPalette::WindowText;
-        }
-
-    } else if (hasFocus) {
-        textRole = QPalette::ButtonText;
-    } else {
-        textRole = QPalette::ButtonText;
-    }
+    const QPalette::ColorRole textRole = flat ? QPalette::WindowText : QPalette::ButtonText;
 
     QPalette labelPalette(option->palette);
     if (!enabled) {
