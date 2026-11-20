@@ -11,6 +11,9 @@ set_target_properties(bigplatformtheme${QT_MAJOR_VERSION} PROPERTIES OUTPUT_NAME
 target_link_libraries(bigplatformtheme${QT_MAJOR_VERSION} PRIVATE
     Qt${QT_MAJOR_VERSION}::Gui
     Qt${QT_MAJOR_VERSION}::GuiPrivate
+    Qt${QT_MAJOR_VERSION}::DBus
+    # QApplication::setStyle, when the desktop's widget style changes.
+    Qt${QT_MAJOR_VERSION}::Widgets
     KF${QT_MAJOR_VERSION}::ConfigCore
     KF${QT_MAJOR_VERSION}::IconThemes
 )

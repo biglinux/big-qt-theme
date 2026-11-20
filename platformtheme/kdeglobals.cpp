@@ -9,10 +9,12 @@
 #include <KColorScheme>
 #include <KConfigGroup>
 
-#include <QCoreApplication>
+#include <QApplication>
+#include <QDBusConnection>
 #include <QSize>
 
 #include <qpa/qplatformdialoghelper.h>
+#include <qpa/qwindowsysteminterface.h>
 
 namespace Big
 {
@@ -80,6 +82,62 @@ KdeGlobals::KdeGlobals()
     , m_look(readLook())
 {
     QCoreApplication::setAttribute(Qt::AA_DontShowIconsInMenus, !m_look.showIconsInMenus);
+    // Queued, so the bus is reached after the application is built.
+    QMetaObject::invokeMethod(this, "followSessionBus", Qt::QueuedConnection);
+}
+
+void KdeGlobals::followSessionBus()
+{
+    // Any program on the bus may send these signals. Nothing they carry is
+    // used: the first only has the files read again.
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    bus.connect(QString(), QStringLiteral("/KGlobalSettings"), QStringLiteral("org.kde.KGlobalSettings"), QStringLiteral("notifyChange"), this, SLOT(reload()));
+    // KIconLoader loads the icon set again on this one, and nothing repaints
+    // with it unless a restyle follows.
+    bus.connect(QString(), QStringLiteral("/KIconLoader"), QStringLiteral("org.kde.KIconLoader"), QStringLiteral("iconChanged"), this, SLOT(queueRestyle()));
+}
+
+void KdeGlobals::reload()
+{
+    m_config->reparseConfiguration();
+    Look look = readLook();
+    // One change is announced several times over, once per kind of setting.
+    if (look == m_look) {
+        return;
+    }
+    const QString previousStyle = widgetStyle();
+    m_look = std::move(look);
+    m_fonts = {};
+    QCoreApplication::setAttribute(Qt::AA_DontShowIconsInMenus, !m_look.showIconsInMenus);
+
+    // A style the program chose for itself stays until the desktop's changes,
+    // and one QT_STYLE_OVERRIDE names stays whatever the desktop's is.
+    if (widgetStyle() != previousStyle && qobject_cast<QApplication *>(QCoreApplication::instance()) && qEnvironmentVariableIsEmpty("QT_STYLE_OVERRIDE")) {
+        QApplication::setStyle(widgetStyle());
+    }
+
+    queueRestyle();
+}
+
+void KdeGlobals::queueRestyle()
+{
+    // Queued behind the signals already delivered, KIconLoader's among them,
+    // so one apply of BigStyle restyles the program once.
+    if (!m_restyleQueued) {
+        m_restyleQueued = true;
+        QMetaObject::invokeMethod(this, "restyle", Qt::QueuedConnection);
+    }
+}
+
+void KdeGlobals::restyle()
+{
+    m_restyleQueued = false;
+    // Qt takes the palette, fonts, icon theme and hints from the theme anew.
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    QWindowSystemInterface::handleThemeChange(nullptr);
+#else
+    QWindowSystemInterface::handleThemeChange();
+#endif
 }
 
 const QFont *KdeGlobals::font(QPlatformTheme::Font type)

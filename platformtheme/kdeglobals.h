@@ -10,6 +10,7 @@
 
 #include <QFont>
 #include <QHash>
+#include <QObject>
 #include <QPalette>
 #include <QStringList>
 #include <QVariant>
@@ -23,9 +24,13 @@ namespace Big
 {
 //* What kdeglobals says about the look of a program: the colour scheme as a
 //* palette, the fonts and the hints Qt asks its platform theme for. BigStyle
-//* and Plasma's settings write that file.
-class KdeGlobals
+//* and Plasma's settings write that file and announce it with
+//* org.kde.KGlobalSettings.notifyChange, on which this reads it again and has
+//* Qt restyle the program when something in it differs.
+class KdeGlobals : public QObject
 {
+    Q_OBJECT
+
 public:
     KdeGlobals();
 
@@ -41,6 +46,12 @@ public:
     {
         return m_look.hints.value(hint);
     }
+
+private Q_SLOTS:
+    void followSessionBus();
+    void reload();
+    void queueRestyle();
+    void restyle();
 
 private:
     enum FontRole {
@@ -60,15 +71,25 @@ private:
         bool showIconsInMenus = true;
         //* as kdeglobals holds them, one per FontRole and empty where it names none
         std::array<QString, FontRoleCount> fontDescriptions;
+
+        bool operator==(const Look &other) const
+        {
+            return palette == other.palette && hints == other.hints && showIconsInMenus == other.showIconsInMenus && fontDescriptions == other.fontDescriptions;
+        }
     };
 
     Look readLook() const;
+    QString widgetStyle() const
+    {
+        return hint(QPlatformTheme::StyleNames).toStringList().constFirst();
+    }
 
     KSharedConfig::Ptr m_config;
     Look m_look;
     //* Built on first use: a QFont made while Qt builds the theme asks the
     //* application for its default font, which Qt has yet to take from here.
     std::array<std::optional<QFont>, FontRoleCount> m_fonts;
+    bool m_restyleQueued = false;
 };
 
 }

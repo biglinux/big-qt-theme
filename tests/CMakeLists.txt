@@ -107,6 +107,8 @@ set_target_properties(platform-theme-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "
 
 add_style_contract_test(platform-theme-look adwaita test_platform_theme_look.py --platform-theme big)
 
+add_style_contract_test(platform-theme-reload adwaita test_platform_theme_reload.py --platform-theme big)
+
 # Qt names themes after the desktop only on Wayland and X11, hence a compositor.
 find_program(WESTON_EXECUTABLE weston)
 if(WESTON_EXECUTABLE)
