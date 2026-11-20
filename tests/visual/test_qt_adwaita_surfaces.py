@@ -273,7 +273,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         self.assertEqual(outer_color, popover_color)
         self.assertNotEqual(selected_color, popover_color)
 
-    def test_menu_selection_uses_neutral_rounded_adwaita_state(self) -> None:
+    def test_menu_selection_is_neutral_rounded(self) -> None:
         menu = QMenu()
         selected_action = menu.addAction("Selected")
         menu.setActiveAction(selected_action)
@@ -365,7 +365,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         else:
             self.assertEqual(rounded_rectangle.pixelColor(5, 1), QColor("#ffffff"))
 
-    def test_adwaita_tab_padding_and_close_button_contract(self) -> None:
+    def test_tab_padding_and_close_button(self) -> None:
         style = self.application.style()
         tab_option = QStyleOptionTab()
         tab_option.rect = QRect(10, 7, 120, 36)
@@ -392,7 +392,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         text_width = tab_bar.fontMetrics().horizontalAdvance(tab_text)
         self.assertGreaterEqual(tab_width - text_width, horizontal_padding)
 
-    def test_a_field_is_a_well_under_depth(self) -> None:
+    def test_field_is_well_under_depth(self) -> None:
         field = QLineEdit()
         field.resize(200, 34)
         field.ensurePolished()
@@ -534,7 +534,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             (selected, selected_hover, selected_pressed, hover),
         )
 
-    def test_side_panel_current_row_wears_the_accent(self) -> None:
+    def test_current_side_panel_row_accented(self) -> None:
         """BigStyle's tint over the pane, and an accent bar on the leading edge."""
         if not self.current_tint:
             return

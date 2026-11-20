@@ -44,7 +44,7 @@ class WindowOpacityTest(unittest.TestCase):
         # Without blur a translucent window keeps its alpha channel, painted opaque.
         cls.see_through = cls.translucent and os.environ["EXPECTED_BLUR"] == "1"
 
-    def test_windows_take_an_alpha_channel_before_creation(self) -> None:
+    def test_windows_get_alpha_before_creation(self) -> None:
         for window in (QMainWindow(), QDialog()):
             window.ensurePolished()
             translucent = window.testAttribute(
@@ -128,7 +128,7 @@ class WindowOpacityTest(unittest.TestCase):
         expected = QColor(200, 210, 230, 204 if self.see_through else 255)
         self.assertEqual(fill.alpha(), expected.alpha())
 
-    def test_places_section_titles_read_on_any_desktop(self) -> None:
+    def test_places_titles_read_on_any_desktop(self) -> None:
         window = QMainWindow()
         side_panel = KFilePlacesView()
         window.setCentralWidget(side_panel)

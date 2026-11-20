@@ -370,7 +370,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         default = self.render_button(default=True, flat=True)
         self.assertLess(image_distance(neutral, default), 4)
 
-    def test_default_button_label_takes_the_accent_label(self) -> None:
+    def test_default_label_takes_accent_label(self) -> None:
         default = self.render_button(default=True, text="Enter")
         # The label is drawn in the accent's own text colour, never the window's.
         interior = [

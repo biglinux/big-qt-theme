@@ -189,7 +189,7 @@ class AdwaitaFrameTest(unittest.TestCase):
                 )
                 self.assertGreaterEqual(major_length, 170)
 
-    def test_adwaita_dock_resize_handle_is_visually_seamless(self) -> None:
+    def test_dock_resize_handle_is_seamless(self) -> None:
         style = self.application.style()
 
         def render_control(widget: QWidget, is_dock_handle: bool) -> QImage:
