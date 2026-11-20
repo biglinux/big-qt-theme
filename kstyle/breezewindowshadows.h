@@ -106,10 +106,11 @@ public:
     //* return device pixel ratio for the window containing the widget
     static qreal devicePixelRatio(QWidget *);
 
-    std::shared_ptr<Renderer> renderer()
-    {
-        return _renderer;
-    }
+    //* how far past the window a shadow of these params reaches, in their pixels
+    static QMargins shadowExtent(const CompositeShadowParams &);
+
+    //* the shadow margins for the given widget, in the pixels of its shadow tiles
+    QMargins shadowMargins(QWidget *) const;
 
 protected Q_SLOTS:
 
@@ -146,9 +147,6 @@ protected:
 
     //* uninstalls shadow on given widget in a platform independent way
     void uninstallShadows(QWidget *);
-
-    //* gets the shadow margins for the given widget
-    QMargins shadowMargins(QWidget *) const;
 
 private:
     //* renderer

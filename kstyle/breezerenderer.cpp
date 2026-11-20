@@ -8,6 +8,7 @@
 #include "breezerenderer.h"
 
 #include "breeze.h"
+#include "breeze_logging.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
 
@@ -80,6 +81,11 @@ QString Renderer::contrastSchemePath() const
     if (!AdwaitaMetrics::highContrast() || name.isEmpty()) {
         return QString();
     }
+    // A name that is not a bare file name would reach outside color-schemes.
+    if (name.contains(QLatin1Char('/')) || QFileInfo(name).fileName() != name) {
+        qCWarning(BIG_QT_THEME) << "HighContrastColorScheme is not a file name, ignored:" << name;
+        return QString();
+    }
     return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/%1.colors").arg(name));
 }
 
@@ -132,13 +138,6 @@ void Renderer::loadConfig()
 
     Metrics::Frame_FrameRadius = AdwaitaMetrics::frameRadius();
     Metrics::CheckBox_Radius = AdwaitaMetrics::checkBoxRadius();
-}
-
-QColor transparentize(const QColor &color, qreal amount)
-{
-    auto clone = color;
-    clone.setAlphaF(amount);
-    return clone;
 }
 
 //____________________________________________________________________
@@ -1693,7 +1692,9 @@ void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, co
 
     // content
     if (fg.isValid()) {
-        painter->setPen(QPen(transparentize(fg, frameIntensityBias()), PenWidth::Frame));
+        QColor outline(fg);
+        outline.setAlphaF(frameIntensityBias());
+        painter->setPen(QPen(outline, PenWidth::Frame));
         painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
         painter->drawRoundedRect(baseRect, radius, radius);
     }

@@ -6,16 +6,11 @@
 
 #include "breezemdiwindowshadow.h"
 
-#include "breezeboxshadowrenderer.h"
-#include "breezemetrics.h"
-#include "breezerenderer.h"
-#include "breezesettings.h"
 #include "breezewindowshadows.h"
 
 #include <QMdiArea>
 #include <QMdiSubWindow>
 #include <QPainter>
-#include <QTextStream>
 
 namespace Big
 {
@@ -38,31 +33,15 @@ void MdiWindowShadow::updateGeometry()
         return;
     }
 
-    // metrics
-    const CompositeShadowParams params = WindowShadows::lookupShadowParams(_windowShadows->renderer()->decorationConfig()->shadowSize(true));
-    if (params.isNone()) {
+    // The tiles are drawn at their pixel size, so the margins are taken in the same pixels.
+    const QMargins margins = _windowShadows->shadowMargins(_widget);
+    if (margins.isNull()) {
         return;
     }
 
-    const QSize boxSize =
-        BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
-
-    const QSize shadowSize = BoxShadowRenderer::calculateMinimumShadowTextureSize(boxSize, params.shadow1.radius, params.shadow1.offset)
-                                 .expandedTo(BoxShadowRenderer::calculateMinimumShadowTextureSize(boxSize, params.shadow2.radius, params.shadow2.offset));
-
-    const QRect shadowRect(QPoint(0, 0), shadowSize);
-
-    QRect boxRect(QPoint(0, 0), boxSize);
-    boxRect.moveCenter(shadowRect.center());
-
-    const int topSize(boxRect.top() - shadowRect.top() - Metrics::Shadow_Overlap - params.offset.y());
-    const int bottomSize(shadowRect.bottom() - boxRect.bottom() - Metrics::Shadow_Overlap + params.offset.y());
-    const int leftSize(boxRect.left() - shadowRect.left() - Metrics::Shadow_Overlap - params.offset.x());
-    const int rightSize(shadowRect.right() - boxRect.right() - Metrics::Shadow_Overlap + params.offset.x());
-
     // get tileSet rect
     auto hole = _widget->frameGeometry();
-    _shadowTilesRect = hole.adjusted(-leftSize, -topSize, rightSize, bottomSize);
+    _shadowTilesRect = hole + margins;
 
     // get parent MDI area's viewport
     auto parent(parentWidget());

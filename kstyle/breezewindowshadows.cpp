@@ -218,17 +218,11 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
 
     const QRect outerRect(QPoint(0, 0), shadowTexture.size());
 
-    QRect boxRect(QPoint(0, 0), boxSize);
-    boxRect.moveCenter(outerRect.center());
-
     // Mask out inner rect.
     QPainter painter(&shadowTexture);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    const QMargins margins = QMargins(boxRect.left() - outerRect.left() - Metrics::Shadow_Overlap - params.offset.x(),
-                                      boxRect.top() - outerRect.top() - Metrics::Shadow_Overlap - params.offset.y(),
-                                      outerRect.right() - boxRect.right() - Metrics::Shadow_Overlap + params.offset.x(),
-                                      outerRect.bottom() - boxRect.bottom() - Metrics::Shadow_Overlap + params.offset.y());
+    const QMargins margins = shadowExtent(params);
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(Qt::black);
@@ -405,15 +399,8 @@ void WindowShadows::installShadows(QWidget *widget)
 }
 
 //_______________________________________________________
-QMargins WindowShadows::shadowMargins(QWidget *widget) const
+QMargins WindowShadows::shadowExtent(const CompositeShadowParams &params)
 {
-    CompositeShadowParams params = lookupShadowParams(_renderer->decorationConfig()->shadowSize(true));
-    if (params.isNone()) {
-        return QMargins();
-    }
-    qreal dpr = devicePixelRatio(widget);
-    params *= dpr;
-
     const QSize boxSize =
         BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
 
@@ -425,10 +412,21 @@ QMargins WindowShadows::shadowMargins(QWidget *widget) const
     QRect boxRect(QPoint(0, 0), boxSize);
     boxRect.moveCenter(shadowRect.center());
 
-    QMargins margins(boxRect.left() - shadowRect.left() - Metrics::Shadow_Overlap - params.offset.x(),
-                     boxRect.top() - shadowRect.top() - Metrics::Shadow_Overlap - params.offset.y(),
-                     shadowRect.right() - boxRect.right() - Metrics::Shadow_Overlap + params.offset.x(),
-                     shadowRect.bottom() - boxRect.bottom() - Metrics::Shadow_Overlap + params.offset.y());
+    return QMargins(boxRect.left() - shadowRect.left() - Metrics::Shadow_Overlap - params.offset.x(),
+                    boxRect.top() - shadowRect.top() - Metrics::Shadow_Overlap - params.offset.y(),
+                    shadowRect.right() - boxRect.right() - Metrics::Shadow_Overlap + params.offset.x(),
+                    shadowRect.bottom() - boxRect.bottom() - Metrics::Shadow_Overlap + params.offset.y());
+}
+
+//_______________________________________________________
+QMargins WindowShadows::shadowMargins(QWidget *widget) const
+{
+    CompositeShadowParams params = lookupShadowParams(_renderer->decorationConfig()->shadowSize(true));
+    if (params.isNone()) {
+        return QMargins();
+    }
+    params *= devicePixelRatio(widget);
+    QMargins margins = shadowExtent(params);
 
     if (widget->inherits("QBalloonTip")) {
         // Balloon tip needs special margins to deal with the arrow.

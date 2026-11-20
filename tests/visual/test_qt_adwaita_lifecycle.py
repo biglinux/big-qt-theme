@@ -1,14 +1,35 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Verify that Adwaita polish mutations are owned and fully reversible."""
+"""Verify what polish, unpolish and a settings reload leave behind."""
 
 from __future__ import annotations
 
+import os
 import unittest
+from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QMargins, Qt
-from PyQt6.QtGui import QAction, QColor, QFocusEvent, QPalette
+from PyQt6.QtCore import (
+    Q_ARG,
+    QEvent,
+    QMargins,
+    QMetaObject,
+    QPointF,
+    QRect,
+    Qt,
+    QVariant,
+)
+from PyQt6.QtDBus import QDBusVariant
+from PyQt6.QtGui import (
+    QAction,
+    QColor,
+    QFocusEvent,
+    QHoverEvent,
+    QImage,
+    QPainter,
+    QPalette,
+)
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QCalendarWidget,
@@ -16,14 +37,78 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QGraphicsOpacityEffect,
     QLineEdit,
+    QMainWindow,
     QSpinBox,
+    QSplitter,
+    QStyle,
+    QStyleOptionToolButton,
     QToolButton,
     QWidget,
 )
 
+STYLE_CONFIG = Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc"
+STOCK_STYLE_CONFIG = STYLE_CONFIG.read_text(encoding="utf-8")
+
+# Without an address libdbus falls back to $XDG_RUNTIME_DIR/bus, where the
+# desktop's portal would answer the style's contrast query.
+os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={STYLE_CONFIG.parent / 'no-bus'}"
+
+
+def reload_style_settings(application: QApplication, settings: str = "") -> None:
+    """Load the runner's settings with these [Style] keys added."""
+    STYLE_CONFIG.write_text(
+        STOCK_STYLE_CONFIG.replace("[Style]\n", f"[Style]\n{settings}", 1),
+        encoding="utf-8",
+    )
+    QMetaObject.invokeMethod(application.style(), "configurationChanged")
+    application.processEvents()
+
+
+def set_portal_contrast(application: QApplication, *, high: bool) -> None:
+    QMetaObject.invokeMethod(
+        application.style(),
+        "portalSettingChanged",
+        Qt.ConnectionType.DirectConnection,
+        Q_ARG(str, "org.freedesktop.appearance"),
+        Q_ARG(str, "contrast"),
+        Q_ARG(QDBusVariant, QDBusVariant(QVariant(1 if high else 0))),
+    )
+    application.processEvents()
+
+
+def splitter_proxies(window: QWidget) -> list[QWidget]:
+    return [
+        child
+        for child in window.findChildren(QWidget)
+        if child.metaObject().className() == "Big::SplitterProxy"
+    ]
+
 
 def palette_color(palette: QPalette, role: QPalette.ColorRole) -> QColor:
     return palette.color(QPalette.ColorGroup.Active, role)
+
+
+def menu_arrow_image(button: QToolButton, *, hovered: bool) -> QImage:
+    """Draw the menu arrow of a flat split tool button, the arrow hovered or not."""
+    option = QStyleOptionToolButton()
+    option.initFrom(button)
+    option.rect = QRect(0, 0, 16, 16)
+    option.features = (
+        QStyleOptionToolButton.ToolButtonFeature.HasMenu
+        | QStyleOptionToolButton.ToolButtonFeature.MenuButtonPopup
+    )
+    option.state = QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_AutoRaise
+    if hovered:
+        option.state |= QStyle.StateFlag.State_MouseOver
+        option.activeSubControls = QStyle.SubControl.SC_ToolButtonMenu
+    image = QImage(16, 16, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor("#ffffff"))
+    painter = QPainter(image)
+    button.style().drawPrimitive(
+        QStyle.PrimitiveElement.PE_IndicatorArrowDown, option, painter, button
+    )
+    painter.end()
+    return image
 
 
 class AdwaitaLifecycleTest(unittest.TestCase):
@@ -141,6 +226,77 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.assertIs(checkbox.property("_bigAdwaitaButtonVisualFocus"), True)
         checkbox.style().unpolish(checkbox)
         self.assertIsNone(checkbox.property("_bigAdwaitaButtonVisualFocus"))
+
+    def test_unpolish_forgets_menu_arrow_hover(self) -> None:
+        fresh = QToolButton()
+        fresh.ensurePolished()
+        expected = menu_arrow_image(fresh, hovered=False)
+
+        button = QToolButton()
+        button.ensurePolished()
+        menu_arrow_image(button, hovered=False)
+        menu_arrow_image(button, hovered=True)
+        # Long enough for the hover fade to finish at the default duration.
+        QTest.qWait(600)
+        button.style().unpolish(button)
+        button.style().polish(button)
+
+        self.assertTrue(
+            menu_arrow_image(button, hovered=False) == expected,
+            "a re-polished tool button draws its menu arrow with the old hover",
+        )
+
+    def test_splitter_proxy_waits_until_enabled(self) -> None:
+        window = QMainWindow()
+        splitter = QSplitter()
+        splitter.addWidget(QWidget())
+        splitter.addWidget(QWidget())
+        window.setCentralWidget(splitter)
+        window.show()
+        self.addCleanup(window.close)
+        self.assertEqual(splitter_proxies(window), [])
+
+        self.addCleanup(reload_style_settings, self.application)
+        reload_style_settings(self.application, "SplitterProxyEnabled=true\n")
+        hover = QHoverEvent(
+            QEvent.Type.HoverEnter, QPointF(1, 1), QPointF(1, 1), QPointF(-1, -1)
+        )
+        self.application.sendEvent(splitter.handle(1), hover)
+        self.assertEqual(len(splitter_proxies(window)), 1)
+
+    def test_contrast_scheme_stays_in_color_schemes(self) -> None:
+        data_home = Path(os.environ["XDG_DATA_HOME"])
+        schemes = data_home / "color-schemes"
+        schemes.mkdir(parents=True, exist_ok=True)
+        for path, window in (
+            (schemes / "My Scheme.v2.colors", "1,2,3"),
+            (schemes / "BreezeHighContrast.colors", "4,5,6"),
+            (data_home / "Escape.colors", "7,8,9"),
+        ):
+            path.write_text(
+                f"[Colors:Window]\nBackgroundNormal={window}\n", encoding="utf-8"
+            )
+        stock = palette_color(self.application.palette(), QPalette.ColorRole.Window)
+        self.addCleanup(set_portal_contrast, self.application, high=False)
+        self.addCleanup(reload_style_settings, self.application)
+        set_portal_contrast(self.application, high=True)
+
+        cases = {
+            "My Scheme.v2": QColor(1, 2, 3),
+            "BreezeHighContrast": QColor(4, 5, 6),
+            "../Escape": stock,
+            "../color-schemes/My Scheme.v2": stock,
+            str(data_home / "Escape"): stock,
+        }
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                reload_style_settings(
+                    self.application, f"HighContrastColorScheme={name}\n"
+                )
+                window = palette_color(
+                    self.application.palette(), QPalette.ColorRole.Window
+                )
+                self.assertEqual(window.name(), expected.name())
 
 
 if __name__ == "__main__":
