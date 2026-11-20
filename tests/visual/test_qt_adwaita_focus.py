@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from style_under_test import big_application
 
 BUTTON_VISUAL_FOCUS = "_bigAdwaitaButtonVisualFocus"
 
@@ -76,9 +77,7 @@ class AdwaitaFocusTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
+        cls.application = big_application()
 
     def item_focus_option(
         self, view: QListWidget, *, selected: bool

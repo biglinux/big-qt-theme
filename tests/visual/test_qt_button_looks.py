@@ -10,7 +10,6 @@ import unittest
 
 from PyQt6.QtGui import QAction, QColor, QPalette
 from PyQt6.QtWidgets import (
-    QApplication,
     QComboBox,
     QHBoxLayout,
     QPushButton,
@@ -18,6 +17,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from style_under_test import big_application
 
 WINDOW = (224, 229, 236)
 BUTTON = (227, 233, 246)
@@ -40,10 +40,14 @@ def lightness(color: tuple[int, int, int]) -> float:
 class ButtonLooksTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.look = os.environ["EXPECTED_BUTTONS"]
         palette = QPalette()
-        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive, QPalette.ColorGroup.Disabled):
+        for group in (
+            QPalette.ColorGroup.Active,
+            QPalette.ColorGroup.Inactive,
+            QPalette.ColorGroup.Disabled,
+        ):
             for role, rgb in (
                 (QPalette.ColorRole.Window, WINDOW),
                 (QPalette.ColorRole.WindowText, TEXT),
@@ -120,23 +124,34 @@ class ButtonLooksTest(unittest.TestCase):
         self.require("tonal")
         self.assertEqual(self.face_pixel(self.checked), HIGHLIGHT)
         geometry = self.checked.geometry()
-        label = [self.pixel(x, geometry.center().y()) for x in range(geometry.center().x() - 12, geometry.center().x() + 12)]
+        label = [
+            self.pixel(x, geometry.center().y())
+            for x in range(geometry.center().x() - 12, geometry.center().x() + 12)
+        ]
         self.assertGreater(max(lightness(color) for color in label), 230)
 
     def test_tonal_toolbar_toggle_is_highlight(self) -> None:
         self.require("tonal")
-        toggle = self.tool_button(self.toggle_action).geometry().translated(self.toolbar.pos())
+        toggle = (
+            self.tool_button(self.toggle_action)
+            .geometry()
+            .translated(self.toolbar.pos())
+        )
         self.assertEqual(self.pixel(toggle.left() + 3, toggle.center().y()), HIGHLIGHT)
 
     def test_tonal_toolbar_button_is_faced(self) -> None:
         self.require("tonal")
-        rest = self.tool_button(self.rest_action).geometry().translated(self.toolbar.pos())
+        rest = (
+            self.tool_button(self.rest_action).geometry().translated(self.toolbar.pos())
+        )
         self.assertEqual(self.pixel(rest.left() + 3, rest.center().y()), BUTTON)
 
     def test_tonal_takes_raised_room(self) -> None:
         self.require("tonal")
         self.assertEqual(self.button.height(), DEPTH_BUTTON_HEIGHT)
-        self.assertEqual(self.tool_button(self.rest_action).height(), DEPTH_BUTTON_HEIGHT)
+        self.assertEqual(
+            self.tool_button(self.rest_action).height(), DEPTH_BUTTON_HEIGHT
+        )
         geometry = self.button.geometry()
         x = geometry.center().x()
         # The face keeps a raised one's margins: two pixels above, five below.
@@ -165,7 +180,9 @@ class ButtonLooksTest(unittest.TestCase):
 
     def test_moulded_toolbar_button_is_moulded(self) -> None:
         self.require("moulded")
-        rest = self.tool_button(self.rest_action).geometry().translated(self.toolbar.pos())
+        rest = (
+            self.tool_button(self.rest_action).geometry().translated(self.toolbar.pos())
+        )
         x = rest.center().x()
         plane = self.pixel(rest.left() - 2, rest.center().y())
         above = self.pixel(x, rest.top() + TOOLBAR_MOULD_REACH - 2)

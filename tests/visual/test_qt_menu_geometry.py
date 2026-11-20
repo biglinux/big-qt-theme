@@ -10,13 +10,13 @@ import unittest
 from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtGui import QColor, QFontMetrics, QPalette
 from PyQt6.QtWidgets import (
-    QApplication,
     QLineEdit,
     QMenu,
     QStyle,
     QStyleOptionMenuItem,
     QWidget,
 )
+from style_under_test import big_application
 
 
 class MenuGeometryTest(unittest.TestCase):
@@ -24,7 +24,7 @@ class MenuGeometryTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
 
     def test_shortcut_column_keeps_item_width(
         self,
@@ -32,7 +32,6 @@ class MenuGeometryTest(unittest.TestCase):
         menu = QMenu()
         menu.ensurePolished()
         style = menu.style()
-        self.assertEqual(style.objectName().lower(), "big")
         self.assertEqual(
             style.pixelMetric(QStyle.PixelMetric.PM_MenuHMargin, None, menu),
             6,
