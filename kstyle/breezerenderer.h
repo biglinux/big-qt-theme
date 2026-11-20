@@ -196,6 +196,9 @@ public:
     //* focus line
     void renderFocusLine(QPainter *, const QRectF &, const QColor &) const;
 
+    //* the ring keyboard focus draws just inside a control's rect, at the given opacity
+    void renderFocusRing(QPainter *, const QRectF &, const QPalette &, qreal opacity, qreal radius) const;
+
     //* generic frame
     void renderFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline = QColor(), qreal radius = -1) const;
 

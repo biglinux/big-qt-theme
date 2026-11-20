@@ -354,22 +354,6 @@ QFont groupBoxTitleFont(const QStyleOptionGroupBox *option, const QWidget *widge
     return font;
 }
 
-void drawCheckButtonFocusOutline(QPainter *painter, const Big::Renderer *renderer, const QRectF &rect, const QPalette &palette, qreal opacity)
-{
-    if (opacity <= 0) {
-        return;
-    }
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setBrush(Qt::NoBrush);
-    const auto outline = renderer->alphaColor(renderer->focusColor(palette), opacity);
-    painter->setPen(QPen(outline, Big::AdwaitaMetrics::FocusOutlineWidth));
-    const QRectF focusRect = renderer->strokedRect(rect, Big::AdwaitaMetrics::FocusOutlineWidth);
-    const qreal radius = Big::AdwaitaMetrics::checkBoxRadius() + 3;
-    painter->drawRoundedRect(focusRect, radius, radius);
-    painter->restore();
-}
-
 int calendarDayColumn(const QCalendarWidget *calendar, const QStyleOptionViewItem *option)
 {
     if (!calendar || !option) {
@@ -3596,16 +3580,7 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
                 painter.drawRoundedRect(frameRect, AdwaitaMetrics::cardRadius(), AdwaitaMetrics::cardRadius());
                 painter.restore();
             }
-            if (focusOpacity > 0) {
-                painter.save();
-                painter.setRenderHint(QPainter::Antialiasing, true);
-                painter.setBrush(Qt::NoBrush);
-                const auto outline = _renderer->alphaColor(_renderer->focusColor(paintPalette), focusOpacity);
-                painter.setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
-                const QRectF focusRect = _renderer->strokedRect(QRectF(option.rect), AdwaitaMetrics::FocusOutlineWidth);
-                painter.drawRoundedRect(focusRect, AdwaitaMetrics::cardRadius(), AdwaitaMetrics::cardRadius());
-                painter.restore();
-            }
+            _renderer->renderFocusRing(&painter, option.rect, paintPalette, focusOpacity, AdwaitaMetrics::cardRadius());
         } else {
             drawControl(QStyle::CE_PushButton, &option, &painter, button);
         }
@@ -5687,18 +5662,11 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         if ((state & State_Selected) && !selectsSeveral) {
             return true;
         }
-        QRectF focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,
-                                                 AdwaitaMetrics::SelectionVerticalInset,
-                                                 -AdwaitaMetrics::SelectionHorizontalInset,
-                                                 -AdwaitaMetrics::SelectionVerticalInset);
-        const auto outline = _renderer->alphaColor(_renderer->focusColor(option->palette), 1.0);
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        painter->setBrush(Qt::NoBrush);
-        painter->setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
-        focusRect = _renderer->strokedRect(focusRect, AdwaitaMetrics::FocusOutlineWidth);
-        painter->drawRoundedRect(focusRect, AdwaitaMetrics::selectionRadius(), AdwaitaMetrics::selectionRadius());
-        painter->restore();
+        const QRect focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,
+                                                      AdwaitaMetrics::SelectionVerticalInset,
+                                                      -AdwaitaMetrics::SelectionHorizontalInset,
+                                                      -AdwaitaMetrics::SelectionVerticalInset);
+        _renderer->renderFocusRing(painter, focusRect, option->palette, 1.0, AdwaitaMetrics::selectionRadius());
         return true;
     }
 
@@ -7212,7 +7180,7 @@ bool Style::drawCheckBoxLabelControl(const QStyleOption *option, QPainter *paint
     const qreal animatedFocusOpacity = _animations->widgetStateEngine().visualFocusOpacity(styleObject);
     const qreal focusOpacity = animatedFocusOpacity == AnimationData::OpacityInvalid ? (visualFocus ? 1.0 : 0.0) : animatedFocusOpacity;
     if (widget) {
-        BigPrivate::drawCheckButtonFocusOutline(painter, _renderer.get(), widget->rect(), palette, focusOpacity);
+        _renderer->renderFocusRing(painter, widget->rect(), palette, focusOpacity, AdwaitaMetrics::checkBoxRadius() + 3);
     }
     return true;
 }
@@ -8578,16 +8546,7 @@ bool Style::drawToolBoxTabShapeControl(const QStyleOption *option, QPainter *pai
     }
     const qreal focusAnimation = animationTarget ? _animations->widgetStateEngine().visualFocusOpacity(animationTarget) : AnimationData::OpacityInvalid;
     const qreal focusProgress = focusAnimation == AnimationData::OpacityInvalid ? (visualFocus ? 1.0 : 0.0) : focusAnimation;
-    if (focusProgress > 0) {
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        const auto outline = _renderer->alphaColor(_renderer->focusColor(palette), focusProgress);
-        painter->setBrush(Qt::NoBrush);
-        painter->setPen(QPen(outline, AdwaitaMetrics::FocusOutlineWidth));
-        const auto focusRect = _renderer->strokedRect(rect, AdwaitaMetrics::FocusOutlineWidth);
-        painter->drawRoundedRect(focusRect, AdwaitaMetrics::DisclosureRadius, AdwaitaMetrics::DisclosureRadius);
-        painter->restore();
-    }
+    _renderer->renderFocusRing(painter, rect, palette, focusProgress, AdwaitaMetrics::DisclosureRadius);
     return true;
 
     // update animation state
@@ -8779,7 +8738,7 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
         const qreal animatedFocusOpacity = _animations->widgetStateEngine().visualFocusOpacity(animationTarget);
         const qreal focusOpacity = animatedFocusOpacity == AnimationData::OpacityInvalid ? (visualFocus && enabled ? 1.0 : 0.0) : animatedFocusOpacity;
         const QRect focusRect = checkBoxRect.united(textRect).adjusted(-3, -3, 3, 3);
-        BigPrivate::drawCheckButtonFocusOutline(painter, _renderer.get(), focusRect, groupBoxOption->palette, focusOpacity);
+        _renderer->renderFocusRing(painter, focusRect, groupBoxOption->palette, focusOpacity, AdwaitaMetrics::checkBoxRadius() + 3);
         return true;
     }
 
@@ -9287,15 +9246,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
 
         // render
         _renderer->renderSliderHandle(painter, handleRect, background, outline, shadow, sunken);
-        if (focusOpacity > 0) {
-            painter->save();
-            painter->setRenderHint(QPainter::Antialiasing, true);
-            painter->setBrush(Qt::NoBrush);
-            const auto focusOutline = _renderer->alphaColor(_renderer->focusColor(palette), focusOpacity);
-            painter->setPen(QPen(focusOutline, AdwaitaMetrics::FocusOutlineWidth));
-            painter->drawEllipse(_renderer->strokedRect(QRectF(handleRect), AdwaitaMetrics::FocusOutlineWidth));
-            painter->restore();
-        }
+        _renderer->renderFocusRing(painter, handleRect, palette, focusOpacity, handleRect.width() / 2.0);
     }
 
     if (useAdwaitaDisabledOpacity) {
@@ -9387,15 +9338,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
 
         // render
         _renderer->renderSliderHandle(painter, handleRect, background, outline, shadow, sunken);
-        if (focusOpacity > 0) {
-            painter->save();
-            painter->setRenderHint(QPainter::Antialiasing, true);
-            painter->setBrush(Qt::NoBrush);
-            const auto focusOutline = _renderer->alphaColor(_renderer->focusColor(palette), focusOpacity);
-            painter->setPen(QPen(focusOutline, AdwaitaMetrics::FocusOutlineWidth));
-            painter->drawEllipse(_renderer->strokedRect(QRectF(handleRect), AdwaitaMetrics::FocusOutlineWidth));
-            painter->restore();
-        }
+        _renderer->renderFocusRing(painter, handleRect, palette, focusOpacity, handleRect.width() / 2.0);
     }
 
     if (useAdwaitaDisabledOpacity) {

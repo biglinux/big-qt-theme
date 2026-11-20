@@ -288,6 +288,20 @@ void Renderer::renderFocusLine(QPainter *painter, const QRectF &rect, const QCol
 }
 
 //______________________________________________________________________________
+void Renderer::renderFocusRing(QPainter *painter, const QRectF &rect, const QPalette &palette, qreal opacity, qreal radius) const
+{
+    if (opacity <= 0) {
+        return;
+    }
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(alphaColor(focusColor(palette), opacity), AdwaitaMetrics::FocusOutlineWidth));
+    painter->drawRoundedRect(strokedRect(rect, AdwaitaMetrics::FocusOutlineWidth), radius, radius);
+    painter->restore();
+}
+
+//______________________________________________________________________________
 void Renderer::renderFrameWithSides(QPainter *painter, const QRectF &rect, const QColor &color, Qt::Edges edges, const QColor &outline) const
 {
     painter->save();
