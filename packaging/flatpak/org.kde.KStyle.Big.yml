@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 BigLinux Team
+# SPDX-License-Identifier: CC0-1.0
+
+id: org.kde.KStyle.Big
+# Built against the oldest runtime the project's Qt minimum allows; README.md
+# publishes the same build under the later runtime branches.
+branch: '6.10'
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+build-extension: true
+separate-locales: false
+build-options:
+  # The runtime's org.kde.KStyle extension point mounts the extension here
+  # and links its styles/ files into /usr/share/runtime/lib/plugins/styles.
+  prefix: /usr/share/runtime/lib/plugins/Big
+modules:
+  - name: big-qt-theme
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_QT5=OFF
+      - -DBUILD_TESTING=OFF
+      - -DWITH_DECORATIONS=OFF
+      # styles/ and big-qt-theme/ directly under the prefix; the extension
+      # point adds lib/ to the library path.
+      - -DKDE_INSTALL_QTPLUGINDIR=/usr/share/runtime/lib/plugins/Big
+      - -DKDE_INSTALL_LIBDIR=lib
+    license-files:
+      - LICENSES/GPL-2.0-only.txt
+      - LICENSES/GPL-2.0-or-later.txt
+      - LICENSES/GPL-3.0-only.txt
+      - LICENSES/LicenseRef-KDE-Accepted-GPL.txt
+      - LICENSES/MIT.txt
+    sources:
+      - type: dir
+        path: ../..
+  - name: metainfo
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t ${FLATPAK_DEST}/share/metainfo/ ${FLATPAK_ID}.metainfo.xml
+    sources:
+      - type: file
+        path: org.kde.KStyle.Big.metainfo.xml

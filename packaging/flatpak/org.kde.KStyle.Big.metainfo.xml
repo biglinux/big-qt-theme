@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 BigLinux Team
+SPDX-License-Identifier: CC0-1.0
+-->
+<component type="addon">
+  <id>org.kde.KStyle.Big</id>
+  <extends>org.kde.Platform</extends>
+  <name>Big Qt style</name>
+  <summary>Qt programs drawn as libadwaita draws GTK ones</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later AND MIT AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL)</project_license>
+  <description>
+    <p>
+      The application style of the Big desktop for Qt programs installed with Flatpak:
+      Adwaita metrics and state overlays, an accent-filled default button, and the
+      relief, translucency and layout chosen in BigStyle.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/biglinux/big-qt-theme</url>
+  <developer id="br.com.biglinux">
+    <name>BigLinux Team</name>
+  </developer>
+</component>
