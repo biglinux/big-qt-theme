@@ -14,13 +14,33 @@
 #include <private/qgenericunixtheme_p.h>
 #endif
 
+#include <memory>
+
 namespace Big
 {
-//* The `big` platform theme. Qt's generic Unix theme under it supplies what no
+class KdeGlobals;
+
+//* The `big` platform theme: a Qt program gets the palette, fonts, icons and
+//* widget style kdeglobals names, as under Plasma's `kde` theme, without
+//* Plasma's libraries. Qt's generic Unix theme under it supplies what no
 //* desktop setting decides: the tray icon and menu bar over D-Bus and the icon
 //* search paths.
 class PlatformTheme : public QGenericUnixTheme
 {
+public:
+    PlatformTheme();
+    ~PlatformTheme() override;
+
+    QVariant themeHint(ThemeHint hint) const override;
+    const QPalette *palette(Palette type = SystemPalette) const override;
+    const QFont *font(Font type = SystemFont) const override;
+    QIconEngine *createIconEngine(const QString &iconName) const override;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    Qt::ColorScheme colorScheme() const override;
+#endif
+
+private:
+    const std::unique_ptr<KdeGlobals> m_kdeGlobals;
 };
 
 }

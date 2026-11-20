@@ -105,6 +105,8 @@ add_executable(platform-theme-probe platform_theme_probe.cpp)
 target_link_libraries(platform-theme-probe PRIVATE Qt6::Widgets Qt6::GuiPrivate Qt6::Test)
 set_target_properties(platform-theme-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${TEST_PLUGIN_ROOT}")
 
+add_style_contract_test(platform-theme-look adwaita test_platform_theme_look.py --platform-theme big)
+
 # Qt names themes after the desktop only on Wayland and X11, hence a compositor.
 find_program(WESTON_EXECUTABLE weston)
 if(WESTON_EXECUTABLE)
@@ -129,7 +131,7 @@ if(TARGET bigqtthemequick6)
     add_style_contract_test(quick-without-helper adwaita test_qt_quick_without_helper.py)
 endif()
 
-# The Qt 5 style, under PyQt5 when it is installed.
+# The Qt 5 style and platform theme, under PyQt5 when it is installed.
 if(TARGET bigqttheme5)
     execute_process(
         COMMAND "${Python3_EXECUTABLE}" -c "import PyQt5.QtWidgets"
@@ -147,17 +149,30 @@ if(TARGET bigqttheme5)
             DEPENDS bigqttheme5
             VERBATIM
         )
-        add_test(
-            NAME qt5-event-filter
-            COMMAND "${Python3_EXECUTABLE}"
-                "${CMAKE_CURRENT_SOURCE_DIR}/run_style_contract_test.py"
-                --mode adwaita
-                --plugin-root "${TEST_QT5_PLUGIN_ROOT}"
-                --library-root "$<TARGET_FILE_DIR:bigqtthemecommon5>"
-                --script "${CMAKE_CURRENT_SOURCE_DIR}/visual/test_qt5_event_filter.py"
+        add_custom_target(platform-theme-test-plugin5 ALL
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${TEST_QT5_PLUGIN_ROOT}/platformthemes"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "$<TARGET_FILE:bigplatformtheme5>"
+                "${TEST_QT5_PLUGIN_ROOT}/platformthemes/$<TARGET_FILE_NAME:bigplatformtheme5>"
+            DEPENDS bigplatformtheme5
+            VERBATIM
         )
-        set_tests_properties(qt5-event-filter PROPERTIES TIMEOUT 60)
+        function(add_qt5_contract_test name script)
+            add_test(
+                NAME "${name}"
+                COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/run_style_contract_test.py"
+                    --mode adwaita
+                    --plugin-root "${TEST_QT5_PLUGIN_ROOT}"
+                    --library-root "$<TARGET_FILE_DIR:bigqtthemecommon5>"
+                    --script "${CMAKE_CURRENT_SOURCE_DIR}/visual/${script}"
+                    ${ARGN}
+            )
+            set_tests_properties("${name}" PROPERTIES TIMEOUT 60)
+        endfunction()
+        add_qt5_contract_test(qt5-event-filter test_qt5_event_filter.py)
+        add_qt5_contract_test(qt5-platform-theme test_qt5_platform_theme.py --platform-theme big)
     else()
-        message(WARNING "PyQt5 is unavailable; the Qt 5 style is built but not tested")
+        message(WARNING "PyQt5 is unavailable; the Qt 5 style and platform theme are built but not tested")
     endif()
 endif()
