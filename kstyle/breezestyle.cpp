@@ -1819,6 +1819,13 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
     case PM_MenuVMargin:
         return AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactMenuVerticalMargin : AdwaitaMetrics::MenuMargin;
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
+    case PM_LineEditIconSize:
+        return AdwaitaMetrics::EntryIconSize;
+    case PM_LineEditIconMargin:
+        return AdwaitaMetrics::EntryIconMargin;
+#endif
+
     // small icon size
     case PM_SmallIconSize: {
         return ParentStyleClass::pixelMetric(metric, option, widget);

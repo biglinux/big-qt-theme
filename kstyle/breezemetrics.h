@@ -70,6 +70,10 @@ static constexpr qreal TreeExpanderOpacity = 0.70;
 static constexpr qreal TextSelectionAlpha = 0.30;
 static constexpr qreal TextSelectionInactiveAlpha = 0.10;
 static constexpr qreal CalendarOtherMonthTextAlpha = 0.30;
+// An entry's icon, and its side widget's margin: Qt's widget is 6 px wider
+// than the icon, so the icon sits at the entry's 9 px padding (_entries.scss).
+static constexpr int EntryIconSize = 16;
+static constexpr int EntryIconMargin = 6;
 static constexpr qreal EntryIconOpacity = 0.70;
 static constexpr qreal EntryIconPressedOpacity = 0.80;
 static constexpr qreal EntryFillMix = 0.10;

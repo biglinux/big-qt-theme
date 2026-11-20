@@ -8,7 +8,17 @@ from __future__ import annotations
 import unittest
 
 from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPalette
+from PyQt6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QImage,
+    QPainter,
+    QPalette,
+    QPixmap,
+)
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QFrame,
     QGroupBox,
@@ -263,6 +273,24 @@ class AdwaitaFrameTest(unittest.TestCase):
             ),
             3.0,
         )
+
+    def test_entry_icon_sits_at_entry_padding(self) -> None:
+        # libadwaita's entry: padding-left 9px, a 16px icon (_entries.scss).
+        line_edit = QLineEdit()
+        icon = QPixmap(16, 16)
+        icon.fill(Qt.GlobalColor.black)
+        line_edit.addAction(QIcon(icon), QLineEdit.ActionPosition.LeadingPosition)
+        line_edit.resize(200, 34)
+        line_edit.show()
+        self.addCleanup(line_edit.close)
+        self.assertTrue(QTest.qWaitForWindowExposed(line_edit))
+
+        image = line_edit.grab().toImage()
+        middle = line_edit.height() // 2
+        dark = [image.pixelColor(x, middle).value() < 64 for x in range(40)]
+        left = dark.index(True)
+
+        self.assertEqual((left, dark.index(False, left) - left), (9, 16))
 
     def test_entry_placeholder_legible_on_raised_surface(self) -> None:
         self.assert_placeholder_contrast(is_enabled=True)
