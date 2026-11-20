@@ -94,6 +94,11 @@ qreal Decoration::buttonIcon() const
 
 int Decoration::titleBarAlpha() const
 {
+    // High contrast promises the title over a plane of known color, which
+    // the desktop showing through would break.
+    if (SettingsProvider::self()->highContrast()) {
+        return 255;
+    }
     // A maximised window drawn opaque wears an opaque bar; one that shows the
     // desktop shows it through its bar too.
     if (isMaximized() && m_internalSettings->opaqueMaximizedTitleBars() && m_internalSettings->windowOpacity() >= 100) {
@@ -156,6 +161,10 @@ bool Decoration::init()
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, SettingsProvider::self(), &SettingsProvider::reconfigure, Qt::UniqueConnection);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
+    connect(SettingsProvider::self(), &SettingsProvider::highContrastChanged, this, [this]() {
+        updateTranslucency();
+        update();
+    });
 
     auto c = window();
     connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, [this]() {

@@ -17,6 +17,9 @@
 #include <KConfigGroup>
 #include <KPluginMetaData>
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainter>
@@ -325,7 +328,96 @@ struct Frame {
     std::unique_ptr<Decoration> decoration;
     bool initialized = false;
 };
+
+QImage paintedFrame(const Frame &frame)
+{
+    QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+    canvas.fill(Qt::transparent);
+    QPainter painter(&canvas);
+    frame.decoration->paint(&painter, canvas.rect());
+    return canvas;
 }
+
+//* The bar's painted opacity, 0 to 255, left of the title.
+int paintedBarAlpha(const Frame &frame)
+{
+    return paintedFrame(frame).pixelColor(100, 2).alpha();
+}
+
+const QString PortalService = QStringLiteral("org.freedesktop.portal.Desktop");
+const QString PortalPath = QStringLiteral("/org/freedesktop/portal/desktop");
+const QString PortalInterface = QStringLiteral("org.freedesktop.portal.Settings");
+
+//* The portal's contrast is a uint32, 1 for high contrast.
+QDBusMessage contrastChange(uint contrast)
+{
+    QDBusMessage change = QDBusMessage::createSignal(PortalPath, PortalInterface, QStringLiteral("SettingChanged"));
+    change << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("contrast") << QVariant::fromValue(QDBusVariant(contrast));
+    return change;
+}
+}
+
+//* The settings portal on a connection of its own. It holds each read until
+//* the test answers, as a portal waiting on KWin would.
+class FakePortal : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.portal.Settings")
+
+public:
+    explicit FakePortal(const QDBusConnection &connection)
+        : m_connection(connection)
+    {
+    }
+
+    bool serve()
+    {
+        return m_connection.registerObject(PortalPath, this, QDBusConnection::ExportScriptableSlots) && m_connection.registerService(PortalService);
+    }
+
+    void answer(uint contrast)
+    {
+        for (const QDBusMessage &read : std::as_const(m_pending)) {
+            m_connection.send(read.createReply(QVariant::fromValue(QDBusVariant(contrast))));
+        }
+        m_pending.clear();
+    }
+
+    void announce(uint contrast)
+    {
+        m_connection.send(contrastChange(contrast));
+    }
+
+    QStringList requests;
+
+public Q_SLOTS:
+    Q_SCRIPTABLE QDBusVariant ReadOne(const QString &group, const QString &key, const QDBusMessage &message)
+    {
+        message.setDelayedReply(true);
+        requests.append(group + QLatin1Char(' ') + key);
+        m_pending.append(message);
+        return {};
+    }
+
+private:
+    QDBusConnection m_connection;
+    QList<QDBusMessage> m_pending;
+};
+
+//* Counts the contrast changes the bus delivers, from any sender.
+class SignalWitness : public QObject
+{
+    Q_OBJECT
+
+public:
+    int heard = 0;
+
+public Q_SLOTS:
+    void hear()
+    {
+        ++heard;
+    }
+};
 
 class DecorationTest : public QObject
 {
@@ -338,6 +430,15 @@ private Q_SLOTS:
         QVERIFY(m_config.isValid());
         qputenv("XDG_CONFIG_HOME", m_config.path().toLocal8Bit());
         qputenv("XDG_CONFIG_DIRS", m_config.path().toLocal8Bit());
+
+        // A translucent bar, for high contrast to turn opaque.
+        KConfig theme(QStringLiteral("big-qt-themerc"), KConfig::SimpleConfig);
+        KConfigGroup(&theme, QStringLiteral("TitleBarOpacity")).writeEntry("TitleBarOpacityActive", 60);
+        QVERIFY(theme.sync());
+
+        // Served before the first frame reads it.
+        m_portal = std::make_unique<FakePortal>(QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("fake-portal")));
+        QVERIFY(m_portal->serve());
     }
 
     void topEdgeResizesUnlessMaximizedVertically()
@@ -426,14 +527,9 @@ private Q_SLOTS:
         QVERIFY(frame.decoration->findChildren<Button *>().isEmpty());
         QVERIFY(frame.decoration->shadow());
 
-        QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
-        canvas.fill(Qt::transparent);
-        const QImage blank = canvas.copy();
-        {
-            QPainter painter(&canvas);
-            frame.decoration->paint(&painter, canvas.rect());
-        }
-        QCOMPARE(canvas, blank);
+        QImage blank(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+        blank.fill(Qt::transparent);
+        QCOMPARE(paintedFrame(frame), blank);
 
         frame.window().setMaximized(true, true);
         QCOMPARE(frame.decoration->borders(), QMarginsF());
@@ -446,8 +542,39 @@ private Q_SLOTS:
         QVERIFY(styles.contains(QStringLiteral("titled")));
     }
 
+    void portalHighContrastDrawsOpaqueBar()
+    {
+        Frame first;
+        Frame second;
+        QVERIFY(first.initialized && second.initialized);
+        // One read for every frame, and no frame waits for its answer.
+        QTRY_COMPARE(m_portal->requests, QStringList{QStringLiteral("org.freedesktop.appearance contrast")});
+        // TitleBarOpacityActive 60 is 60 * 255 / 100.
+        QCOMPARE(paintedBarAlpha(first), 153);
+        QVERIFY(!first.decoration->blurRegion().isEmpty());
+
+        m_portal->answer(1);
+        QTRY_COMPARE(paintedBarAlpha(first), 255);
+        QCOMPARE(paintedBarAlpha(second), 255);
+        QVERIFY(first.decoration->blurRegion().isEmpty());
+
+        // Only the portal speaks for the setting.
+        SignalWitness witness;
+        auto bus = QDBusConnection::sessionBus();
+        QVERIFY(bus.connect(QString(), PortalPath, PortalInterface, QStringLiteral("SettingChanged"), &witness, SLOT(hear())));
+        QVERIFY(bus.send(contrastChange(0)));
+        QTRY_COMPARE(witness.heard, 1);
+        QCOMPARE(paintedBarAlpha(first), 255);
+
+        m_portal->announce(0);
+        QTRY_COMPARE(witness.heard, 2);
+        QCOMPARE(paintedBarAlpha(first), 153);
+        QCOMPARE(paintedBarAlpha(second), 153);
+    }
+
 private:
     QTemporaryDir m_config;
+    std::unique_ptr<FakePortal> m_portal;
 };
 
 QTEST_MAIN(DecorationTest)

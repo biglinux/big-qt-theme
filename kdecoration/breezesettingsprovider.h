@@ -12,12 +12,14 @@
 
 #include <KConfigWatcher>
 
+#include <QDBusMessage>
 #include <QObject>
 
 namespace Big
 {
 //* The settings every window's frame shares: big-qt-themerc, read again on
-//* reconfigure, and kdeglobals' animation factor, also followed as it changes.
+//* reconfigure; kdeglobals' animation factor and the settings portal's
+//* contrast, also followed as they change.
 class SettingsProvider : public QObject
 {
     Q_OBJECT
@@ -36,16 +38,34 @@ public:
         return m_animationDuration;
     }
 
+    //* whether the settings portal asks for high contrast
+    bool highContrast() const
+    {
+        return m_highContrast;
+    }
+
 public Q_SLOTS:
     void reconfigure();
+
+Q_SIGNALS:
+    void highContrastChanged();
+
+private Q_SLOTS:
+    void portalContrastChanged(const QDBusMessage &message);
 
 private:
     SettingsProvider();
     void readAnimationDuration();
+    void followPortalContrast();
+    void readPortalContrast();
+    void setHighContrast(bool on);
 
     InternalSettingsPtr m_settings;
     KConfigWatcher::Ptr m_globals;
     qreal m_animationDuration = 150;
+    //* the portal's unique bus name, the sender its signals carry
+    QString m_portal;
+    bool m_highContrast = false;
 };
 
 } // namespace Big
