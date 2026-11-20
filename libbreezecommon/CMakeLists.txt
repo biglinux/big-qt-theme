@@ -12,6 +12,11 @@ generate_export_header(bigqtthemecommon${QT_MAJOR_VERSION}
     BASE_NAME bigqtthemecommon
     EXPORT_FILE_NAME bigqtthemecommon_export.h)
 
+target_include_directories(bigqtthemecommon${QT_MAJOR_VERSION}
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_BINARY_DIR})
+
 target_link_libraries(bigqtthemecommon${QT_MAJOR_VERSION}
     PUBLIC
         Qt${QT_MAJOR_VERSION}::Gui

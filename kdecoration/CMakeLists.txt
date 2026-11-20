@@ -1,6 +1,3 @@
-include_directories(${CMAKE_SOURCE_DIR}/libbreezecommon)
-include_directories(${CMAKE_BINARY_DIR}/libbreezecommon6)
-
 set(bigqtthemedecoration_SRCS
     breezebutton.cpp
     breezedecoration.cpp
