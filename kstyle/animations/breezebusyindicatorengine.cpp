@@ -78,6 +78,32 @@ void BusyIndicatorEngine::setDuration(int value)
 }
 
 //____________________________________________________________
+void BusyIndicatorEngine::setEnabled(bool value)
+{
+    if (enabled() == value) {
+        return;
+    }
+    BaseEngine::setEnabled(value);
+    stopAnimation();
+
+    // Each bar repaints: a disabled engine leaves it still, an enabled one
+    // starts it again from that paint.
+    for (DataMap<BusyIndicatorData>::iterator iter = _data.begin(); iter != _data.end(); ++iter) {
+        iter.value().data()->setAnimated(false);
+        QObject *object = const_cast<QObject *>(static_cast<const QObject *>(iter.key()));
+#if BREEZE_HAVE_QTQUICK
+        if (auto item = qobject_cast<QQuickItem *>(object)) {
+            item->polish();
+            continue;
+        }
+#endif
+        if (auto widget = qobject_cast<QWidget *>(object)) {
+            widget->update();
+        }
+    }
+}
+
+//____________________________________________________________
 void BusyIndicatorEngine::setAnimated(const QObject *object, bool value)
 {
     DataMap<BusyIndicatorData>::Value data(BusyIndicatorEngine::data(object));
@@ -148,7 +174,15 @@ void BusyIndicatorEngine::setValue(int value)
         }
     }
 
-    if (_animation && !animated) {
+    if (!animated) {
+        stopAnimation();
+    }
+}
+
+//__________________________________________________________
+void BusyIndicatorEngine::stopAnimation()
+{
+    if (_animation) {
         _animation.data()->stop();
         _animation.data()->deleteLater();
         _animation.clear();
@@ -159,10 +193,8 @@ void BusyIndicatorEngine::setValue(int value)
 bool BusyIndicatorEngine::unregisterWidget(QObject *object)
 {
     const bool removed(_data.unregisterWidget(object));
-    if (_animation && _data.isEmpty()) {
-        _animation.data()->stop();
-        _animation.data()->deleteLater();
-        _animation.clear();
+    if (_data.isEmpty()) {
+        stopAnimation();
     }
 
     return removed;

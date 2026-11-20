@@ -49,6 +49,9 @@ public:
     //* duration
     void setDuration(int) override;
 
+    //* stop or restart every busy bar at once
+    void setEnabled(bool) override;
+
     //* set object as animated
     void setAnimated(const QObject *, bool);
 
@@ -67,6 +70,8 @@ protected:
     DataMap<BusyIndicatorData>::Value data(const QObject *);
 
 private:
+    void stopAnimation();
+
     //* map widgets to progressbar data
     DataMap<BusyIndicatorData> _data;
 

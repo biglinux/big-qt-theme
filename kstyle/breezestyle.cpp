@@ -64,6 +64,7 @@
 #include <QSplitterHandle>
 #include <QStackedLayout>
 #include <QStackedWidget>
+#include <QStyleHints>
 #include <QTabWidget>
 #include <QTableView>
 #include <QTextBrowser>
@@ -78,6 +79,10 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+#include <QAccessibilityHints>
+#endif
 
 #if HAVE_QTDBUS
 #include <QDBusConnection>
@@ -990,21 +995,27 @@ Style::Style()
                  this,
                  SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
 
-    // Asked without waiting, so a program starts in stock contrast and turns
-    // to high contrast as soon as the portal answers.
-    auto contrast = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
+    // Asked without waiting, so a program starts in stock contrast and motion
+    // and turns to the portal's as soon as it answers.
+    auto readAppearance = [this, &dbus](const QString &key, void (Style::*apply)(bool)) {
+        auto read = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
                                                    QStringLiteral("/org/freedesktop/portal/desktop"),
                                                    QStringLiteral("org.freedesktop.portal.Settings"),
                                                    QStringLiteral("ReadOne"));
-    contrast << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("contrast");
-    auto watcher = new QDBusPendingCallWatcher(dbus.asyncCall(contrast), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
-        call->deleteLater();
-        const QDBusPendingReply<QDBusVariant> reply = *call;
-        if (!reply.isError()) {
-            setHighContrast(reply.value().variant().toUInt() == 1);
-        }
-    });
+        read << QStringLiteral("org.freedesktop.appearance") << key;
+        auto watcher = new QDBusPendingCallWatcher(dbus.asyncCall(read), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, apply](QDBusPendingCallWatcher *call) {
+            call->deleteLater();
+            const QDBusPendingReply<QDBusVariant> reply = *call;
+            if (!reply.isError()) {
+                (this->*apply)(reply.value().variant().toUInt() == 1);
+            }
+        });
+    };
+    readAppearance(QStringLiteral("contrast"), &Style::setHighContrast);
+#if QT_VERSION < QT_VERSION_CHECK(6, 12, 0)
+    readAppearance(QStringLiteral("reduced-motion"), &Style::setPortalReducedMotion);
+#endif
 #endif
 
     // The configuration reaches into the application, which a style made
@@ -1022,9 +1033,33 @@ void Style::portalSettingChanged(const QString &group, const QString &key, const
         scheduleConfigurationReload();
     } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("contrast")) {
         setHighContrast(value.variant().toUInt() == 1);
+#if QT_VERSION < QT_VERSION_CHECK(6, 12, 0)
+    } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("reduced-motion")) {
+        setPortalReducedMotion(value.variant().toUInt() == 1);
+#endif
     }
 }
 #endif
+
+//______________________________________________________________
+void Style::setPortalReducedMotion(bool on)
+{
+    if (_portalReducedMotion == on) {
+        return;
+    }
+    _portalReducedMotion = on;
+    scheduleConfigurationReload();
+}
+
+//______________________________________________________________
+bool Style::reducedMotion() const
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    return QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+#else
+    return _portalReducedMotion;
+#endif
+}
 
 //______________________________________________________________
 void Style::setHighContrast(bool on)
@@ -1080,6 +1115,13 @@ void Style::polish(QApplication *application)
 #else
     connect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload, Qt::UniqueConnection);
 #endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    connect(application->styleHints()->accessibility(),
+            &QAccessibilityHints::motionPreferenceChanged,
+            this,
+            &Style::scheduleConfigurationReload,
+            Qt::UniqueConnection);
+#endif
 }
 
 //______________________________________________________________
@@ -1089,6 +1131,9 @@ void Style::unpolish(QApplication *application)
     application->removeEventFilter(this);
 #else
     disconnect(application, &QApplication::paletteChanged, this, &Style::scheduleConfigurationReload);
+#endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    disconnect(application->styleHints()->accessibility(), &QAccessibilityHints::motionPreferenceChanged, this, &Style::scheduleConfigurationReload);
 #endif
     ParentStyleClass::unpolish(application);
 }
@@ -3648,9 +3693,11 @@ void Style::loadGlobalAnimationSettings()
     const qreal factor = globalGroup.readEntry("AnimationDurationFactor", 1.0);
     const qreal durationFactor = std::isfinite(factor) ? std::clamp(factor, 0.0, 10.0) : 1.0;
     const int effectiveDuration = qRound(configuredDuration * durationFactor);
+    const bool motion = durationFactor > 0 && !reducedMotion();
 
     StyleConfigData::setAnimationsDuration(qMax(0, effectiveDuration));
-    StyleConfigData::setAnimationsEnabled(styleGroup.readEntry("AnimationsEnabled", true) && effectiveDuration > 0);
+    StyleConfigData::setAnimationsEnabled(styleGroup.readEntry("AnimationsEnabled", true) && effectiveDuration > 0 && motion);
+    StyleConfigData::setProgressBarAnimated(styleGroup.readEntry("ProgressBarAnimated", true) && motion);
 }
 
 //____________________________________________________________________
