@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QFocusFrame,
     QFrame,
+    QGraphicsWidget,
     QGroupBox,
     QListWidget,
     QPushButton,
@@ -162,6 +163,24 @@ class AdwaitaFocusTest(unittest.TestCase):
                     self.item_focus_option(view, selected=True), view
                 )
                 self.assertEqual(painted_pixels(image) > 0, rings)
+
+    def test_item_views_share_one_ring(self) -> None:
+        view = QListWidget()
+        view_ring = rendered_focus_rect(
+            self.item_focus_option(view, selected=False), view
+        )
+        self.assertGreater(painted_pixels(view_ring), 0)
+
+        graphics_item = QGraphicsWidget()
+        for name, style_object, selected in (
+            ("graphics item", graphics_item, False),
+            ("selected graphics item", graphics_item, True),
+            ("styled view", view, False),
+        ):
+            with self.subTest(source=name):
+                option = self.item_focus_option(view, selected=selected)
+                option.styleObject = style_object
+                self.assertEqual(rendered_focus_rect(option, None), view_ring)
 
 
 if __name__ == "__main__":

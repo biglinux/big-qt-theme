@@ -5632,35 +5632,13 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         return true;
     }
 
-    const auto &palette(option->palette);
-    auto outlineColor(palette.color(HighlightColor));
-    const auto focusRectOption = qstyleoption_cast<const QStyleOptionFocusRect *>(option);
-    if (focusRectOption && focusRectOption->backgroundColor.isValid()) {
-        outlineColor = focusRectOption->backgroundColor;
-    }
-    outlineColor = outlineColor.lighter(Metrics::Focus_LightenColorValue);
-
-    auto drawItemViewFocus = [option, painter, widget, outlineColor, this]() {
-        auto rect(option->rect);
-
-        QStyleOptionViewItem viewItemOption;
-        if (widget) {
-            viewItemOption.initFrom(widget);
-        }
-        viewItemOption.viewItemPosition = QStyleOptionViewItem::ViewItemPosition::OnlyOne;
-        rect = rect.marginsRemoved(_renderer->itemViewItemMargins(&viewItemOption));
-
-        if (rect.width() < 10) {
-            return;
-        }
-
-        _renderer->renderFocusRect(painter, rect, Qt::transparent, outlineColor, AllSides);
-    };
-
-    if (const auto view = qobject_cast<const QAbstractItemView *>(widget)) {
+    const auto itemView = qobject_cast<const QAbstractItemView *>(widget ? widget : option->styleObject);
+    // Dolphin's item views are graphics widgets, and select several rows.
+    if (itemView || qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
         // Selection already marks the current row of a single-selection view, such as a sidebar;
         // where several rows can be selected, the ring tells which of them is current.
-        const bool selectsSeveral = view->selectionMode() == QAbstractItemView::MultiSelection || view->selectionMode() == QAbstractItemView::ExtendedSelection;
+        const bool selectsSeveral =
+            !itemView || itemView->selectionMode() == QAbstractItemView::MultiSelection || itemView->selectionMode() == QAbstractItemView::ExtendedSelection;
         if ((state & State_Selected) && !selectsSeveral) {
             return true;
         }
@@ -5679,19 +5657,13 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         return true;
     }
 
-    // Dolphin uses these
-    if (qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
-        drawItemViewFocus();
-        return true;
+    const auto &palette(option->palette);
+    auto outlineColor(palette.color(HighlightColor));
+    const auto focusRectOption = qstyleoption_cast<const QStyleOptionFocusRect *>(option);
+    if (focusRectOption && focusRectOption->backgroundColor.isValid()) {
+        outlineColor = focusRectOption->backgroundColor;
     }
-
-    const auto itemView = qobject_cast<const QAbstractItemView *>(option->styleObject);
-    if (itemView && itemView->selectionModel()) {
-        if (!itemView->selectionModel()->hasSelection()) {
-            drawItemViewFocus();
-        }
-        return true;
-    }
+    outlineColor = outlineColor.lighter(Metrics::Focus_LightenColorValue);
 
     const auto rect(option->rect.adjusted(0, 0, 0, 1));
 
