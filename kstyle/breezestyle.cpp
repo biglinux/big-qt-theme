@@ -1013,9 +1013,7 @@ Style::Style()
         });
     };
     readAppearance(QStringLiteral("contrast"), &Style::setHighContrast);
-#if QT_VERSION < QT_VERSION_CHECK(6, 12, 0)
     readAppearance(QStringLiteral("reduced-motion"), &Style::setPortalReducedMotion);
-#endif
 #endif
 
     // The configuration reaches into the application, which a style made
@@ -1033,10 +1031,8 @@ void Style::portalSettingChanged(const QString &group, const QString &key, const
         scheduleConfigurationReload();
     } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("contrast")) {
         setHighContrast(value.variant().toUInt() == 1);
-#if QT_VERSION < QT_VERSION_CHECK(6, 12, 0)
     } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("reduced-motion")) {
         setPortalReducedMotion(value.variant().toUInt() == 1);
-#endif
     }
 }
 #endif
@@ -1055,7 +1051,8 @@ void Style::setPortalReducedMotion(bool on)
 bool Style::reducedMotion() const
 {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
-    return QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+    // Plasma's platform theme leaves Qt's preference empty; the portal fills in.
+    return _portalReducedMotion || QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
 #else
     return _portalReducedMotion;
 #endif
