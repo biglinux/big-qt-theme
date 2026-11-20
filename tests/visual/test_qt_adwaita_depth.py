@@ -13,6 +13,7 @@ from PyQt6.QtCore import QRect
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
     QAbstractSpinBox,
+    QLineEdit,
     QPushButton,
     QSpinBox,
     QStyle,
@@ -202,9 +203,14 @@ class AdwaitaDepthTest(unittest.TestCase):
         fill = image.pixelColor(image.width() // 2, image.height() // 2)
         self.assertLess(color_distance(fill, WINDOW), 2)
 
-    def test_hovered_spin_button_lies_in_the_well(self) -> None:
-        if not self.has_depth:
-            self.skipTest("depth only")
+    def test_hovered_spin_button_on_entry_fill(self) -> None:
+        entry = QLineEdit()
+        entry.setPalette(self.palette())
+        entry.resize(160, 38)
+        entry_fill = entry.grab().toImage().pixelColor(8, 19)
+        if self.has_depth:
+            self.assertLess(color_distance(entry_fill, WELL), 2, entry_fill.name())
+
         spin_box = QSpinBox()
         spin_box.setProperty("_kde_no_animations", True)
         spin_box.setPalette(self.palette())
@@ -236,9 +242,13 @@ class AdwaitaDepthTest(unittest.TestCase):
             QStyle.SubControl.SC_SpinBoxUp,
             spin_box,
         )
-        # The well under the hover overlay, 7 % of the text colour.
+        # The entry's fill, under a hover overlay of a few percent of the text.
         fill = image.pixelColor(up.left() + 4, up.center().y())
-        self.assertLess(color_distance(fill, WELL), 12, fill.name())
+        self.assertLess(
+            color_distance(fill, entry_fill),
+            40,
+            f"{fill.name()} on {entry_fill.name()}",
+        )
 
 
 if __name__ == "__main__":

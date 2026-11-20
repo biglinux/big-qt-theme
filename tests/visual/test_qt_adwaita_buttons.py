@@ -390,7 +390,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         )
         self.assertGreater(min(color_distance(pixel, TEXT) for pixel in interior), 60)
 
-    def test_default_button_icon_takes_the_accent_label(self) -> None:
+    def test_default_icon_takes_accent_label(self) -> None:
         icon = QIcon.fromTheme("big-test-square-symbolic")
         self.assertEqual(icon.name(), "big-test-square-symbolic")
         default = self.render_button(default=True, icon=icon)
