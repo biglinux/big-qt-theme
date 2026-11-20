@@ -197,6 +197,18 @@ class FileDialogTest(unittest.TestCase):
         dialog.open()
         self.assertTrue(dialog.findChildren(QLineEdit), "Qt's own dialog has widgets")
 
+    def test_portal_dialog_loads_no_toolkit(self) -> None:
+        chooser = self.start_portal()
+        dialog = QFileDialog()
+        self.open_dialog(chooser, dialog)
+        self.assertEqual(dialog.findChildren(QLineEdit), [], "Qt drew its own dialog")
+        toolkits = sorted(
+            path.name
+            for path in mapped_files()
+            if path.name.startswith(("libQt6Quick", "libQt6Qml", "libgtk-", "libgdk-"))
+        )
+        self.assertEqual(toolkits, [], "the dialog brought a toolkit into the program")
+
     def test_open_request_reaches_portal(self) -> None:
         chooser = self.start_portal()
         dialog = QFileDialog(None, "Pick pictures", "/usr/share")
@@ -205,13 +217,6 @@ class FileDialogTest(unittest.TestCase):
         dialog.selectNameFilter("All files (*)")
         request = self.open_dialog(chooser, dialog)
 
-        self.assertEqual(dialog.findChildren(QLineEdit), [], "Qt drew its own dialog")
-        toolkits = sorted(
-            path.name
-            for path in mapped_files()
-            if path.name.startswith(("libQt6Quick", "libQt6Qml", "libgtk-", "libgdk-"))
-        )
-        self.assertEqual(toolkits, [], "the dialog brought a toolkit into the program")
         options = request["options"]
         self.assertEqual(
             {

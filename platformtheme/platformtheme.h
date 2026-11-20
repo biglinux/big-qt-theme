@@ -21,11 +21,10 @@ namespace Big
 class FileChooserPortal;
 class KdeGlobals;
 
-//* The `big` platform theme: a Qt program gets the palette, fonts, icons and
-//* widget style kdeglobals names, as under Plasma's `kde` theme, without
-//* Plasma's libraries, and its file dialogs from the desktop's portal. Qt's
-//* generic Unix theme under it supplies what no desktop setting decides: the
-//* tray icon and menu bar over D-Bus and the icon search paths.
+//* The `big` platform theme: the look kdeglobals names, as under Plasma's `kde`
+//* theme but without Plasma's libraries, and file dialogs from the desktop's
+//* portal. Qt's generic Unix theme under it supplies what no setting decides:
+//* the tray icon and menu bar over D-Bus and the icon search paths.
 class PlatformTheme : public QGenericUnixTheme
 {
 public:

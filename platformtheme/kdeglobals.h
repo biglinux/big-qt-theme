@@ -22,11 +22,10 @@
 
 namespace Big
 {
-//* What kdeglobals says about the look of a program: the colour scheme as a
-//* palette, the fonts and the hints Qt asks its platform theme for. BigStyle
-//* and Plasma's settings write that file and announce it with
-//* org.kde.KGlobalSettings.notifyChange, on which this reads it again and has
-//* Qt restyle the program when something in it differs.
+//* What kdeglobals says about the look of a program: palette, fonts and the
+//* hints Qt asks its platform theme for. Its writers (BigStyle, Plasma) announce
+//* a change with org.kde.KGlobalSettings.notifyChange; this then reads the file
+//* again and has Qt restyle the program if something differs.
 class KdeGlobals : public QObject
 {
     Q_OBJECT
