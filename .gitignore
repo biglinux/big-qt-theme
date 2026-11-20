@@ -8,4 +8,4 @@ CMakeLists.txt.user*
 /cmake-build*
 .cache
 .vscode
-.directory
+.directory__pycache__/
