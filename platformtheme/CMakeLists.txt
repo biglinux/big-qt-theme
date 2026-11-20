@@ -4,6 +4,17 @@ add_library(bigplatformtheme${QT_MAJOR_VERSION} MODULE
     platformtheme.cpp
     portalfiledialog.cpp
     platformthemeplugin.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/quickcontrolsconfiguration.cpp
+)
+# The :/qtquickcontrols2.conf files the theme may register, built by Qt's rcc.
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/quickcontrolsconfiguration.cpp
+    COMMAND ${CMAKE_COMMAND}
+        -DRCC=$<TARGET_FILE:Qt${QT_MAJOR_VERSION}::rcc>
+        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/quickcontrolsconfiguration.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/quickcontrolsconfiguration.cmake
+    DEPENDS quickcontrolsconfiguration.cmake Qt${QT_MAJOR_VERSION}::rcc
+    VERBATIM
 )
 set_target_properties(bigplatformtheme${QT_MAJOR_VERSION} PROPERTIES OUTPUT_NAME big-platform-theme${QT_MAJOR_VERSION})
 
