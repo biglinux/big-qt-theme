@@ -982,8 +982,8 @@ Style::Style()
                  SLOT(configurationChanged()));
 
     // Window buttons draw the icon theme's symbolic icons, and the colours
-    // follow high contrast.
-    dbus.connect(QString(),
+    // follow high contrast. Only the portal speaks for these settings.
+    dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
                  QStringLiteral("/org/freedesktop/portal/desktop"),
                  QStringLiteral("org.freedesktop.portal.Settings"),
                  QStringLiteral("SettingChanged"),

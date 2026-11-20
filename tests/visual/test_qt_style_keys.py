@@ -1,15 +1,19 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""What the style's keys, its item view cache and dialog bands change."""
+"""What the style's keys, its item view cache, dialog bands and the portal change."""
 
 from __future__ import annotations
 
 import os
+import sys
+import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt
+from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt, QVariant
+from PyQt6.QtDBus import QDBusConnection, QDBusMessage, QDBusVariant
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -27,6 +31,10 @@ from style_under_test import big_application
 
 CONFIG_HOME = Path(os.environ["XDG_CONFIG_HOME"])
 STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
+PRIVATE_BUS_MARKER = "BIG_QT_THEME_STYLE_KEYS_BUS"
+PORTAL_SERVICE = "org.freedesktop.portal.Desktop"
+CONTRAST_SCHEME = "StyleKeysContrast"
+CONTRAST_WINDOW = QColor(4, 5, 6)
 
 # Adwaita's row heights (breezemetrics.h): a plain row, and a sidebar's.
 ITEM_VIEW_HEIGHT = 34
@@ -34,14 +42,23 @@ SIDEBAR_ITEM_HEIGHT = 38
 
 
 def prepare_settings() -> str:
-    """Give the tools area a header color of its own."""
+    """Give the tools area a header color and high contrast a scheme of its own."""
     kdeglobals = CONFIG_HOME / "kdeglobals"
     kdeglobals.write_text(
         kdeglobals.read_text(encoding="utf-8")
         + "[Colors:Header]\nBackgroundNormal=200,210,230\n",
         encoding="utf-8",
     )
-    return STYLE_CONFIG.read_text(encoding="utf-8")
+    schemes = Path(os.environ["XDG_DATA_HOME"]) / "color-schemes"
+    schemes.mkdir(parents=True, exist_ok=True)
+    (schemes / f"{CONTRAST_SCHEME}.colors").write_text(
+        "[Colors:Window]\nBackgroundNormal=4,5,6\n", encoding="utf-8"
+    )
+    settings = STYLE_CONFIG.read_text(encoding="utf-8").replace(
+        "[Style]\n", f"[Style]\nHighContrastColorScheme={CONTRAST_SCHEME}\n", 1
+    )
+    STYLE_CONFIG.write_text(settings, encoding="utf-8")
+    return settings
 
 
 def reload_style_settings(
@@ -53,6 +70,16 @@ def reload_style_settings(
     )
     QMetaObject.invokeMethod(application.style(), "configurationChanged")
     application.processEvents()
+
+
+def wait_until(condition: Callable[[], bool], step: Callable[[], None]) -> bool:
+    deadline = time.monotonic() + 5
+    while not condition():
+        if time.monotonic() > deadline:
+            return False
+        step()
+        QTest.qWait(50)
+    return True
 
 
 def scroll_bar_handle_width(style: QStyle, *, hovered: bool) -> int:
@@ -91,8 +118,31 @@ def shown_list_view(test: unittest.TestCase, model: QStringListModel) -> QListVi
     return view
 
 
+def window_color(application: QApplication) -> QColor:
+    return application.palette().color(
+        QPalette.ColorGroup.Active, QPalette.ColorRole.Window
+    )
+
+
+def send_contrast(connection: QDBusConnection, contrast: int) -> None:
+    signal = QDBusMessage.createSignal(
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "SettingChanged",
+    )
+    signal.setArguments(
+        ["org.freedesktop.appearance", "contrast", QDBusVariant(QVariant(contrast))]
+    )
+    connection.send(signal)
+
+
+def bus_round_trip(connection: QDBusConnection) -> None:
+    """Return once the bus has handled what the connection sent before."""
+    connection.interface().isServiceRegistered(PORTAL_SERVICE)
+
+
 class StyleKeysTest(unittest.TestCase):
-    """Settings keys reach what they name."""
+    """Settings keys reach what they name, and only the portal sets contrast."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -175,6 +225,60 @@ class StyleKeysTest(unittest.TestCase):
         top, window = top_and_window(False)
         self.assertEqual(top.name(), window.name())
 
+    def test_contrast_follows_portal_sender_only(self) -> None:
+        portal = QDBusConnection.connectToBus(
+            QDBusConnection.BusType.SessionBus, "style-keys-portal"
+        )
+        intruder = QDBusConnection.connectToBus(
+            QDBusConnection.BusType.SessionBus, "style-keys-intruder"
+        )
+        self.addCleanup(QDBusConnection.disconnectFromBus, "style-keys-portal")
+        self.addCleanup(QDBusConnection.disconnectFromBus, "style-keys-intruder")
+        self.assertTrue(portal.registerService(PORTAL_SERVICE))
+
+        def high_contrast() -> bool:
+            return window_color(self.application).name() == CONTRAST_WINDOW.name()
+
+        def stock_contrast() -> bool:
+            return not high_contrast()
+
+        self.addCleanup(wait_until, stock_contrast, lambda: send_contrast(portal, 0))
+        # Repeated until the style has learned who owns the portal's name.
+        self.assertTrue(wait_until(high_contrast, lambda: send_contrast(portal, 1)))
+
+        send_contrast(intruder, 0)
+        bus_round_trip(intruder)
+        bus_round_trip(QDBusConnection.sessionBus())
+        QTest.qWait(200)
+        self.assertTrue(high_contrast())
+
+        self.assertTrue(wait_until(stock_contrast, lambda: send_contrast(portal, 0)))
+
+
+def main() -> None:
+    # The portal and another sender need a bus of their own, which nothing
+    # else is on and which activates nothing.
+    if os.environ.get(PRIVATE_BUS_MARKER) != "1":
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from run_style_contract_test import PRIVATE_BUS_CONFIG
+
+        config = CONFIG_HOME / "session-bus.conf"
+        config.write_text(
+            PRIVATE_BUS_CONFIG.format(directory=CONFIG_HOME), encoding="utf-8"
+        )
+        os.environ[PRIVATE_BUS_MARKER] = "1"
+        os.execvp(
+            "dbus-run-session",
+            [
+                "dbus-run-session",
+                f"--config-file={config}",
+                "--",
+                sys.executable,
+                *sys.argv,
+            ],
+        )
+    unittest.main()
+
 
 if __name__ == "__main__":
-    unittest.main()
+    main()
