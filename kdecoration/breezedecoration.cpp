@@ -11,6 +11,7 @@
 
 #include "breezeboxshadowrenderer.h"
 #include "breezebutton.h"
+#include "breezeframe.h"
 #include "breezesettingsprovider.h"
 
 #include <KDecoration3/DecorationButtonGroup>
@@ -45,21 +46,16 @@ constexpr qreal TitleGap = 6;
 // Room the pointer has to resize a frame with no sides.
 constexpr qreal ResizeReach = 6;
 
-// libadwaita's window shadow, two layers: a wide ambient one and a tight one
-// under the edge. A window in the background casts half of it.
-struct ShadowLayer {
-    QPoint offset;
-    int radius;
-    qreal opacity;
-};
-constexpr ShadowLayer AmbientShadow{QPoint(0, 4), 20, 0.24};
-constexpr ShadowLayer ContactShadow{QPoint(0, 1), 4, 0.20};
-constexpr qreal InactiveShadow = 0.5;
 constexpr int ShadowOverlap = 4;
 
-std::shared_ptr<KDecoration3::DecorationShadow> g_shadow;
-std::shared_ptr<KDecoration3::DecorationShadow> g_shadowInactive;
-qreal g_shadowRadius = -1;
+//* A shadow every window in one state shares, kept while its recipe holds.
+struct SharedShadow {
+    QList<FrameShadowLayer> layers;
+    qreal radius = -1;
+    std::shared_ptr<KDecoration3::DecorationShadow> shadow;
+};
+SharedShadow g_activeShadow;
+SharedShadow g_inactiveShadow;
 int g_decorationCount = 0;
 }
 
@@ -72,8 +68,8 @@ Decoration::Decoration(QObject *parent, const QVariantList &args)
 Decoration::~Decoration()
 {
     if (--g_decorationCount == 0) {
-        g_shadow.reset();
-        g_shadowInactive.reset();
+        g_activeShadow = {};
+        g_inactiveShadow = {};
     }
 }
 
@@ -329,31 +325,27 @@ void Decoration::updateShadow()
 {
     // One radius for every window: a maximized window's shadow is off screen,
     // and two radii would rebuild the shared shadows on every focus change.
-    const qreal radius = m_cornerRadius;
-    if (g_shadowRadius != radius) {
-        g_shadow.reset();
-        g_shadowInactive.reset();
-        g_shadowRadius = radius;
+    const bool active = window()->isActive();
+    const QList<FrameShadowLayer> layers = frameShadowLayers(*m_internalSettings, active);
+    SharedShadow &shared = active ? g_activeShadow : g_inactiveShadow;
+    if (shared.layers != layers || shared.radius != m_cornerRadius) {
+        shared = {layers, m_cornerRadius, layers.isEmpty() ? nullptr : createShadowObject(layers, m_cornerRadius)};
     }
-    auto &shadow = window()->isActive() ? g_shadow : g_shadowInactive;
-    if (!shadow) {
-        shadow = createShadowObject(window()->isActive() ? 1.0 : InactiveShadow);
-    }
-    setShadow(shadow);
+    setShadow(shared.shadow);
 }
 
-std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(qreal strength)
+std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(const QList<FrameShadowLayer> &layers, qreal radius)
 {
-    const QSize boxSize =
-        BoxShadowRenderer::calculateMinimumBoxSize(AmbientShadow.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(ContactShadow.radius));
+    QSize boxSize;
+    for (const FrameShadowLayer &layer : layers) {
+        boxSize = boxSize.expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(layer.radius));
+    }
 
     BoxShadowRenderer renderer;
-    renderer.setBorderRadius(g_shadowRadius + 0.5);
+    renderer.setBorderRadius(radius + 0.5);
     renderer.setBoxSize(boxSize);
-    for (const ShadowLayer &layer : {AmbientShadow, ContactShadow}) {
-        QColor color(Qt::black);
-        color.setAlphaF(layer.opacity * strength);
-        renderer.addShadow(layer.offset, layer.radius, color);
+    for (const FrameShadowLayer &layer : layers) {
+        renderer.addShadow(layer.offset, layer.radius, layer.color);
     }
     QImage texture = renderer.render();
 
@@ -375,7 +367,7 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(q
     painter.setPen(Qt::NoPen);
     painter.setBrush(Qt::black);
     painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-    painter.drawRoundedRect(inner, g_shadowRadius + 0.5, g_shadowRadius + 0.5);
+    painter.drawRoundedRect(inner, radius + 0.5, radius + 0.5);
     painter.end();
 
     auto shadow = std::make_shared<KDecoration3::DecorationShadow>();
