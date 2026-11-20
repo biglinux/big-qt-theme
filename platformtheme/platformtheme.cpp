@@ -7,6 +7,7 @@
 #include "platformtheme.h"
 
 #include "kdeglobals.h"
+#include "portalfiledialog.h"
 
 #include <KIconEngine>
 #include <KIconLoader>
@@ -17,6 +18,7 @@ namespace Big
 {
 PlatformTheme::PlatformTheme()
     : m_kdeGlobals(std::make_unique<KdeGlobals>())
+    , m_fileChooser(std::make_unique<FileChooserPortal>())
 {
 }
 
@@ -48,6 +50,20 @@ QIconEngine *PlatformTheme::createIconEngine(const QString &iconName) const
     // KIconEngine recolours symbolic icons to the palette; Qt's own leaves
     // them the colour the file has.
     return new KIconEngine(iconName, KIconLoader::global());
+}
+
+bool PlatformTheme::usePlatformNativeDialog(DialogType type) const
+{
+    return type == FileDialog ? m_fileChooser->version() > 0 : QGenericUnixTheme::usePlatformNativeDialog(type);
+}
+
+QPlatformDialogHelper *PlatformTheme::createPlatformDialogHelper(DialogType type) const
+{
+    // Without a file chooser in the portal, Qt draws its own dialog.
+    if (type == FileDialog && m_fileChooser->version() > 0) {
+        return new PortalFileDialog(m_fileChooser.get());
+    }
+    return QGenericUnixTheme::createPlatformDialogHelper(type);
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)

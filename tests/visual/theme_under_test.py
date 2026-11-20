@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from process_maps import mapped_from
 from PyQt6.QtWidgets import QApplication
 
 
@@ -24,8 +25,6 @@ def theme_application() -> QApplication:
     """The application, refused unless Qt built it on the build's `big` theme."""
     application = QApplication.instance() or QApplication([])
     themes = Path(os.environ["STYLE_PLUGIN_ROOT"], "platformthemes")
-    with open("/proc/self/maps", encoding="utf-8") as maps:
-        mapped = {Path(line.split()[5]) for line in maps if len(line.split()) == 6}
-    if not any(path.parent == themes for path in mapped):
+    if not mapped_from(themes):
         raise AssertionError(f"the big platform theme did not load from {themes}")
     return application

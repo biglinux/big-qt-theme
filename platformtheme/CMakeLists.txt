@@ -2,6 +2,7 @@
 add_library(bigplatformtheme${QT_MAJOR_VERSION} MODULE
     kdeglobals.cpp
     platformtheme.cpp
+    portalfiledialog.cpp
     platformthemeplugin.cpp
 )
 set_target_properties(bigplatformtheme${QT_MAJOR_VERSION} PROPERTIES OUTPUT_NAME big-platform-theme${QT_MAJOR_VERSION})
