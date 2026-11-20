@@ -70,74 +70,83 @@ def parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def write_configuration(config_root: Path, arguments: argparse.Namespace) -> None:
+    is_compact, has_depth, translucent, _ = MODES[arguments.mode]
+    (config_root / "big-qt-themerc").write_text(
+        "[Style]\n"
+        f"AdwaitaCompactMode={'true' if is_compact else 'false'}\n"
+        "AdwaitaShowIconsOnPushButtons=true\n"
+        f"DepthMode={1 if has_depth else 0}\n"
+        "DepthWellTone=40,60,80\n"
+        f"SidebarBackground=200,210,230{',204' if translucent else ''}\n"
+        f"SidebarCurrentTint={arguments.sidebar_current_tint}\n"
+        f"WindowOpacity={60 if translucent else 100}\n"
+        f"Layout={arguments.layout}\n"
+        "LayoutPlane=207,211,218\n"
+        "LayoutView=252,253,255\n"
+        "LayoutGap=6\n"
+        "LayoutRadius=9\n"
+        "LayoutInnerRadius=4\n"
+        "LayoutCast=0\n"
+        f"{BUTTON_LOOKS[arguments.buttons]}"
+        # BigStyle gives the bars the window's opacity.
+        "[TitleBarOpacity]\n"
+        f"TitleBarOpacityActive={60 if translucent else 100}\n"
+        f"TitleBarOpacityInactive={60 if translucent else 100}\n",
+        encoding="utf-8",
+    )
+    # A header colour gives the menu and tool bars a plane of their own.
+    header = "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
+    (config_root / "kdeglobals").write_text(
+        f"[KDE]\nShowIconsOnPushButtons=false\n{header}",
+        encoding="utf-8",
+    )
+
+
+def isolated_environment(
+    config_root: Path, arguments: argparse.Namespace
+) -> dict[str, str]:
+    is_compact, has_depth, translucent, high_contrast = MODES[arguments.mode]
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "EXPECTED_COMPACT": "1" if is_compact else "0",
+            "EXPECTED_DEPTH": "1" if has_depth else "0",
+            "EXPECTED_TRANSLUCENT": "1" if translucent else "0",
+            "EXPECTED_HIGH_CONTRAST": "1" if high_contrast else "0",
+            "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
+            "EXPECTED_LAYOUT": arguments.layout,
+            "EXPECTED_BUTTONS": arguments.buttons,
+            # The suites import a module beside them; no cache in the source tree.
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "QT_QPA_PLATFORM": "offscreen",
+            "QT_STYLE_OVERRIDE": "Big",
+            "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
+            "STYLE_PLUGIN_ROOT": str(arguments.plugin_root.resolve()),
+            "XDG_CONFIG_HOME": str(config_root),
+            "XDG_DATA_HOME": str(config_root / "data"),
+        }
+    )
+    # The desktop's platform theme sets fonts and palettes, and its portal
+    # high contrast; neither belongs to the mode under test.
+    environment.pop("QT_QPA_PLATFORMTHEME", None)
+    # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.
+    environment["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={config_root / 'no-bus'}"
+    library_path = str(arguments.library_root.resolve())
+    if inherited_path := environment.get("LD_LIBRARY_PATH"):
+        library_path = f"{library_path}{os.pathsep}{inherited_path}"
+    environment["LD_LIBRARY_PATH"] = library_path
+    return environment
+
+
 def main() -> int:
     arguments = parse_arguments()
-    is_compact, has_depth, translucent, high_contrast = MODES[arguments.mode]
+    high_contrast = MODES[arguments.mode][3]
 
     with tempfile.TemporaryDirectory(prefix="big-qt-theme-test-") as config_home:
         config_root = Path(config_home)
-        style_config = config_root / "big-qt-themerc"
-        style_config.write_text(
-            "[Style]\n"
-            f"AdwaitaCompactMode={'true' if is_compact else 'false'}\n"
-            "AdwaitaShowIconsOnPushButtons=true\n"
-            f"DepthMode={1 if has_depth else 0}\n"
-            "DepthWellTone=40,60,80\n"
-            f"SidebarBackground=200,210,230{',204' if translucent else ''}\n"
-            f"SidebarCurrentTint={arguments.sidebar_current_tint}\n"
-            f"WindowOpacity={60 if translucent else 100}\n"
-            f"Layout={arguments.layout}\n"
-            "LayoutPlane=207,211,218\n"
-            "LayoutView=252,253,255\n"
-            "LayoutGap=6\n"
-            "LayoutRadius=9\n"
-            "LayoutInnerRadius=4\n"
-            "LayoutCast=0\n"
-            f"{BUTTON_LOOKS[arguments.buttons]}"
-            # BigStyle gives the bars the window's opacity.
-            "[TitleBarOpacity]\n"
-            f"TitleBarOpacityActive={60 if translucent else 100}\n"
-            f"TitleBarOpacityInactive={60 if translucent else 100}\n",
-            encoding="utf-8",
-        )
-        # A header colour gives the menu and tool bars a plane of their own.
-        header = (
-            "[Colors:Header]\nBackgroundNormal=200,210,230\n" if translucent else ""
-        )
-        (config_root / "kdeglobals").write_text(
-            f"[KDE]\nShowIconsOnPushButtons=false\n{header}",
-            encoding="utf-8",
-        )
-
-        environment = os.environ.copy()
-        environment.update(
-            {
-                "EXPECTED_COMPACT": "1" if is_compact else "0",
-                "EXPECTED_DEPTH": "1" if has_depth else "0",
-                "EXPECTED_TRANSLUCENT": "1" if translucent else "0",
-                "EXPECTED_HIGH_CONTRAST": "1" if high_contrast else "0",
-                "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
-                "EXPECTED_LAYOUT": arguments.layout,
-                "EXPECTED_BUTTONS": arguments.buttons,
-                # The suites import a module beside them; no cache in the source tree.
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "QT_QPA_PLATFORM": "offscreen",
-                "QT_STYLE_OVERRIDE": "Big",
-                "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
-                "STYLE_PLUGIN_ROOT": str(arguments.plugin_root.resolve()),
-                "XDG_CONFIG_HOME": str(config_root),
-                "XDG_DATA_HOME": str(config_root / "data"),
-            }
-        )
-        # The desktop's platform theme sets fonts and palettes, and its portal
-        # high contrast; neither belongs to the mode under test.
-        environment.pop("QT_QPA_PLATFORMTHEME", None)
-        # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.
-        environment["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={config_root / 'no-bus'}"
-        library_path = str(arguments.library_root.resolve())
-        if inherited_path := environment.get("LD_LIBRARY_PATH"):
-            library_path = f"{library_path}{os.pathsep}{inherited_path}"
-        environment["LD_LIBRARY_PATH"] = library_path
+        write_configuration(config_root, arguments)
+        environment = isolated_environment(config_root, arguments)
 
         command = [sys.executable, str(arguments.script.resolve())]
         if high_contrast:
