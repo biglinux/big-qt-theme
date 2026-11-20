@@ -44,6 +44,8 @@ static constexpr qreal ViewSelectedHoverOverlayAlpha = 0.32;
 static constexpr qreal ViewSelectedPressedOverlayAlpha = 0.39;
 static constexpr qreal DimmerOpacity = 0.30;
 static constexpr qreal SubtitleFontScale = 5.0 / 6.0;
+// A point larger at the usual 10 pt, as Breeze titles a flat group box.
+static constexpr qreal GroupBoxTitleFontScale = 1.1;
 static constexpr int AnimationDuration = 200;
 static constexpr int ToolButtonPopupDelay = 250;
 static constexpr int ToolTipWakeUpDelay = 350;

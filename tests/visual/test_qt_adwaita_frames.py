@@ -8,7 +8,7 @@ from __future__ import annotations
 import unittest
 
 from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
     QFrame,
     QGroupBox,
@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
     QSplitter,
     QStyle,
     QStyleOption,
+    QStyleOptionGroupBox,
     QStyleOptionSlider,
     QWidget,
 )
@@ -112,6 +113,52 @@ class AdwaitaFrameTest(unittest.TestCase):
 
         window_surface = palette.color(QPalette.ColorRole.Window)
         self.assertEqual(interior, window_surface)
+
+    def test_flat_group_title_fits_font(self) -> None:
+        title = "Flat title"
+        for pixel_size in (0, 20):
+            with self.subTest(pixel_size=pixel_size):
+                parent = QWidget()
+                font = QFont(self.application.font())
+                expected = QFont(font)
+                if pixel_size:
+                    font.setPixelSize(pixel_size)
+                    parent.setFont(font)
+                    expected.setPixelSize(22)
+                else:
+                    expected.setPointSizeF(font.pointSizeF() * 1.1)
+                expected.setBold(True)
+                metrics = QFontMetrics(expected)
+                group = QGroupBox(title, parent)
+                group.setFlat(True)
+                group.resize(300, 100)
+                group.ensurePolished()
+                option = QStyleOptionGroupBox()
+                group.initStyleOption(option)
+
+                label, contents = (
+                    group.style().subControlRect(
+                        QStyle.ComplexControl.CC_GroupBox, option, control, group
+                    )
+                    for control in (
+                        QStyle.SubControl.SC_GroupBoxLabel,
+                        QStyle.SubControl.SC_GroupBoxContents,
+                    )
+                )
+                self.assertEqual(
+                    label.size(),
+                    metrics.size(Qt.TextFlag.TextShowMnemonic.value, title),
+                )
+                self.assertGreater(contents.top(), label.bottom())
+                image = group.grab().toImage()
+                background = image.pixelColor(image.width() - 1, label.center().y())
+                inked = [
+                    x
+                    for x in range(image.width())
+                    for y in range(label.top(), label.bottom() + 1)
+                    if image.pixelColor(x, y) != background
+                ]
+                self.assertLessEqual(max(inked), label.right())
 
     def test_scrollbar_has_no_arrow_buttons(self) -> None:
         for orientation in (Qt.Orientation.Horizontal, Qt.Orientation.Vertical):

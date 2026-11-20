@@ -343,6 +343,17 @@ QFont scaledFont(QFont font, qreal factor)
     return font;
 }
 
+//* A flat group box titles its section larger and bold; layout and painting share this font.
+QFont groupBoxTitleFont(const QStyleOptionGroupBox *option, const QWidget *widget)
+{
+    QFont font = widget ? widget->font() : qApp->font("QGroupBox");
+    if (option->features == QStyleOptionFrame::Flat && !(option->subControls & QStyle::SC_GroupBoxCheckBox)) {
+        font = scaledFont(font, Big::AdwaitaMetrics::GroupBoxTitleFontScale);
+        font.setBold(true);
+    }
+    return font;
+}
+
 void drawCheckButtonFocusOutline(QPainter *painter, const Big::Renderer *renderer, const QRectF &rect, const QPalette &palette, qreal opacity)
 {
     if (opacity <= 0) {
@@ -4482,7 +4493,7 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         // calculate title height
         int titleHeight(0);
         if (!emptyText) {
-            titleHeight = groupBoxOption->fontMetrics.height();
+            titleHeight = QFontMetrics(BigPrivate::groupBoxTitleFont(groupBoxOption, widget)).height();
         }
         if (checkable) {
             titleHeight = qMax(titleHeight, int(Metrics::CheckBox_Size));
@@ -4510,13 +4521,7 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         const bool emptyText(groupBoxOption->text.isEmpty());
         const bool checkable(groupBoxOption->subControls & QStyle::SC_GroupBoxCheckBox);
 
-        QFont font = widget ? widget->font() : qApp->font("QGroupBox");
-        if (groupBoxOption->features == QStyleOptionFrame::Flat && !(groupBoxOption->subControls & SC_GroupBoxCheckBox)
-            && font.isCopyOf(qApp->font("QGroupBox"))) {
-            font.setPointSize(font.pointSize() + 1);
-            font.setBold(true);
-        }
-        const QFontMetrics fontMetrics(font);
+        const QFontMetrics fontMetrics(BigPrivate::groupBoxTitleFont(groupBoxOption, widget));
 
         // calculate title height
         int titleHeight(0);
@@ -4555,7 +4560,6 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
             return visualRect(option->direction, titleRect, subRect);
         } else {
             // vertical centering
-            QFontMetrics fontMetrics = option->fontMetrics;
             titleRect = centerRect(titleRect, titleWidth, fontMetrics.height());
 
             // horizontal positioning
@@ -8724,12 +8728,8 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
     }
 
     // Text for label
-    QFont font = widget ? widget->font() : qApp->font("QGroupBox");
-    if (groupBoxOption->features == QStyleOptionFrame::Flat && !(groupBoxOption->subControls & SC_GroupBoxCheckBox)) {
-        font.setPointSize(font.pointSize() + 1);
-        font.setBold(true);
-    }
-    QFontMetrics fontMetrics(font);
+    const QFont font = BigPrivate::groupBoxTitleFont(groupBoxOption, widget);
+    const QFontMetrics fontMetrics(font);
 
     // Copied from QCommonStyle but change the font of the title
     // Draw frame
