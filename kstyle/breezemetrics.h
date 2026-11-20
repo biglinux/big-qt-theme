@@ -261,6 +261,19 @@ inline qreal &highContrastEdgeCache()
     return value;
 }
 
+//* A scroll bar's sizes, in pixels.
+struct ScrollBarSizes {
+    int endMargin = 4;
+    int extent = 19;
+    int minSliderLength = 36;
+};
+
+inline ScrollBarSizes &scrollBarSizesCache()
+{
+    static ScrollBarSizes value;
+    return value;
+}
+
 inline void refreshConfigurationCache()
 {
     adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
@@ -301,6 +314,12 @@ inline void refreshConfigurationCache()
     frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
     windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
+    scrollBarSizesCache() = {
+        // LibreOffice's Qt renders scroll bars badly with margins at their ends.
+        .endMargin = qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins(),
+        .extent = StyleConfigData::scrollBarSliderThicknessMouseOver() + 2 * StyleConfigData::scrollBarSliderPadding() + 1,
+        .minSliderLength = StyleConfigData::scrollBarMinSliderHeight(),
+    };
 }
 
 inline bool isAdwaitaCompactMode()
@@ -404,6 +423,11 @@ inline qreal frameRadius()
     return frameRadiusCache();
 }
 
+inline const ScrollBarSizes &scrollBarSizes()
+{
+    return scrollBarSizesCache();
+}
+
 inline qreal windowOpacity()
 {
     return windowOpacityCache();
@@ -493,22 +517,6 @@ static constexpr int CheckBox_ItemSpacing = 4;
 // menubar items
 static constexpr int MenuBarItem_MarginWidth = 10;
 static constexpr int MenuBarItem_MarginHeight = 6;
-
-// scrollbars
-// Read on each use, so a configuration reload reaches them. LibreOffice's Qt
-// renders scroll bars badly with margins at their ends.
-inline int scrollBarTopBottomMargins()
-{
-    return qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins();
-}
-inline int scrollBarExtent()
-{
-    return StyleConfigData::scrollBarSliderThicknessMouseOver() + 2 * StyleConfigData::scrollBarSliderPadding() + 1;
-}
-inline int scrollBarMinSliderHeight()
-{
-    return StyleConfigData::scrollBarMinSliderHeight();
-}
 
 // toolbars
 static constexpr int ToolBar_FrameWidth = 0;

@@ -1899,9 +1899,9 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
     // scrollbars
     case PM_ScrollBarExtent:
-        return Metrics::scrollBarExtent();
+        return AdwaitaMetrics::scrollBarSizes().extent;
     case PM_ScrollBarSliderMin:
-        return Metrics::scrollBarMinSliderHeight();
+        return AdwaitaMetrics::scrollBarSizes().minSliderLength;
 
     // title bar
     case PM_TitleBarHeight:
@@ -4659,9 +4659,9 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option, SubContr
     case SC_ScrollBarGroove: {
         QRect groove(option->rect);
         if (horizontal) {
-            groove.adjust(Metrics::scrollBarTopBottomMargins(), 0, -Metrics::scrollBarTopBottomMargins(), 0);
+            groove.adjust(AdwaitaMetrics::scrollBarSizes().endMargin, 0, -AdwaitaMetrics::scrollBarSizes().endMargin, 0);
         } else {
-            groove.adjust(0, Metrics::scrollBarTopBottomMargins(), 0, -Metrics::scrollBarTopBottomMargins());
+            groove.adjust(0, AdwaitaMetrics::scrollBarSizes().endMargin, 0, -AdwaitaMetrics::scrollBarSizes().endMargin);
         }
         return groove;
     }
@@ -4683,7 +4683,7 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option, SubContr
 
         // Calculate the portion of this space that the slider should occupy
         int sliderSize = space * qreal(sliderOption->pageStep) / (sliderOption->maximum - sliderOption->minimum + sliderOption->pageStep);
-        sliderSize = qMax(sliderSize, Metrics::scrollBarMinSliderHeight());
+        sliderSize = qMax(sliderSize, AdwaitaMetrics::scrollBarSizes().minSliderLength);
         sliderSize = qMin(sliderSize, space);
 
         space -= sliderSize;
