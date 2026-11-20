@@ -16,7 +16,6 @@
 #include <QDockWidget>
 #include <QEvent>
 #include <QMenu>
-#include <QPainter>
 #include <QPixmap>
 #include <QPlatformSurfaceEvent>
 #include <QToolBar>
@@ -213,20 +212,7 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
     QImage shadowTexture = shadowRenderer.render();
 
     const QRect outerRect(QPoint(0, 0), shadowTexture.size());
-
-    // Mask out inner rect.
-    QPainter painter(&shadowTexture);
-    painter.setRenderHint(QPainter::Antialiasing);
-
-    const QMargins margins = shadowExtent(params);
-
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(Qt::black);
-    painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-    painter.drawRoundedRect(outerRect - margins, frameRadius, frameRadius);
-
-    // We're done.
-    painter.end();
+    BoxShadowRenderer::cutOutWindow(shadowTexture, outerRect - shadowExtent(params), frameRadius);
 
     const QPoint innerRectTopLeft = outerRect.center();
     _shadowTiles = TileSet(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);

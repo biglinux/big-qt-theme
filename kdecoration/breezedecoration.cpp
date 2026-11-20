@@ -383,16 +383,7 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(c
                             box.top() - outer.top() - ShadowOverlap,
                             outer.right() - box.right() - ShadowOverlap,
                             outer.bottom() - box.bottom() - ShadowOverlap);
-    QRectF inner = outer - padding;
-    inner.adjust(2, 2, -2, -2);
-
-    QPainter painter(&texture);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(Qt::black);
-    painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-    painter.drawRoundedRect(inner, radius + 0.5, radius + 0.5);
-    painter.end();
+    BoxShadowRenderer::cutOutWindow(texture, (outer - padding).adjusted(2, 2, -2, -2), radius + 0.5);
 
     auto shadow = std::make_shared<KDecoration3::DecorationShadow>();
     shadow->setPadding(padding);
