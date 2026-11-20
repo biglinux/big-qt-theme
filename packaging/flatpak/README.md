@@ -30,10 +30,13 @@ loads a plugin built with an older minor version of Qt 6, never a newer one, and
 
 ```sh
 flatpak install --user flathub org.kde.Sdk//6.10 org.kde.Platform//6.10
-flatpak-builder --user --force-clean --repo=repo build packaging/flatpak/org.kde.KStyle.Big.yml
+flatpak-builder --user --force-clean --state-dir=../kstyle-state --repo=../kstyle-repo ../kstyle-build packaging/flatpak/org.kde.KStyle.Big.yml
 ```
 
-This commits `runtime/org.kde.KStyle.Big/x86_64/6.10` to the repository `repo`.
+The state, build and repository directories sit outside the checkout:
+`flatpak-builder` otherwise leaves its `.flatpak-builder` cache in it.
+
+This commits `runtime/org.kde.KStyle.Big/x86_64/6.10` to the repository `../kstyle-repo`.
 
 ## Publish under later runtime versions
 
@@ -42,7 +45,7 @@ point version, so the 6.10 build serves the 6.11 runtime only under a branch nam
 6.11. Commit the same files under each later branch, without rebuilding:
 
 ```sh
-flatpak build-commit-from --src-ref=runtime/org.kde.KStyle.Big/x86_64/6.10 repo runtime/org.kde.KStyle.Big/x86_64/6.11
+flatpak build-commit-from --src-ref=runtime/org.kde.KStyle.Big/x86_64/6.10 ../kstyle-repo runtime/org.kde.KStyle.Big/x86_64/6.11
 ```
 
 Repeat for each new runtime version the extension should reach; both refs then point
@@ -62,7 +65,7 @@ The runtime never downloads a KStyle extension on its own (`no-autodownload`), s
 the person installs the branch of each runtime their programs use:
 
 ```sh
-flatpak remote-add --user --no-gpg-verify big-qt-theme repo
+flatpak remote-add --user --no-gpg-verify big-qt-theme ../kstyle-repo
 flatpak install --user big-qt-theme org.kde.KStyle.Big//6.10 org.kde.KStyle.Big//6.11
 ```
 

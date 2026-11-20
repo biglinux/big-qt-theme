@@ -24,6 +24,10 @@ Qt 5 style builds too, with the Frameworks 5 counterparts; `-DBUILD_QT5=OFF`
 skips it. [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) builds the
 `big-qt-theme` and `big-qt-theme-qt5` packages.
 
+Flatpak programs on the KDE runtime take the style from the
+`org.kde.KStyle.Big` extension, built once and published for each runtime
+version: [packaging/flatpak/README.md](packaging/flatpak/README.md).
+
 ## Use
 
 - Application style: `Big`, set as `widgetStyle=Big` under `[KDE]` in `kdeglobals`.
