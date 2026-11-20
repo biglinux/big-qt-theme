@@ -101,8 +101,13 @@ def main() -> int:
                 "QT_STYLE_OVERRIDE": "Big",
                 "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
                 "XDG_CONFIG_HOME": str(config_root),
+                "XDG_DATA_HOME": str(config_root / "data"),
             }
         )
+        # The desktop's platform theme sets fonts and palettes, and its portal
+        # high contrast; neither belongs to the mode under test.
+        environment.pop("QT_QPA_PLATFORMTHEME", None)
+        environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
         library_path = str(arguments.library_root.resolve())
         if inherited_path := environment.get("LD_LIBRARY_PATH"):
             library_path = f"{library_path}{os.pathsep}{inherited_path}"
