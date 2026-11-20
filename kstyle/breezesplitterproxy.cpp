@@ -61,57 +61,51 @@ void SplitterFactory::setEnabled(bool value)
 //____________________________________________________________________
 bool SplitterFactory::registerWidget(QWidget *widget)
 {
-    // check widget type
-    if (qobject_cast<QMainWindow *>(widget)) {
-        WidgetMap::iterator iter(_widgets.find(widget));
-        if (iter == _widgets.end() || !iter.value()) {
-            widget->installEventFilter(&_addEventFilter);
-            SplitterProxy *proxy(new SplitterProxy(widget, _enabled));
-            widget->removeEventFilter(&_addEventFilter);
-
-            widget->installEventFilter(proxy);
-            _widgets.insert(widget, proxy);
-
-        } else {
-            widget->removeEventFilter(iter.value().data());
-            widget->installEventFilter(iter.value().data());
-        }
-
-        return true;
-
-    } else if (qobject_cast<QSplitterHandle *>(widget)) {
-        QWidget *window(widget->window());
-        WidgetMap::iterator iter(_widgets.find(window));
-        if (iter == _widgets.end() || !iter.value()) {
-            window->installEventFilter(&_addEventFilter);
-            SplitterProxy *proxy(new SplitterProxy(window, _enabled));
-            window->removeEventFilter(&_addEventFilter);
-
-            widget->installEventFilter(proxy);
-            _widgets.insert(window, proxy);
-
-        } else {
-            widget->removeEventFilter(iter.value().data());
-            widget->installEventFilter(iter.value().data());
-        }
-
-        return true;
-
-    } else {
+    if (!qobject_cast<QMainWindow *>(widget) && !qobject_cast<QSplitterHandle *>(widget)) {
         return false;
     }
+
+    // last installed, first called
+    widget->removeEventFilter(this);
+    widget->installEventFilter(this);
+    return true;
 }
 
 //____________________________________________________________________
 void SplitterFactory::unregisterWidget(QWidget *widget)
 {
-    WidgetMap::iterator iter(_widgets.find(widget));
-    if (iter != _widgets.end()) {
-        if (iter.value()) {
-            iter.value().data()->deleteLater();
-        }
-        _widgets.erase(iter);
+    widget->removeEventFilter(this);
+    const SplitterProxyPointer proxy = _widgets.take(widget);
+    if (proxy) {
+        proxy.data()->deleteLater();
     }
+}
+
+//____________________________________________________________________
+bool SplitterFactory::eventFilter(QObject *object, QEvent *event)
+{
+    if (!_enabled) {
+        return false;
+    }
+
+    auto widget = static_cast<QWidget *>(object);
+    QWidget *window = qobject_cast<QMainWindow *>(widget) ? widget : widget->window();
+    SplitterProxy *proxy = _widgets.value(window).data();
+    // Only these two events can show a proxy.
+    if (!proxy && (event->type() == QEvent::HoverEnter || event->type() == QEvent::CursorChange)) {
+        window->installEventFilter(&_addEventFilter);
+        proxy = new SplitterProxy(window, true);
+        window->removeEventFilter(&_addEventFilter);
+        _widgets.insert(window, proxy);
+        connect(window, &QObject::destroyed, this, &SplitterFactory::windowDestroyed, Qt::UniqueConnection);
+    }
+    return proxy && proxy->eventFilter(object, event);
+}
+
+//____________________________________________________________________
+void SplitterFactory::windowDestroyed(QObject *window)
+{
+    _widgets.remove(window);
 }
 
 //____________________________________________________________________

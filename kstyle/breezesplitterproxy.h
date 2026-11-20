@@ -40,7 +40,12 @@ public:
     //* unregister widget
     void unregisterWidget(QWidget *);
 
+    //* hands the events of registered widgets to their window's proxy
+    bool eventFilter(QObject *, QEvent *) override;
+
 private:
+    void windowDestroyed(QObject *);
+
     //* enabled state
     bool _enabled;
 
@@ -50,8 +55,8 @@ private:
     //* pointer to SplitterProxy
     using SplitterProxyPointer = WeakPointer<SplitterProxy>;
 
-    //* registered widgets
-    using WidgetMap = QMap<QWidget *, SplitterProxyPointer>;
+    //* proxies by the window they cover, made on its first event while enabled
+    using WidgetMap = QMap<const QObject *, SplitterProxyPointer>;
     WidgetMap _widgets;
 };
 

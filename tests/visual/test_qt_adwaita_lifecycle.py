@@ -1,14 +1,24 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Verify that Adwaita polish mutations are owned and fully reversible."""
+"""Verify what polish, unpolish and a settings reload leave behind."""
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 import unittest
 
-from PyQt6.QtCore import QEvent, QMargins, QRect, Qt
-from PyQt6.QtGui import QAction, QColor, QFocusEvent, QImage, QPainter, QPalette
+from PyQt6.QtCore import QEvent, QMargins, QMetaObject, QPointF, QRect, Qt
+from PyQt6.QtGui import (
+    QAction,
+    QColor,
+    QFocusEvent,
+    QHoverEvent,
+    QImage,
+    QPainter,
+    QPalette,
+)
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -17,12 +27,31 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QGraphicsOpacityEffect,
     QLineEdit,
+    QMainWindow,
     QSpinBox,
+    QSplitter,
     QStyle,
     QStyleOptionToolButton,
     QToolButton,
     QWidget,
 )
+
+
+STYLE_CONFIG = Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc"
+
+
+def reload_style_settings(application: QApplication, text: str) -> None:
+    STYLE_CONFIG.write_text(text, encoding="utf-8")
+    QMetaObject.invokeMethod(application.style(), "configurationChanged")
+    application.processEvents()
+
+
+def splitter_proxies(window: QWidget) -> list[QWidget]:
+    return [
+        child
+        for child in window.findChildren(QWidget)
+        if child.metaObject().className() == "Big::SplitterProxy"
+    ]
 
 
 def palette_color(palette: QPalette, role: QPalette.ColorRole) -> QColor:
@@ -60,6 +89,14 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         cls.application = QApplication.instance() or QApplication([])
         if cls.application.style().objectName().lower() != "big":
             raise AssertionError("test requires the style plugin under validation")
+
+    def use_style_settings(self, settings: str) -> None:
+        """Add keys to the [Style] group until the test ends."""
+        original = STYLE_CONFIG.read_text(encoding="utf-8")
+        self.addCleanup(reload_style_settings, self.application, original)
+        reload_style_settings(
+            self.application, original.replace("[Style]\n", f"[Style]\n{settings}", 1)
+        )
 
     def test_line_edit_palette_is_restored(self) -> None:
         editor = QLineEdit()
@@ -186,6 +223,23 @@ class AdwaitaLifecycleTest(unittest.TestCase):
             menu_arrow_image(button, hovered=False) == expected,
             "a re-polished tool button draws its menu arrow with the old hover",
         )
+
+    def test_splitter_proxy_waits_until_enabled(self) -> None:
+        window = QMainWindow()
+        splitter = QSplitter()
+        splitter.addWidget(QWidget())
+        splitter.addWidget(QWidget())
+        window.setCentralWidget(splitter)
+        window.show()
+        self.addCleanup(window.close)
+        self.assertEqual(splitter_proxies(window), [])
+
+        self.use_style_settings("SplitterProxyEnabled=true\n")
+        hover = QHoverEvent(
+            QEvent.Type.HoverEnter, QPointF(1, 1), QPointF(1, 1), QPointF(-1, -1)
+        )
+        self.application.sendEvent(splitter.handle(1), hover)
+        self.assertEqual(len(splitter_proxies(window)), 1)
 
 
 if __name__ == "__main__":
