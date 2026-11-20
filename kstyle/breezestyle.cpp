@@ -346,7 +346,7 @@ void drawCheckButtonFocusOutline(QPainter *painter, const Big::Renderer *rendere
     const auto outline = renderer->alphaColor(renderer->focusColor(palette), opacity);
     painter->setPen(QPen(outline, Big::AdwaitaMetrics::FocusOutlineWidth));
     const QRectF focusRect = renderer->strokedRect(rect, Big::AdwaitaMetrics::FocusOutlineWidth);
-    const qreal radius = Big::Metrics::CheckBox_Radius + 3;
+    const qreal radius = Big::AdwaitaMetrics::checkBoxRadius() + 3;
     painter->drawRoundedRect(focusRect, radius, radius);
     painter->restore();
 }
@@ -939,12 +939,6 @@ ToolButtonMenuArrowStyle toolButtonMenuArrowStyle(const QStyleOption *option)
 
 namespace Big
 {
-
-namespace Metrics
-{
-qreal Frame_FrameRadius = 3; // set in Renderer::loadConfig
-qreal CheckBox_Radius = 0; // set in Renderer::loadConfig
-}
 
 //______________________________________________________________
 Style::Style()
@@ -5977,7 +5971,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
         // NOTE: working around weird issue with flat toolbuttons having unusually wide rects
         const auto clipRect = baseRect.adjusted(0, 0, flat ? -Metrics::ToolButton_InlineIndicatorWidth - Metrics::ToolButton_ItemSpacing * 2 : 0, 0);
         painter->setClipRect(visualRect(option, clipRect));
-        baseRect.adjust(0, 0, Metrics::Frame_FrameRadius + PenWidth::Shadow, 0);
+        baseRect.adjust(0, 0, AdwaitaMetrics::frameRadius() + PenWidth::Shadow, 0);
         baseRect = visualRect(option, baseRect);
     }
 
@@ -6185,22 +6179,22 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         // Make sure to check that the column exists, since columnWidth will report 0 for nonexistent columns too!
         if (treeItemView->columnViewportPosition(prevColumn) != -1) {
             if (viewItemPosition != QStyleOptionViewItem::Beginning && viewItemPosition != QStyleOptionViewItem::OnlyOne
-                && treeItemView->columnWidth(prevColumn) < Metrics::Frame_FrameRadius) {
-                rect.setX(rect.x() + Metrics::Frame_FrameRadius);
+                && treeItemView->columnWidth(prevColumn) < AdwaitaMetrics::frameRadius()) {
+                rect.setX(rect.x() + AdwaitaMetrics::frameRadius());
             }
         }
         if (treeItemView->columnViewportPosition(thisColumn) != -1) {
-            if (treeItemView->columnWidth(thisColumn) < Metrics::Frame_FrameRadius) {
+            if (treeItemView->columnWidth(thisColumn) < AdwaitaMetrics::frameRadius()) {
                 if (viewItemPosition == QStyleOptionViewItem::Beginning) {
-                    rect.setWidth(rect.width() + Metrics::Frame_FrameRadius);
+                    rect.setWidth(rect.width() + AdwaitaMetrics::frameRadius());
                 } else {
-                    rect.setX(rect.x() - Metrics::Frame_FrameRadius);
+                    rect.setX(rect.x() - AdwaitaMetrics::frameRadius());
                 }
             }
         }
         if (treeItemView->columnViewportPosition(nextColumn) != -1) {
-            if (viewItemPosition != QStyleOptionViewItem::End && treeItemView->columnWidth(nextColumn) < Metrics::Frame_FrameRadius) {
-                rect.setWidth(rect.width() - Metrics::Frame_FrameRadius);
+            if (viewItemPosition != QStyleOptionViewItem::End && treeItemView->columnWidth(nextColumn) < AdwaitaMetrics::frameRadius()) {
+                rect.setWidth(rect.width() - AdwaitaMetrics::frameRadius());
             }
         }
     }
@@ -6445,7 +6439,7 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     QRect baseRect = option->rect;
     const auto clipRect = visualRect(option, baseRect);
     painter->setClipRect(clipRect);
-    baseRect.adjust(-Metrics::Frame_FrameRadius - qRound(PenWidth::Shadow), 0, 0, 0);
+    baseRect.adjust(-AdwaitaMetrics::frameRadius() - qRound(PenWidth::Shadow), 0, 0, 0);
     baseRect = visualRect(option, baseRect);
 
     ButtonFrameState stateProperties;
@@ -7889,7 +7883,7 @@ bool Style::drawFocusFrame(const QStyleOption *option, QPainter *painter, const 
     QRect innerRect = targetWidgetRect;
     QRect outerRect = option->rect;
 
-    qreal innerRadius = Metrics::Frame_FrameRadius;
+    qreal innerRadius = AdwaitaMetrics::frameRadius();
     qreal outerRadius = innerRadius + vmargin;
 
     QPainterPath focusFramePath;
@@ -8053,7 +8047,7 @@ bool Style::drawRubberBandControl(const QStyleOption *option, QPainter *painter,
     background.setAlphaF(0.20);
 
     QPen pen(outline);
-    if (Metrics::Frame_FrameRadius < 0.4)
+    if (AdwaitaMetrics::frameRadius() < 0.4)
         pen.setJoinStyle(Qt::MiterJoin); // make low corner radii as sharp as possible
 
     painter->setPen(pen);
@@ -8322,10 +8316,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerTopRight;
             }
             if (isRightOfSelected) {
-                rect.adjust(-Metrics::Frame_FrameRadius, 0, 0, 0);
+                rect.adjust(-AdwaitaMetrics::frameRadius(), 0, 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, Metrics::Frame_FrameRadius, 0);
+                rect.adjust(0, 0, AdwaitaMetrics::frameRadius(), 0);
             } else if (!isLast) {
                 rect.adjust(0, 0, overlap, 0);
             }
@@ -8344,10 +8338,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerBottomRight;
             }
             if (isRightOfSelected) {
-                rect.adjust(-Metrics::Frame_FrameRadius, 0, 0, 0);
+                rect.adjust(-AdwaitaMetrics::frameRadius(), 0, 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, Metrics::Frame_FrameRadius, 0);
+                rect.adjust(0, 0, AdwaitaMetrics::frameRadius(), 0);
             } else if (!isLast) {
                 rect.adjust(0, 0, overlap, 0);
             }
@@ -8366,10 +8360,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerBottomLeft;
             }
             if (isRightOfSelected) {
-                rect.adjust(0, -Metrics::Frame_FrameRadius, 0, 0);
+                rect.adjust(0, -AdwaitaMetrics::frameRadius(), 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, 0, Metrics::Frame_FrameRadius);
+                rect.adjust(0, 0, 0, AdwaitaMetrics::frameRadius());
             } else if (!isLast) {
                 rect.adjust(0, 0, 0, overlap);
             }
@@ -8388,10 +8382,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerBottomRight;
             }
             if (isRightOfSelected) {
-                rect.adjust(0, -Metrics::Frame_FrameRadius, 0, 0);
+                rect.adjust(0, -AdwaitaMetrics::frameRadius(), 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, 0, Metrics::Frame_FrameRadius);
+                rect.adjust(0, 0, 0, AdwaitaMetrics::frameRadius());
             } else if (!isLast) {
                 rect.adjust(0, 0, 0, overlap);
             }

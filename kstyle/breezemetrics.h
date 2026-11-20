@@ -446,7 +446,6 @@ namespace Metrics
 
 // frames
 static constexpr int Frame_FrameWidth = 2;
-extern qreal Frame_FrameRadius; // set in Renderer::loadConfig
 
 // layout
 static constexpr int Layout_TopLevelMarginWidth = 10;
@@ -490,7 +489,6 @@ static constexpr int MenuButton_IndicatorWidth = 20;
 static constexpr int CheckBox_Size = 20;
 static constexpr int CheckBox_FocusMarginWidth = 2;
 static constexpr int CheckBox_ItemSpacing = 4;
-extern qreal CheckBox_Radius; // set in Renderer::loadConfig
 
 // menubar items
 static constexpr int MenuBarItem_MarginWidth = 10;

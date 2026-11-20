@@ -370,7 +370,7 @@ public:
     //* frame radius
     qreal frameRadius(const int penWidth = PenWidth::NoPen, const qreal bias = 0) const
     {
-        return qMax(Metrics::Frame_FrameRadius - (0.5 * penWidth) + bias, 0.0);
+        return qMax(AdwaitaMetrics::frameRadius() - (0.5 * penWidth) + bias, 0.0);
     }
 
     //* frame radius with new pen width

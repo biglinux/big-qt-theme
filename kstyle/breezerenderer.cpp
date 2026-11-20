@@ -135,9 +135,6 @@ void Renderer::loadConfig()
     if (_inactiveTitleBarColor.alpha() == 255) {
         _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
     }
-
-    Metrics::Frame_FrameRadius = AdwaitaMetrics::frameRadius();
-    Metrics::CheckBox_Radius = AdwaitaMetrics::checkBoxRadius();
 }
 
 //____________________________________________________________________
@@ -1310,7 +1307,7 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
     }
     painter->setPen(sunken && state == CheckOff ? Qt::NoPen : QPen(penBrush, 2));
 
-    const auto radius = Metrics::CheckBox_Radius;
+    const auto radius = AdwaitaMetrics::checkBoxRadius();
     QColor adwaitaAccent = palette.color(QPalette::Active, QPalette::Highlight);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
@@ -1566,7 +1563,7 @@ void Renderer::renderSliderGroove(QPainter *painter, const QRectF &rect, const Q
     QRectF baseRect(rect);
     baseRect.adjust(0.5, 0.5, -0.5, -0.5);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * AdwaitaMetrics::SliderGrooveThickness;
@@ -1684,7 +1681,7 @@ void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, co
     QRectF baseRect(rect);
     baseRect.adjust(0.5, 0.5, -0.5, -0.5);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * Metrics::ProgressBar_Thickness;
@@ -1714,7 +1711,7 @@ void Renderer::renderProgressBarBusyContents(QPainter *painter,
 
     const QRectF baseRect(rect);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * Metrics::ProgressBar_Thickness;
@@ -1766,7 +1763,7 @@ void Renderer::renderScrollBarHandle(QPainter *painter, const QRectF &rect, cons
     const QRectF baseRect(rect);
 
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * std::min({baseRect.width(), baseRect.height()});
@@ -1792,7 +1789,7 @@ void Renderer::renderScrollBarGroove(QPainter *painter, const QRectF &rect, cons
 
     const QRectF baseRect(rect);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * std::min({baseRect.width(), baseRect.height()});
