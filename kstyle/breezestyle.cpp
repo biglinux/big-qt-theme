@@ -796,6 +796,16 @@ QColor widgetSurfaceColor(const QPalette &fallbackPalette, const QWidget *widget
     return surfaceWidget ? surfaceWidget->palette().color(group, surfaceWidget->backgroundRole()) : fallbackPalette.color(group, QPalette::Window);
 }
 
+//* An entry's fill over its plane: under depth a well, darker than the plane in either scheme.
+QColor entryFill(const QColor &surface, const QColor &text)
+{
+    const QColor wellTone = Big::AdwaitaMetrics::depthRecipe().wellTone;
+    if (Big::AdwaitaMetrics::functionalDepthEnabled() && wellTone.alpha() > 0) {
+        return wellTone;
+    }
+    return KColorUtils::mix(surface, text, Big::AdwaitaMetrics::EntryFillMix);
+}
+
 void updateTextSelectionPalette(QWidget *widget, bool focused)
 {
     if (!usesTextSelectionPalette(widget)) {
@@ -817,7 +827,7 @@ void updateTextSelectionPalette(QWidget *widget, bool focused)
     }
     if (qobject_cast<const QLineEdit *>(widget)) {
         const QColor surface = widgetSurfaceColor(palette, widget);
-        const QColor background = KColorUtils::mix(surface, palette.color(QPalette::Active, QPalette::Text), Big::AdwaitaMetrics::EntryFillMix);
+        const QColor background = entryFill(surface, palette.color(QPalette::Active, QPalette::Text));
         const QColor placeholder = KColorUtils::mix(background, palette.color(QPalette::Active, QPalette::Text), dimmedOpacity());
         palette.setColor(QPalette::Active, QPalette::Base, background);
         palette.setColor(QPalette::Inactive, QPalette::Base, background);
@@ -1530,8 +1540,7 @@ void Style::updateSpinBoxEditorPalette(QAbstractSpinBox *spinBox) const
     const QPalette &spinBoxPalette = spinBox->palette();
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
         const QColor surface = BigPrivate::widgetSurfaceColor(spinBoxPalette, spinBox, group);
-        const QColor background =
-            spinBox->hasFrame() ? KColorUtils::mix(surface, spinBoxPalette.color(group, QPalette::Text), AdwaitaMetrics::EntryFillMix) : surface;
+        const QColor background = spinBox->hasFrame() ? BigPrivate::entryFill(surface, spinBoxPalette.color(group, QPalette::Text)) : surface;
         editorPalette.setColor(group, QPalette::Base, background);
     }
     const QColor disabledSurface = BigPrivate::widgetSurfaceColor(spinBoxPalette, spinBox);
@@ -5651,11 +5660,7 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     // chrome. Adwaita entries are composed over the window surface.
     const auto surface =
         isQuickControl ? QApplication::palette().color(QPalette::Active, QPalette::Window) : BigPrivate::widgetSurfaceColor(activePalette, widget);
-    // Under depth a field is a well, darker than its plane in either scheme.
-    const QColor wellTone = AdwaitaMetrics::depthRecipe().wellTone;
-    const auto background = AdwaitaMetrics::functionalDepthEnabled() && wellTone.alpha() > 0
-        ? wellTone
-        : KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::EntryFillMix);
+    const auto background = BigPrivate::entryFill(surface, activePalette.color(QPalette::Text));
     const qreal focusProgress = mode == AnimationFocus && opacity != AnimationData::OpacityInvalid ? qBound(0.0, opacity, 1.0) : (hasFocus ? 1.0 : 0.0);
     QPen outline(Qt::NoPen);
     if (focusProgress > 0) {
@@ -9644,7 +9649,7 @@ void Style::renderSpinBoxArrow(const SubControl &subControl, const QStyleOptionS
     QPalette activePalette(palette);
     activePalette.setCurrentColorGroup(QPalette::Active);
     const QColor parentSurface = BigPrivate::widgetSurfaceColor(activePalette, widget);
-    const QColor surface = option->frame ? KColorUtils::mix(parentSurface, activePalette.color(QPalette::Text), AdwaitaMetrics::EntryFillMix) : parentSurface;
+    const QColor surface = option->frame ? BigPrivate::entryFill(parentSurface, activePalette.color(QPalette::Text)) : parentSurface;
     const QColor text = activePalette.color(QPalette::Text);
 
     if (!option->frame) {
