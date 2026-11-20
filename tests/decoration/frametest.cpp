@@ -92,6 +92,20 @@ private Q_SLOTS:
         QVERIFY(frameShadowLayers(settings, true).isEmpty());
         QCOMPARE(frameShadowLayers(settings, false).size(), 2);
     }
+
+    void titleBarRoundsTopCornersOnly()
+    {
+        const QRectF bar(0, 0, 100, 28);
+        const QPainterPath rounded = titleBarShape(bar, 8);
+        QVERIFY(!rounded.contains(QPointF(0.5, 0.5)));
+        QVERIFY(!rounded.contains(QPointF(99.5, 0.5)));
+        QVERIFY(rounded.contains(QPointF(50, 0.5)));
+        QVERIFY(rounded.contains(QPointF(0.5, 27.5)));
+        QVERIFY(rounded.contains(QPointF(99.5, 27.5)));
+        QVERIFY(!rounded.contains(QPointF(50, 30)));
+
+        QVERIFY(titleBarShape(bar, 0).contains(QPointF(0.5, 0.5)));
+    }
 };
 
 QTEST_GUILESS_MAIN(FrameTest)

@@ -107,6 +107,13 @@ QColor Decoration::titleBarColor() const
     return color;
 }
 
+QPainterPath Decoration::barShape() const
+{
+    const QRectF bar(QPointF(0, 0), QSizeF(size().width(), borderTop()));
+    const bool square = isMaximized() || !settings()->isAlphaChannelSupported();
+    return titleBarShape(bar, square ? 0 : m_cornerRadius);
+}
+
 QColor Decoration::fontColor() const
 {
     return window()->color(window()->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::Foreground);
@@ -273,13 +280,7 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
     painter->setBrush(titleBarColor());
-    if (isMaximized() || !settings()->isAlphaChannelSupported()) {
-        painter->drawRect(bar);
-    } else {
-        // Round the top corners only; the bar's foot meets the window.
-        painter->setClipRect(bar, Qt::IntersectClip);
-        painter->drawRoundedRect(bar.adjusted(0, 0, 0, m_cornerRadius), m_cornerRadius, m_cornerRadius);
-    }
+    painter->drawPath(barShape());
 
     if (m_internalSettings->drawTitleBarSeparator() && !window()->isShaded()) {
         // libadwaita's header shade: faint on a light bar, deeper on a dark one.

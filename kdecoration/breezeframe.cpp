@@ -48,4 +48,17 @@ QList<FrameShadowLayer> frameShadowLayers(const InternalSettings &settings, bool
     };
 }
 
+QPainterPath titleBarShape(const QRectF &bar, qreal radius)
+{
+    QPainterPath shape;
+    if (radius <= 0) {
+        shape.addRect(bar);
+        return shape;
+    }
+    shape.addRoundedRect(bar.adjusted(0, 0, 0, radius), radius, radius);
+    QPainterPath foot;
+    foot.addRect(bar);
+    return shape.intersected(foot);
+}
+
 } // namespace Big

@@ -52,6 +52,8 @@ public:
     qreal buttonIcon() const;
 
     QColor titleBarColor() const;
+    //* the bar's outline, which its integrated buttons stay inside
+    QPainterPath barShape() const;
     QColor fontColor() const;
 
     bool isMaximized() const

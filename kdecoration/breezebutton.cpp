@@ -173,6 +173,8 @@ void Button::paint(QPainter *painter, const QRectF &repaintRegion)
         if (isPressed() || toggledOn || m_hover > 0) {
             fill.setAlphaF(fill.alphaF() * (isPressed() || toggledOn ? 1.0 : m_hover));
             painter->setBrush(fill);
+            // The outer slots meet the bar's rounded corners.
+            painter->setClipPath(d->barShape(), Qt::IntersectClip);
             painter->drawRect(box);
         }
         break;

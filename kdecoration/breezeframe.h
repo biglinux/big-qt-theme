@@ -10,6 +10,7 @@
 
 #include <QColor>
 #include <QList>
+#include <QPainterPath>
 #include <QPoint>
 
 namespace Big
@@ -26,5 +27,8 @@ struct FrameShadowLayer {
 //* The frame's shadow as [ShadowStyle] sets it for an active or inactive
 //* window; no layer for ShadowNone.
 QList<FrameShadowLayer> frameShadowLayers(const InternalSettings &settings, bool active);
+
+//* The title bar's outline: the top corners rounded by radius, the foot square.
+QPainterPath titleBarShape(const QRectF &bar, qreal radius);
 
 } // namespace Big
