@@ -576,16 +576,22 @@ bool isUrlNavigatorToggleButton(const QWidget *widget)
     return widget && QString::fromLatin1(widget->metaObject()->className()).endsWith(QLatin1String("KUrlNavigatorToggleButton"));
 }
 
-//* A view of files or items is content: while windows are translucent it is
-//* painted at their opacity (Style::eventFilterScrollArea), as GTK paints
-//* its content plane, rather than filled solid.
-bool isTranslucentContentView(const QAbstractScrollArea *scrollArea)
+//* A view of files or items on the Base plane, which the application did not style.
+bool isContentView(const QAbstractScrollArea *scrollArea)
 {
     const QWidget *viewport = scrollArea->viewport();
-    return Big::AdwaitaMetrics::windowOpacity() < 1.0 && viewport && viewport->backgroundRole() == QPalette::Base && scrollArea->styleSheet().isEmpty()
-        && !scrollArea->property(Big::PropertyNames::sidePanelView).toBool() && !scrollArea->inherits("QComboBoxListView")
+    return viewport && viewport->backgroundRole() == QPalette::Base && scrollArea->styleSheet().isEmpty()
         && (scrollArea->inherits("KItemListContainer") || scrollArea->inherits("KItemListContainerViewport")
             || qobject_cast<const QAbstractItemView *>(scrollArea));
+}
+
+//* While windows are translucent a content view is painted at their opacity
+//* (Style::eventFilterScrollArea), as GTK paints its content plane, rather
+//* than filled solid.
+bool isTranslucentContentView(const QAbstractScrollArea *scrollArea)
+{
+    return Big::AdwaitaMetrics::windowOpacity() < 1.0 && !scrollArea->property(Big::PropertyNames::sidePanelView).toBool()
+        && !scrollArea->inherits("QComboBoxListView") && isContentView(scrollArea);
 }
 
 //* WCAG contrast between two opaque colours.
@@ -717,10 +723,7 @@ std::optional<LayoutCard> layoutCard(const QWidget *widget)
 //* A content view on the content card lets the card show through it.
 bool isLayoutCardView(const QAbstractScrollArea *scrollArea)
 {
-    const QWidget *viewport = scrollArea->viewport();
-    if (!Big::AdwaitaMetrics::layoutRecipe().cards || !viewport || viewport->backgroundRole() != QPalette::Base || !scrollArea->styleSheet().isEmpty()
-        || !(scrollArea->inherits("KItemListContainer") || scrollArea->inherits("KItemListContainerViewport")
-             || qobject_cast<const QAbstractItemView *>(scrollArea))) {
+    if (!Big::AdwaitaMetrics::layoutRecipe().cards || !isContentView(scrollArea)) {
         return false;
     }
     for (const QWidget *parent = scrollArea->parentWidget(); parent && !parent->isWindow(); parent = parent->parentWidget()) {
