@@ -7765,8 +7765,8 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     // define handle rect
     QRect handleRect;
     const bool horizontal(state & State_Horizontal);
-    const int expandedWidth = AdwaitaMetrics::ScrollBarHandleWidth;
-    const int restingWidth = AdwaitaMetrics::ScrollBarHandleNarrowWidth;
+    const int expandedWidth = AdwaitaMetrics::scrollBarSizes().handleWidth;
+    const int restingWidth = AdwaitaMetrics::scrollBarSizes().restingHandleWidth;
     const int handleWidth = qRound(restingWidth + (expandedWidth - restingWidth) * grooveProgress);
     if (horizontal) {
         handleRect = centerRect(rect, rect.width(), handleWidth);
@@ -9386,8 +9386,8 @@ bool Style::drawScrollBarComplexControl(const QStyleOptionComplex *option, QPain
         const auto color(_renderer->alphaColor(palette.color(QPalette::WindowText), grooveAlpha * grooveProgress));
         const auto &state(option->state);
         const bool horizontal(state & State_Horizontal);
-        const int expandedWidth = AdwaitaMetrics::ScrollBarHandleWidth;
-        const int restingWidth = AdwaitaMetrics::ScrollBarHandleNarrowWidth;
+        const int expandedWidth = AdwaitaMetrics::scrollBarSizes().handleWidth;
+        const int restingWidth = AdwaitaMetrics::scrollBarSizes().restingHandleWidth;
 
         const int grooveWidth = qRound(restingWidth + (expandedWidth - restingWidth) * grooveProgress);
         grooveRect = horizontal ? centerRect(grooveRect, grooveRect.width(), grooveWidth) : centerRect(grooveRect, grooveWidth, grooveRect.height());

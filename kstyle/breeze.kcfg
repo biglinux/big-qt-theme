@@ -318,7 +318,7 @@
     </entry>
     
     <entry name="ScrollBarSliderThicknessMouseNotOverPercent" type = "Int">
-       <default>75</default>
+       <default>38</default>
        <min>1</min>
        <max>100</max>
     </entry>

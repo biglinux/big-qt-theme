@@ -97,8 +97,6 @@ static constexpr qreal ScrollBarGrooveAlpha = 0.10;
 static constexpr qreal ScrollBarHandleAlpha = 0.12;
 static constexpr qreal ScrollBarHandleHoverAlpha = 0.40;
 static constexpr qreal ScrollBarHandlePressedAlpha = 0.60;
-static constexpr int ScrollBarHandleWidth = 8;
-static constexpr int ScrollBarHandleNarrowWidth = 3;
 static constexpr int ControlHeight = 34;
 static constexpr int SpinButtonExtent = 34;
 static constexpr int SpinButtonDiameter = 30;
@@ -266,6 +264,9 @@ struct ScrollBarSizes {
     int endMargin = 4;
     int extent = 19;
     int minSliderLength = 36;
+    //* The handle's width with the pointer over the bar, and at rest.
+    int handleWidth = 8;
+    int restingHandleWidth = 3;
 };
 
 inline ScrollBarSizes &scrollBarSizesCache()
@@ -319,6 +320,9 @@ inline void refreshConfigurationCache()
         .endMargin = qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins(),
         .extent = StyleConfigData::scrollBarSliderThicknessMouseOver() + 2 * StyleConfigData::scrollBarSliderPadding() + 1,
         .minSliderLength = StyleConfigData::scrollBarMinSliderHeight(),
+        .handleWidth = StyleConfigData::scrollBarSliderThicknessMouseOver(),
+        .restingHandleWidth =
+            qMax(1, qRound(StyleConfigData::scrollBarSliderThicknessMouseOver() * StyleConfigData::scrollBarSliderThicknessMouseNotOverPercent() / 100.0)),
     };
 }
 
