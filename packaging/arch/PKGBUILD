@@ -33,6 +33,7 @@ makedepends=(
 checkdepends=(
   dbus
   python-pyqt6
+  weston
 )
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
