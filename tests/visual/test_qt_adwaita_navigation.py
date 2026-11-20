@@ -8,8 +8,9 @@ from __future__ import annotations
 import os
 import unittest
 
-from PyQt6.QtCore import QPoint, QPointF, QRect, QSize, Qt
+from PyQt6.QtCore import QT_VERSION, QPoint, QPointF, QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette, QWheelEvent
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -126,6 +127,27 @@ class AdwaitaNavigationTest(unittest.TestCase):
                 scroll_wheel_down(widget)
                 self.assertEqual(widget.currentIndex(), 0)
                 widget.close()
+
+    @unittest.skipIf(QT_VERSION < 0x060C00, "Qt asks for the icons from 6.12")
+    def test_tab_scroll_buttons_show_symbolic_icons(self) -> None:
+        shapes = {
+            QTabBar.Shape.RoundedNorth: ["go-next-symbolic", "go-previous-symbolic"],
+            QTabBar.Shape.RoundedWest: ["go-down-symbolic", "go-up-symbolic"],
+        }
+        for shape, icons in shapes.items():
+            with self.subTest(shape=shape):
+                tab_bar = QTabBar()
+                tab_bar.setShape(shape)
+                for index in range(20):
+                    tab_bar.addTab(f"Tab {index}")
+                tab_bar.resize(120, 120)
+                tab_bar.show()
+                self.assertTrue(QTest.qWaitForWindowExposed(tab_bar))
+                buttons = tab_bar.findChildren(QToolButton)
+                self.assertEqual(
+                    sorted(button.icon().name() for button in buttons), icons
+                )
+                tab_bar.close()
 
     def test_dolphin_space_menu_fits_status_bar(self) -> None:
         space_info = StatusBarSpaceInfo()

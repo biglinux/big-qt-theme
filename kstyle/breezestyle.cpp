@@ -3785,6 +3785,22 @@ QIcon Style::standardIconImplementation(StandardPixmap standardPixmap, const QSt
         icon = toolBarExtensionIcon(standardPixmap, option, widget);
         break;
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    // libadwaita's tab bar scrolls with the symbolic arrows of the icon theme.
+    case SP_TabScrollLeftButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-previous-symbolic"));
+        break;
+    case SP_TabScrollRightButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-next-symbolic"));
+        break;
+    case SP_TabScrollUpButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-up-symbolic"));
+        break;
+    case SP_TabScrollDownButton:
+        icon = QIcon::fromTheme(QStringLiteral("go-down-symbolic"));
+        break;
+#endif
+
     default:
         break;
     }
