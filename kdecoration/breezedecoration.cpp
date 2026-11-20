@@ -157,6 +157,10 @@ bool Decoration::init()
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, SettingsProvider::self(), &SettingsProvider::reconfigure, Qt::UniqueConnection);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
+    connect(s.get(), &KDecoration3::DecorationSettings::alphaChannelSupportedChanged, this, [this]() {
+        updateTranslucency();
+        update();
+    });
     connect(PortalAppearance::self(), &PortalAppearance::highContrastChanged, this, [this]() {
         updateTranslucency();
         update();
@@ -180,6 +184,7 @@ bool Decoration::init()
         update(titleBar());
     });
     connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::recalculateBorders);
+    connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::updateTranslucency);
     connect(c, &KDecoration3::DecoratedWindow::maximizedHorizontallyChanged, this, &Decoration::recalculateBorders);
     connect(c, &KDecoration3::DecoratedWindow::maximizedVerticallyChanged, this, &Decoration::recalculateBorders);
     connect(c, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::recalculateBorders);
@@ -242,8 +247,9 @@ void Decoration::updateTranslucency()
     // decorations of no change to it, so every update reads it again.
     m_blurAvailable = KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
     const bool translucent = titleBarAlpha() < 255;
-    // Rounded corners let the desktop through even on an opaque bar.
-    setOpaque(!translucent && isMaximized());
+    // Rounded corners let the desktop through even on an opaque bar; a tiled
+    // window and a screen without alpha have square ones (barShape).
+    setOpaque(!translucent && (isTiled() || !settings()->isAlphaChannelSupported()));
     if (translucent && m_internalSettings->blurTransparentTitleBars()) {
         setBlurRegion(QRegion(QRectF(0, 0, size().width(), borderTop()).toAlignedRect()));
     } else {

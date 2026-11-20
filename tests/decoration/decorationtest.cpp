@@ -23,6 +23,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainter>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -244,9 +245,15 @@ public:
     {
         return false;
     }
+    void setAlphaChannelSupported(bool supported)
+    {
+        m_alphaChannelSupported = supported;
+        Q_EMIT decorationSettings()->alphaChannelSupportedChanged(supported);
+    }
+
     bool isAlphaChannelSupported() const override
     {
-        return true;
+        return m_alphaChannelSupported;
     }
     bool isCloseOnDoubleClickOnMenu() const override
     {
@@ -271,6 +278,7 @@ public:
 
 private:
     QFont m_font;
+    bool m_alphaChannelSupported = true;
 };
 
 class TestBridge : public KDecoration3::DecorationBridge
@@ -604,6 +612,27 @@ private Q_SLOTS:
         writeKwinBlurEnabled(true);
         QTRY_COMPARE(paintedBarAlpha(frame), 153);
         QVERIFY(!frame.decoration->blurRegion().isEmpty());
+    }
+
+    void opaqueBarWithSquareCornersIsOpaque()
+    {
+        // Without blur the bar is opaque, and only rounded corners show the desktop.
+        qputenv(NoBlur, "1");
+        const auto blurBack = qScopeGuard([] {
+            qunsetenv(NoBlur);
+        });
+        Frame frame;
+        QVERIFY(frame.initialized);
+        QVERIFY(!frame.decoration->isOpaque());
+
+        frame.window().setAdjacentScreenEdges(Qt::LeftEdge | Qt::TopEdge | Qt::BottomEdge);
+        QVERIFY(frame.decoration->isOpaque());
+
+        frame.window().setAdjacentScreenEdges({});
+        QVERIFY(!frame.decoration->isOpaque());
+
+        frame.bridge.lastSettings->setAlphaChannelSupported(false);
+        QVERIFY(frame.decoration->isOpaque());
     }
 
 private:
