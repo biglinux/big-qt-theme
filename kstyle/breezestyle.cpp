@@ -132,8 +132,10 @@ constexpr auto SliderVisualFocusProperty = "_bigAdwaitaSliderVisualFocus";
 constexpr auto DialVisualFocusProperty = "_bigAdwaitaDialVisualFocus";
 constexpr auto GroupBoxVisualFocusProperty = "_bigAdwaitaGroupBoxVisualFocus";
 constexpr auto DockMaskProperty = "_bigAdwaitaDockMask";
-constexpr auto WindowBlurRegionProperty = "_bigWindowBlurRegion";
-constexpr auto ToolsAreaBlurRegionProperty = "_bigToolsAreaBlurRegion";
+// Kept on the QWindow the blur was asked for, so a new platform window asks again.
+constexpr auto WindowBlurRectProperty = "_bigWindowBlurRect";
+constexpr auto WindowBlurRadiusProperty = "_bigWindowBlurRadius";
+constexpr auto ToolsAreaBlurRectProperty = "_bigToolsAreaBlurRect";
 constexpr auto LayoutCardProperty = "_bigLayoutCard";
 constexpr auto LayoutCardViewProperty = "_bigLayoutCardView";
 
@@ -3307,7 +3309,7 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
     }
 #endif
 
-    auto rect = _toolsArea->toolsAreaRect(*mw);
+    const QRect rect = _toolsArea->toolsAreaRect(*mw);
     if (rect.height() == 0) {
         auto bg = mw->rect();
         painter->setPen(Qt::NoPen);
@@ -3315,7 +3317,6 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
         painter->drawRect(bg);
     } else {
         auto bg = mw->rect();
-        auto rect = _toolsArea->toolsAreaRect(*mw);
         bg.setTop(rect.height() - 1);
 
         painter->setPen(Qt::NoPen);
@@ -3337,11 +3338,12 @@ void Style::blurBehindTranslucentWindow(const QWidget *window) const
     const int radius = square ? 0 : qRound(_renderer->decorationConfig()->windowCornerRadius());
     const QRect rect = window->rect();
     // Painting happens far more often than the shape changes.
-    const QString shape = QStringLiteral("%1 %2x%3 %4").arg(quintptr(window->windowHandle())).arg(rect.width()).arg(rect.height()).arg(radius);
-    if (window->property(WindowBlurRegionProperty).toString() == shape) {
+    QWindow *handle = window->windowHandle();
+    if (handle->property(WindowBlurRectProperty).toRect() == rect && handle->property(WindowBlurRadiusProperty).toInt() == radius) {
         return;
     }
-    const_cast<QWidget *>(window)->setProperty(WindowBlurRegionProperty, shape);
+    handle->setProperty(WindowBlurRectProperty, rect);
+    handle->setProperty(WindowBlurRadiusProperty, radius);
 
     QRegion region(rect);
     if (radius > 0) {
@@ -3353,7 +3355,7 @@ void Style::blurBehindTranslucentWindow(const QWidget *window) const
         region += leftRound.intersected(QRegion(left));
         region += rightRound.intersected(QRegion(right));
     }
-    KWindowEffects::enableBlurBehind(window->windowHandle(), true, region);
+    KWindowEffects::enableBlurBehind(handle, true, region);
 }
 
 void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
@@ -3439,11 +3441,10 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
                 // The blur renderer blurs whole windows; the tools area needs a
                 // region. Painting happens far more often than it changes.
                 w->winId(); // force creation of the window handle
-                const QString shape =
-                    QStringLiteral("%1 %2,%3 %4x%5").arg(quintptr(w->windowHandle())).arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height());
-                if (w->property(ToolsAreaBlurRegionProperty).toString() != shape) {
-                    const_cast<QWidget *>(w)->setProperty(ToolsAreaBlurRegionProperty, shape);
-                    KWindowEffects::enableBlurBehind(w->windowHandle(), true, rect);
+                QWindow *handle = w->windowHandle();
+                if (handle->property(ToolsAreaBlurRectProperty).toRect() != rect) {
+                    handle->setProperty(ToolsAreaBlurRectProperty, rect);
+                    KWindowEffects::enableBlurBehind(handle, true, rect);
                 }
             }
         }
@@ -3807,13 +3808,17 @@ void Style::loadConfiguration()
     // compositor without blur, which paint them opaque: the next paint asks
     // for blur again where it is on.
     for (QWidget *window : qApp->topLevelWidgets()) {
-        window->setProperty(ToolsAreaBlurRegionProperty, QVariant());
-        if (!window->windowHandle() || !_renderer->hasAlphaChannel(window)) {
+        QWindow *handle = window->windowHandle();
+        if (!handle) {
             continue;
         }
-        window->setProperty(WindowBlurRegionProperty, QVariant());
+        handle->setProperty(ToolsAreaBlurRectProperty, QVariant());
+        if (!_renderer->hasAlphaChannel(window)) {
+            continue;
+        }
+        handle->setProperty(WindowBlurRectProperty, QVariant());
         if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::opaqueSurfaces()) {
-            KWindowEffects::enableBlurBehind(window->windowHandle(), false);
+            KWindowEffects::enableBlurBehind(handle, false);
         }
         window->update();
     }
