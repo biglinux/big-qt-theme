@@ -19,8 +19,19 @@ namespace Big
 // The common library has a DecorationButtonType of its own, a copy of
 // KDecoration's in the same order.
 using ButtonType = KDecoration3::DecorationButtonType;
-static_assert(int(ButtonType::Close) == int(DecorationButtonType::Close)
-              && int(ButtonType::ExcludeFromCapture) == int(DecorationButtonType::ExcludeFromCapture));
+static_assert(int(ButtonType::Menu) == int(DecorationButtonType::Menu));
+static_assert(int(ButtonType::ApplicationMenu) == int(DecorationButtonType::ApplicationMenu));
+static_assert(int(ButtonType::OnAllDesktops) == int(DecorationButtonType::OnAllDesktops));
+static_assert(int(ButtonType::Minimize) == int(DecorationButtonType::Minimize));
+static_assert(int(ButtonType::Maximize) == int(DecorationButtonType::Maximize));
+static_assert(int(ButtonType::Close) == int(DecorationButtonType::Close));
+static_assert(int(ButtonType::ContextHelp) == int(DecorationButtonType::ContextHelp));
+static_assert(int(ButtonType::Shade) == int(DecorationButtonType::Shade));
+static_assert(int(ButtonType::KeepBelow) == int(DecorationButtonType::KeepBelow));
+static_assert(int(ButtonType::KeepAbove) == int(DecorationButtonType::KeepAbove));
+static_assert(int(ButtonType::Custom) == int(DecorationButtonType::Custom));
+static_assert(int(ButtonType::Spacer) == int(DecorationButtonType::Spacer));
+static_assert(int(ButtonType::ExcludeFromCapture) == int(DecorationButtonType::ExcludeFromCapture));
 
 namespace
 {
