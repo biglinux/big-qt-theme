@@ -1,0 +1,187 @@
+# SPDX-FileCopyrightText: 2026 BigLinux Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Regression checks for keyboard focus rings."""
+
+from __future__ import annotations
+
+import unittest
+
+from PyQt6.QtCore import QEvent, QRect, Qt
+from PyQt6.QtGui import QColor, QFocusEvent, QImage, QPainter
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QFocusFrame,
+    QFrame,
+    QGraphicsWidget,
+    QGroupBox,
+    QListWidget,
+    QPushButton,
+    QStyle,
+    QStyleOptionFocusRect,
+    QTextEdit,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+BUTTON_VISUAL_FOCUS = "_bigAdwaitaButtonVisualFocus"
+
+
+def shown_window(*children: QWidget) -> QWidget:
+    window = QWidget()
+    layout = QVBoxLayout(window)
+    for child in children:
+        layout.addWidget(child)
+    window.show()
+    window.activateWindow()
+    if not QTest.qWaitForWindowActive(window):
+        raise AssertionError("focus test window never became active")
+    return window
+
+
+def focus_frame_target() -> QWidget | None:
+    for widget in QApplication.allWidgets():
+        if isinstance(widget, QFocusFrame) and widget.isVisible():
+            return widget.widget()
+    return None
+
+
+def rendered_focus_rect(
+    option: QStyleOptionFocusRect, widget: QWidget | None
+) -> QImage:
+    image = QImage(option.rect.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor(0, 0, 0, 0))
+    painter = QPainter(image)
+    QApplication.style().drawPrimitive(
+        QStyle.PrimitiveElement.PE_FrameFocusRect, option, painter, widget
+    )
+    painter.end()
+    return image
+
+
+def painted_pixels(image: QImage) -> int:
+    return sum(
+        1
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixelColor(x, y).alpha() > 0
+    )
+
+
+class AdwaitaFocusTest(unittest.TestCase):
+    """Verify that each control shows one keyboard focus ring, kept across windows."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.application = QApplication.instance() or QApplication([])
+        if cls.application.style().objectName().lower() != "big":
+            raise AssertionError("test requires the style plugin under validation")
+
+    def item_focus_option(
+        self, view: QListWidget, *, selected: bool
+    ) -> QStyleOptionFocusRect:
+        option = QStyleOptionFocusRect()
+        option.initFrom(view)
+        option.rect = QRect(0, 0, 120, 28)
+        option.state |= QStyle.StateFlag.State_HasFocus | QStyle.StateFlag.State_Enabled
+        if selected:
+            option.state |= QStyle.StateFlag.State_Selected
+        return option
+
+    def test_focus_frame_only_for_ringless_controls(self) -> None:
+        framed_text = QTextEdit()
+        frameless_text = QTextEdit()
+        frameless_text.setFrameShape(QFrame.Shape.NoFrame)
+        checkable_group = QGroupBox("Checkable")
+        checkable_group.setCheckable(True)
+        plain_group = QGroupBox("Plain")
+        plain_group.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        tool_button = QToolButton()
+        tool_button.setText("Tool")
+        cases = (
+            ("push button", QPushButton("Push"), False),
+            ("tool button", tool_button, False),
+            ("framed text edit", framed_text, False),
+            ("checkable group box", checkable_group, False),
+            ("frameless text edit", frameless_text, True),
+            ("plain group box", plain_group, True),
+        )
+        window = shown_window(*(widget for _, widget, _ in cases))
+        for name, widget, wears_frame in cases:
+            with self.subTest(widget=name):
+                widget.clearFocus()
+                widget.setFocus(Qt.FocusReason.TabFocusReason)
+                QApplication.processEvents()
+                self.assertIs(widget, QApplication.focusWidget())
+                self.assertIs(focus_frame_target(), widget if wears_frame else None)
+        window.close()
+
+    def test_keyboard_focus_survives_reactivation(self) -> None:
+        button = QPushButton("Keep")
+        window = shown_window(button)
+        button.clearFocus()
+        button.setFocus(Qt.FocusReason.TabFocusReason)
+        QApplication.processEvents()
+        self.assertTrue(button.property(BUTTON_VISUAL_FOCUS))
+
+        other = shown_window(QPushButton("Other"))
+        window.activateWindow()
+        self.assertTrue(QTest.qWaitForWindowActive(window))
+        self.assertIs(button, QApplication.focusWidget())
+        self.assertTrue(button.property(BUTTON_VISUAL_FOCUS))
+
+        for reason in (
+            Qt.FocusReason.ActiveWindowFocusReason,
+            Qt.FocusReason.PopupFocusReason,
+            Qt.FocusReason.MenuBarFocusReason,
+        ):
+            with self.subTest(reason=reason.name):
+                for event_type in (QEvent.Type.FocusOut, QEvent.Type.FocusIn):
+                    QApplication.sendEvent(button, QFocusEvent(event_type, reason))
+                    self.assertTrue(button.property(BUTTON_VISUAL_FOCUS))
+
+        QApplication.sendEvent(
+            button, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason)
+        )
+        self.assertFalse(button.property(BUTTON_VISUAL_FOCUS))
+        other.close()
+        window.close()
+
+    def test_selected_current_row_rings_in_multiselection(self) -> None:
+        view = QListWidget()
+        for mode, rings in (
+            (QAbstractItemView.SelectionMode.SingleSelection, False),
+            (QAbstractItemView.SelectionMode.ExtendedSelection, True),
+            (QAbstractItemView.SelectionMode.MultiSelection, True),
+        ):
+            with self.subTest(mode=mode.name):
+                view.setSelectionMode(mode)
+                image = rendered_focus_rect(
+                    self.item_focus_option(view, selected=True), view
+                )
+                self.assertEqual(painted_pixels(image) > 0, rings)
+
+    def test_item_views_share_one_ring(self) -> None:
+        view = QListWidget()
+        view_ring = rendered_focus_rect(
+            self.item_focus_option(view, selected=False), view
+        )
+        self.assertGreater(painted_pixels(view_ring), 0)
+
+        graphics_item = QGraphicsWidget()
+        for name, style_object, selected in (
+            ("graphics item", graphics_item, False),
+            ("selected graphics item", graphics_item, True),
+            ("styled view", view, False),
+        ):
+            with self.subTest(source=name):
+                option = self.item_focus_option(view, selected=selected)
+                option.styleObject = style_object
+                self.assertEqual(rendered_focus_rect(option, None), view_ring)
+
+
+if __name__ == "__main__":
+    unittest.main()

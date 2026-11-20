@@ -2779,21 +2779,11 @@ bool Style::event(QEvent *e)
                     focusWidget = focusProxy;
                     focusProxy = focusWidget->focusProxy();
                 }
-                // by default we want to draw a focus frame only for the following widgets
-                const auto commandLink = qobject_cast<QCommandLinkButton *>(focusWidget);
-                const bool ownsCommandLinkFocus = commandLink && commandLink->isFlat();
-                const bool ownsIndicatorFocus = (qobject_cast<QCheckBox *>(focusWidget) || qobject_cast<QRadioButton *>(focusWidget));
-                const bool ownsSliderFocus = qobject_cast<QSlider *>(focusWidget);
-                const bool ownsDialFocus = qobject_cast<QDial *>(focusWidget);
-                const auto comboBox = qobject_cast<QComboBox *>(focusWidget);
-                const bool ownsComboFocus = comboBox && !comboBox->isEditable();
-                const bool ownsEntryFocus =
-                    (qobject_cast<QLineEdit *>(focusWidget) || qobject_cast<QAbstractSpinBox *>(focusWidget) || (comboBox && comboBox->isEditable()));
-                if (!(ownsCommandLinkFocus || ownsIndicatorFocus || ownsSliderFocus || ownsDialFocus || ownsComboFocus || ownsEntryFocus)
-                    && (focusWidget->inherits("QLineEdit") || focusWidget->inherits("QTextEdit") || focusWidget->inherits("QAbstractSpinBox")
-                        || focusWidget->inherits("QComboBox") || focusWidget->inherits("QPushButton") || focusWidget->inherits("QToolButton")
-                        || focusWidget->inherits("QCheckBox") || focusWidget->inherits("QRadioButton") || focusWidget->inherits("QSlider")
-                        || focusWidget->inherits("QDial") || focusWidget->inherits("QGroupBox"))) {
+                // Every other control draws its own ring; a second one from the frame would double it.
+                const auto textEdit = qobject_cast<QTextEdit *>(focusWidget);
+                const bool textEditOwnsRing = textEdit && textEdit->frameShape() == QFrame::StyledPanel && textEdit->frameShadow() != QFrame::Plain;
+                const auto groupBox = qobject_cast<QGroupBox *>(focusWidget);
+                if ((textEdit && !textEditOwnsRing) || (groupBox && !groupBox->isCheckable())) {
                     target = focusWidget;
                 }
             }
@@ -2877,10 +2867,12 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         } else if (auto groupBox = qobject_cast<QGroupBox *>(object); groupBox && groupBox->isCheckable()) {
             property = GroupBoxVisualFocusProperty;
         }
-        if (property) {
+        // Focus that leaves and returns with the window, a popup or the menu bar keeps how it was given.
+        const auto reason = static_cast<QFocusEvent *>(event)->reason();
+        const bool returnsFocus = reason == Qt::ActiveWindowFocusReason || reason == Qt::PopupFocusReason || reason == Qt::MenuBarFocusReason;
+        if (property && !returnsFocus) {
             bool visualFocus = false;
             if (event->type() == QEvent::FocusIn) {
-                const auto reason = static_cast<QFocusEvent *>(event)->reason();
                 visualFocus = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason || reason == Qt::ShortcutFocusReason;
             }
             auto widget = static_cast<QWidget *>(object);
@@ -5640,36 +5632,14 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         return true;
     }
 
-    const auto &palette(option->palette);
-    auto outlineColor(palette.color(HighlightColor));
-    const auto focusRectOption = qstyleoption_cast<const QStyleOptionFocusRect *>(option);
-    if (focusRectOption && focusRectOption->backgroundColor.isValid()) {
-        outlineColor = focusRectOption->backgroundColor;
-    }
-    outlineColor = outlineColor.lighter(Metrics::Focus_LightenColorValue);
-
-    auto drawItemViewFocus = [option, painter, widget, outlineColor, this]() {
-        auto rect(option->rect);
-
-        QStyleOptionViewItem viewItemOption;
-        if (widget) {
-            viewItemOption.initFrom(widget);
-        }
-        viewItemOption.viewItemPosition = QStyleOptionViewItem::ViewItemPosition::OnlyOne;
-        rect = rect.marginsRemoved(_renderer->itemViewItemMargins(&viewItemOption));
-
-        if (rect.width() < 10) {
-            return;
-        }
-
-        _renderer->renderFocusRect(painter, rect, Qt::transparent, outlineColor, AllSides);
-    };
-
-    if (qobject_cast<const QAbstractItemView *>(widget)) {
-        // Selection already communicates the current item. Drawing the
-        // delegate focus rect as well produces a redundant outline around
-        // the label in icon/list sidebars such as qBittorrent preferences.
-        if (state & State_Selected) {
+    const auto itemView = qobject_cast<const QAbstractItemView *>(widget ? widget : option->styleObject);
+    // Dolphin's item views are graphics widgets, and select several rows.
+    if (itemView || qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
+        // Selection already marks the current row of a single-selection view, such as a sidebar;
+        // where several rows can be selected, the ring tells which of them is current.
+        const bool selectsSeveral =
+            !itemView || itemView->selectionMode() == QAbstractItemView::MultiSelection || itemView->selectionMode() == QAbstractItemView::ExtendedSelection;
+        if ((state & State_Selected) && !selectsSeveral) {
             return true;
         }
         QRectF focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,
@@ -5687,19 +5657,13 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         return true;
     }
 
-    // Dolphin uses these
-    if (qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
-        drawItemViewFocus();
-        return true;
+    const auto &palette(option->palette);
+    auto outlineColor(palette.color(HighlightColor));
+    const auto focusRectOption = qstyleoption_cast<const QStyleOptionFocusRect *>(option);
+    if (focusRectOption && focusRectOption->backgroundColor.isValid()) {
+        outlineColor = focusRectOption->backgroundColor;
     }
-
-    const auto itemView = qobject_cast<const QAbstractItemView *>(option->styleObject);
-    if (itemView && itemView->selectionModel()) {
-        if (!itemView->selectionModel()->hasSelection()) {
-            drawItemViewFocus();
-        }
-        return true;
-    }
+    outlineColor = outlineColor.lighter(Metrics::Focus_LightenColorValue);
 
     const auto rect(option->rect.adjusted(0, 0, 0, 1));
 
