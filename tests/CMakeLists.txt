@@ -70,3 +70,4 @@ add_style_contract_test(layout-floating adwaita test_qt_layout.py --layout float
 add_style_contract_test(session-isolation adwaita test_qt_session_isolation.py)
 add_style_contract_test(contrast-adwaita adwaita test_qt_adwaita_contrast.py)
 add_style_contract_test(contrast-high adwaita-high-contrast test_qt_adwaita_contrast.py)
+add_style_contract_test(style-keys-adwaita adwaita test_qt_style_keys.py)

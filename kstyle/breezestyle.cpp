@@ -18,7 +18,6 @@
 #include "breezesplitterproxy.h"
 #include "breezestyleconfigdata.h"
 #include "breezetoolsarea.h"
-#include "breezewidgetexplorer.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
 #include "windowbuttonglyph.h"
@@ -135,9 +134,6 @@ constexpr auto WindowBlurRegionProperty = "_bigWindowBlurRegion";
 constexpr auto ToolsAreaBlurRegionProperty = "_bigToolsAreaBlurRegion";
 constexpr auto LayoutCardProperty = "_bigLayoutCard";
 constexpr auto LayoutCardViewProperty = "_bigLayoutCardView";
-#ifdef Q_OS_WIN
-constexpr auto DockWindowFlagsProperty = "_bigAdwaitaDockWindowFlags";
-#endif
 
 namespace BigPrivate
 {
@@ -350,7 +346,7 @@ void drawCheckButtonFocusOutline(QPainter *painter, const Big::Renderer *rendere
     const auto outline = renderer->alphaColor(renderer->focusColor(palette), opacity);
     painter->setPen(QPen(outline, Big::AdwaitaMetrics::FocusOutlineWidth));
     const QRectF focusRect = renderer->strokedRect(rect, Big::AdwaitaMetrics::FocusOutlineWidth);
-    const qreal radius = Big::Metrics::CheckBox_Radius + 3;
+    const qreal radius = Big::AdwaitaMetrics::checkBoxRadius() + 3;
     painter->drawRoundedRect(focusRect, radius, radius);
     painter->restore();
 }
@@ -452,27 +448,34 @@ const QAbstractItemView *itemViewForWidget(const QWidget *widget)
 }
 
 //* What an item view is, for painting its cells. Cells are painted far more
-//* often than a view changes, so this is found once per view and forgotten
-//* when the view goes or a property on it changes (eventFilter()).
+//* often than a view changes, so this is found once per view, found again
+//* when a property on it changes (eventFilter()) and dropped when it goes.
 enum class ItemViewKind {
     Plain,
     SidePanel,
     CompletionBox,
     Calendar,
-    IconList,
+    //* Its view mode is read at use: setViewMode() sends no event.
+    List,
 };
 
-QHash<const QAbstractItemView *, ItemViewKind> &itemViewKinds()
+QHash<const QAbstractItemView *, std::optional<ItemViewKind>> &itemViewKinds()
 {
-    static QHash<const QAbstractItemView *, ItemViewKind> kinds;
+    static QHash<const QAbstractItemView *, std::optional<ItemViewKind>> kinds;
     return kinds;
 }
 
 ItemViewKind itemViewKind(const QAbstractItemView *itemView)
 {
     auto &kinds = itemViewKinds();
-    if (const auto found = kinds.constFind(itemView); found != kinds.cend()) {
-        return *found;
+    const auto found = kinds.constFind(itemView);
+    if (found != kinds.cend() && found->has_value()) {
+        return **found;
+    }
+    if (found == kinds.cend()) {
+        QObject::connect(itemView, &QObject::destroyed, itemView, [itemView]() {
+            itemViewKinds().remove(itemView);
+        });
     }
     ItemViewKind kind = ItemViewKind::Plain;
     if (itemView->property(Big::PropertyNames::sidePanelView).toBool() || itemView->inherits("KFilePlacesView")) {
@@ -481,20 +484,18 @@ ItemViewKind itemViewKind(const QAbstractItemView *itemView)
         kind = ItemViewKind::CompletionBox;
     } else if (isCalendarViewWidget(itemView)) {
         kind = ItemViewKind::Calendar;
-    } else if (const auto listView = qobject_cast<const QListView *>(itemView); listView && listView->viewMode() == QListView::IconMode) {
-        kind = ItemViewKind::IconList;
+    } else if (qobject_cast<const QListView *>(itemView)) {
+        kind = ItemViewKind::List;
     }
     kinds.insert(itemView, kind);
-    QObject::connect(itemView, &QObject::destroyed, itemView, [itemView]() {
-        itemViewKinds().remove(itemView);
-    });
     return kind;
 }
 
 void forgetItemViewKind(const QObject *object)
 {
-    if (const auto itemView = qobject_cast<const QAbstractItemView *>(object)) {
-        itemViewKinds().remove(itemView);
+    auto &kinds = itemViewKinds();
+    if (const auto found = kinds.find(qobject_cast<const QAbstractItemView *>(object)); found != kinds.end()) {
+        found->reset();
     }
 }
 
@@ -525,12 +526,12 @@ bool isNavigationSidebarItem(const QWidget *widget, const QStyleOptionViewItem *
     switch (itemViewKind(itemView)) {
     case ItemViewKind::SidePanel:
         return true;
-    case ItemViewKind::IconList: {
+    case ItemViewKind::List: {
         // Some applications implement their preferences sidebar with a plain
         // icon-mode QListView instead of KPageView. A full-width, single-column
         // icon item has the same navigation semantics; grid/file views do not.
         const auto listView = static_cast<const QListView *>(itemView);
-        return option && listView->model() && listView->model()->columnCount() == 1
+        return option && listView->viewMode() == QListView::IconMode && listView->model() && listView->model()->columnCount() == 1
             && option->rect.width() >= listView->viewport()->width() - 2 * Big::AdwaitaMetrics::SelectionHorizontalInset;
     }
     default:
@@ -944,12 +945,6 @@ ToolButtonMenuArrowStyle toolButtonMenuArrowStyle(const QStyleOption *option)
 namespace Big
 {
 
-namespace Metrics
-{
-qreal Frame_FrameRadius = 3; // set in Renderer::loadConfig
-qreal CheckBox_Radius = 0; // set in Renderer::loadConfig
-}
-
 //______________________________________________________________
 Style::Style()
     : _renderer(std::make_shared<Renderer>(StyleConfigData::self()->sharedConfig()))
@@ -962,7 +957,6 @@ Style::Style()
     , _mdiWindowShadowFactory(std::make_unique<MdiWindowShadowFactory>())
     , _splitterFactory(std::make_unique<SplitterFactory>())
     , _toolsArea(std::make_unique<ToolsArea>(_renderer))
-    , _widgetExplorer(std::make_unique<WidgetExplorer>())
     , _tabBarData(std::make_unique<BigPrivate::TabBarData>())
 #if BREEZE_HAVE_KSTYLE
     , SH_ArgbDndWindow(newStyleHint(QStringLiteral("SH_ArgbDndWindow")))
@@ -988,8 +982,8 @@ Style::Style()
                  SLOT(configurationChanged()));
 
     // Window buttons draw the icon theme's symbolic icons, and the colours
-    // follow high contrast.
-    dbus.connect(QString(),
+    // follow high contrast. Only the portal speaks for these settings.
+    dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
                  QStringLiteral("/org/freedesktop/portal/desktop"),
                  QStringLiteral("org.freedesktop.portal.Settings"),
                  QStringLiteral("SettingChanged"),
@@ -1250,9 +1244,6 @@ void Style::polish(QWidget *widget)
         // and alter palette
         if (!widget->property(DockTranslucentBackgroundProperty).isValid()) {
             widget->setProperty(DockTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
-#ifdef Q_OS_WIN
-            widget->setProperty(DockWindowFlagsProperty, QVariant::fromValue(widget->windowFlags()));
-#endif
         }
         setTranslucentBackground(widget);
         widget->setAutoFillBackground(false);
@@ -1659,10 +1650,6 @@ void Style::unpolish(QWidget *widget)
     if (dockTranslucentBackground.isValid()) {
         widget->setAttribute(Qt::WA_TranslucentBackground, dockTranslucentBackground.toBool());
         widget->setProperty(DockTranslucentBackgroundProperty, QVariant());
-#ifdef Q_OS_WIN
-        widget->setWindowFlags(widget->property(DockWindowFlagsProperty).value<Qt::WindowFlags>());
-        widget->setProperty(DockWindowFlagsProperty, QVariant());
-#endif
     }
 
     const QVariant dockMask = widget->property(DockMaskProperty);
@@ -1917,9 +1904,9 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
     // scrollbars
     case PM_ScrollBarExtent:
-        return Metrics::scrollBarExtent();
+        return AdwaitaMetrics::scrollBarSizes().extent;
     case PM_ScrollBarSliderMin:
-        return Metrics::scrollBarMinSliderHeight();
+        return AdwaitaMetrics::scrollBarSizes().minSliderLength;
 
     // title bar
     case PM_TitleBarHeight:
@@ -3338,16 +3325,18 @@ void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
         QRect rect(0, 0, dialog->width(), 0);
         const auto color = _toolsArea->palette().brush(dialog->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
 
-        if (vLayout->menuBar()) {
+        // A hidden bar keeps a geometry the layout no longer sets.
+        if (vLayout->menuBar() && !vLayout->menuBar()->isHidden()) {
             rect.setHeight(rect.height() + vLayout->menuBar()->rect().height());
         }
 
         for (int i = 0, count = vLayout->count(); i < count; i++) {
-            const auto layoutItem = vLayout->itemAt(i);
-            if (layoutItem->widget() && qobject_cast<QToolBar *>(layoutItem->widget())) {
-                rect.setHeight(rect.height() + layoutItem->widget()->rect().height() + vLayout->spacing());
-            } else {
+            const auto toolBar = qobject_cast<QToolBar *>(vLayout->itemAt(i)->widget());
+            if (!toolBar) {
                 break;
+            }
+            if (!toolBar->isHidden()) {
+                rect.setHeight(rect.height() + toolBar->rect().height() + vLayout->spacing());
             }
         }
 
@@ -3431,9 +3420,6 @@ bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
     if (event->type() == QEvent::Show && dockWidget->isFloating()) {
         if (!dockWidget->property(DockTranslucentBackgroundProperty).isValid()) {
             dockWidget->setProperty(DockTranslucentBackgroundProperty, dockWidget->testAttribute(Qt::WA_TranslucentBackground));
-#ifdef Q_OS_WIN
-            dockWidget->setProperty(DockWindowFlagsProperty, QVariant::fromValue(dockWidget->windowFlags()));
-#endif
         }
         if (!dockWidget->property(DockMaskProperty).isValid()) {
             dockWidget->setProperty(DockMaskProperty, QVariant::fromValue(dockWidget->mask()));
@@ -3809,10 +3795,6 @@ void Style::loadConfiguration()
     } else {
         _frameFocusPrimitive = &Style::emptyPrimitive;
     }
-
-    // widget explorer
-    _widgetExplorer->setEnabled(StyleConfigData::widgetExplorerEnabled());
-    _widgetExplorer->setDrawWidgetRects(StyleConfigData::drawWidgetRects());
 
     // These modes change control sizes, and the layout the frames of its cards,
     // which a widget asks for again only on a style change.
@@ -4684,9 +4666,9 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option, SubContr
     case SC_ScrollBarGroove: {
         QRect groove(option->rect);
         if (horizontal) {
-            groove.adjust(Metrics::scrollBarTopBottomMargins(), 0, -Metrics::scrollBarTopBottomMargins(), 0);
+            groove.adjust(AdwaitaMetrics::scrollBarSizes().endMargin, 0, -AdwaitaMetrics::scrollBarSizes().endMargin, 0);
         } else {
-            groove.adjust(0, Metrics::scrollBarTopBottomMargins(), 0, -Metrics::scrollBarTopBottomMargins());
+            groove.adjust(0, AdwaitaMetrics::scrollBarSizes().endMargin, 0, -AdwaitaMetrics::scrollBarSizes().endMargin);
         }
         return groove;
     }
@@ -4708,7 +4690,7 @@ QRect Style::scrollBarSubControlRect(const QStyleOptionComplex *option, SubContr
 
         // Calculate the portion of this space that the slider should occupy
         int sliderSize = space * qreal(sliderOption->pageStep) / (sliderOption->maximum - sliderOption->minimum + sliderOption->pageStep);
-        sliderSize = qMax(sliderSize, Metrics::scrollBarMinSliderHeight());
+        sliderSize = qMax(sliderSize, AdwaitaMetrics::scrollBarSizes().minSliderLength);
         sliderSize = qMin(sliderSize, space);
 
         space -= sliderSize;
@@ -5996,7 +5978,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
         // NOTE: working around weird issue with flat toolbuttons having unusually wide rects
         const auto clipRect = baseRect.adjusted(0, 0, flat ? -Metrics::ToolButton_InlineIndicatorWidth - Metrics::ToolButton_ItemSpacing * 2 : 0, 0);
         painter->setClipRect(visualRect(option, clipRect));
-        baseRect.adjust(0, 0, Metrics::Frame_FrameRadius + PenWidth::Shadow, 0);
+        baseRect.adjust(0, 0, AdwaitaMetrics::frameRadius() + PenWidth::Shadow, 0);
         baseRect = visualRect(option, baseRect);
     }
 
@@ -6204,22 +6186,22 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         // Make sure to check that the column exists, since columnWidth will report 0 for nonexistent columns too!
         if (treeItemView->columnViewportPosition(prevColumn) != -1) {
             if (viewItemPosition != QStyleOptionViewItem::Beginning && viewItemPosition != QStyleOptionViewItem::OnlyOne
-                && treeItemView->columnWidth(prevColumn) < Metrics::Frame_FrameRadius) {
-                rect.setX(rect.x() + Metrics::Frame_FrameRadius);
+                && treeItemView->columnWidth(prevColumn) < AdwaitaMetrics::frameRadius()) {
+                rect.setX(rect.x() + AdwaitaMetrics::frameRadius());
             }
         }
         if (treeItemView->columnViewportPosition(thisColumn) != -1) {
-            if (treeItemView->columnWidth(thisColumn) < Metrics::Frame_FrameRadius) {
+            if (treeItemView->columnWidth(thisColumn) < AdwaitaMetrics::frameRadius()) {
                 if (viewItemPosition == QStyleOptionViewItem::Beginning) {
-                    rect.setWidth(rect.width() + Metrics::Frame_FrameRadius);
+                    rect.setWidth(rect.width() + AdwaitaMetrics::frameRadius());
                 } else {
-                    rect.setX(rect.x() - Metrics::Frame_FrameRadius);
+                    rect.setX(rect.x() - AdwaitaMetrics::frameRadius());
                 }
             }
         }
         if (treeItemView->columnViewportPosition(nextColumn) != -1) {
-            if (viewItemPosition != QStyleOptionViewItem::End && treeItemView->columnWidth(nextColumn) < Metrics::Frame_FrameRadius) {
-                rect.setWidth(rect.width() - Metrics::Frame_FrameRadius);
+            if (viewItemPosition != QStyleOptionViewItem::End && treeItemView->columnWidth(nextColumn) < AdwaitaMetrics::frameRadius()) {
+                rect.setWidth(rect.width() - AdwaitaMetrics::frameRadius());
             }
         }
     }
@@ -6333,12 +6315,6 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     if (currentSidebarRow) {
         color = palette.color(QPalette::Active, HighlightColor);
         color.setAlphaF(currentTint / 100.0);
-    }
-
-    // Focus decoration
-    QColor focusColor = color;
-    if (!hasCustomBackground) {
-        focusColor.setAlphaF(selected ? 1.0 : 0.8);
     }
 
     // render
@@ -6470,7 +6446,7 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     QRect baseRect = option->rect;
     const auto clipRect = visualRect(option, baseRect);
     painter->setClipRect(clipRect);
-    baseRect.adjust(-Metrics::Frame_FrameRadius - qRound(PenWidth::Shadow), 0, 0, 0);
+    baseRect.adjust(-AdwaitaMetrics::frameRadius() - qRound(PenWidth::Shadow), 0, 0, 0);
     baseRect = visualRect(option, baseRect);
 
     ButtonFrameState stateProperties;
@@ -6760,8 +6736,6 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool enabled(state & State_Enabled);
     const bool checked(state & State_On);
     const bool sunken(state & (State_On | State_Sunken));
-    const bool mouseOver(enabled && (option->state & State_MouseOver));
-    const bool hasFocus(enabled && !mouseOver && (option->state & State_HasFocus));
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
     const bool useAdwaitaDisabledOpacity = !enabled;
     if (useAdwaitaDisabledOpacity) {
@@ -6784,20 +6758,7 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     // contents
     auto contentsRect = pushButtonContentsRect(option, widget);
 
-    // color role
-    QPalette::ColorRole textRole;
-    if (flat) {
-        if (hasFocus && sunken) {
-            textRole = QPalette::WindowText;
-        } else {
-            textRole = QPalette::WindowText;
-        }
-
-    } else if (hasFocus) {
-        textRole = QPalette::ButtonText;
-    } else {
-        textRole = QPalette::ButtonText;
-    }
+    const QPalette::ColorRole textRole = flat ? QPalette::WindowText : QPalette::ButtonText;
 
     // menu arrow
     if (buttonOption->features & QStyleOptionButton::HasMenu) {
@@ -7203,27 +7164,11 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
         return false;
     }
 
-    // need to alter palette for focused buttons
     const State &state(option->state);
     const bool enabled(state & State_Enabled);
-    const bool sunken(state & (State_On | State_Sunken));
-    const bool mouseOver(enabled && (option->state & State_MouseOver));
-    const bool hasFocus(enabled && !mouseOver && (option->state & State_HasFocus));
     const bool flat(!comboBoxOption->frame);
 
-    QPalette::ColorRole textRole;
-    if (flat) {
-        if (hasFocus && sunken) {
-            textRole = QPalette::WindowText;
-        } else {
-            textRole = QPalette::WindowText;
-        }
-
-    } else if (hasFocus) {
-        textRole = QPalette::ButtonText;
-    } else {
-        textRole = QPalette::ButtonText;
-    }
+    const QPalette::ColorRole textRole = flat ? QPalette::WindowText : QPalette::ButtonText;
 
     QPalette labelPalette(option->palette);
     if (!enabled) {
@@ -7827,8 +7772,8 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     // define handle rect
     QRect handleRect;
     const bool horizontal(state & State_Horizontal);
-    const int expandedWidth = AdwaitaMetrics::ScrollBarHandleWidth;
-    const int restingWidth = AdwaitaMetrics::ScrollBarHandleNarrowWidth;
+    const int expandedWidth = AdwaitaMetrics::scrollBarSizes().handleWidth;
+    const int restingWidth = AdwaitaMetrics::scrollBarSizes().restingHandleWidth;
     const int handleWidth = qRound(restingWidth + (expandedWidth - restingWidth) * grooveProgress);
     if (horizontal) {
         handleRect = centerRect(rect, rect.width(), handleWidth);
@@ -7945,7 +7890,7 @@ bool Style::drawFocusFrame(const QStyleOption *option, QPainter *painter, const 
     QRect innerRect = targetWidgetRect;
     QRect outerRect = option->rect;
 
-    qreal innerRadius = Metrics::Frame_FrameRadius;
+    qreal innerRadius = AdwaitaMetrics::frameRadius();
     qreal outerRadius = innerRadius + vmargin;
 
     QPainterPath focusFramePath;
@@ -8109,7 +8054,7 @@ bool Style::drawRubberBandControl(const QStyleOption *option, QPainter *painter,
     background.setAlphaF(0.20);
 
     QPen pen(outline);
-    if (Metrics::Frame_FrameRadius < 0.4)
+    if (AdwaitaMetrics::frameRadius() < 0.4)
         pen.setJoinStyle(Qt::MiterJoin); // make low corner radii as sharp as possible
 
     painter->setPen(pen);
@@ -8378,10 +8323,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerTopRight;
             }
             if (isRightOfSelected) {
-                rect.adjust(-Metrics::Frame_FrameRadius, 0, 0, 0);
+                rect.adjust(-AdwaitaMetrics::frameRadius(), 0, 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, Metrics::Frame_FrameRadius, 0);
+                rect.adjust(0, 0, AdwaitaMetrics::frameRadius(), 0);
             } else if (!isLast) {
                 rect.adjust(0, 0, overlap, 0);
             }
@@ -8400,10 +8345,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerBottomRight;
             }
             if (isRightOfSelected) {
-                rect.adjust(-Metrics::Frame_FrameRadius, 0, 0, 0);
+                rect.adjust(-AdwaitaMetrics::frameRadius(), 0, 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, Metrics::Frame_FrameRadius, 0);
+                rect.adjust(0, 0, AdwaitaMetrics::frameRadius(), 0);
             } else if (!isLast) {
                 rect.adjust(0, 0, overlap, 0);
             }
@@ -8422,10 +8367,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerBottomLeft;
             }
             if (isRightOfSelected) {
-                rect.adjust(0, -Metrics::Frame_FrameRadius, 0, 0);
+                rect.adjust(0, -AdwaitaMetrics::frameRadius(), 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, 0, Metrics::Frame_FrameRadius);
+                rect.adjust(0, 0, 0, AdwaitaMetrics::frameRadius());
             } else if (!isLast) {
                 rect.adjust(0, 0, 0, overlap);
             }
@@ -8444,10 +8389,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 corners |= CornerBottomRight;
             }
             if (isRightOfSelected) {
-                rect.adjust(0, -Metrics::Frame_FrameRadius, 0, 0);
+                rect.adjust(0, -AdwaitaMetrics::frameRadius(), 0, 0);
             }
             if (isLeftOfSelected) {
-                rect.adjust(0, 0, 0, Metrics::Frame_FrameRadius);
+                rect.adjust(0, 0, 0, AdwaitaMetrics::frameRadius());
             } else if (!isLast) {
                 rect.adjust(0, 0, 0, overlap);
             }
@@ -9448,8 +9393,8 @@ bool Style::drawScrollBarComplexControl(const QStyleOptionComplex *option, QPain
         const auto color(_renderer->alphaColor(palette.color(QPalette::WindowText), grooveAlpha * grooveProgress));
         const auto &state(option->state);
         const bool horizontal(state & State_Horizontal);
-        const int expandedWidth = AdwaitaMetrics::ScrollBarHandleWidth;
-        const int restingWidth = AdwaitaMetrics::ScrollBarHandleNarrowWidth;
+        const int expandedWidth = AdwaitaMetrics::scrollBarSizes().handleWidth;
+        const int restingWidth = AdwaitaMetrics::scrollBarSizes().restingHandleWidth;
 
         const int grooveWidth = qRound(restingWidth + (expandedWidth - restingWidth) * grooveProgress);
         grooveRect = horizontal ? centerRect(grooveRect, grooveRect.width(), grooveWidth) : centerRect(grooveRect, grooveWidth, grooveRect.height());
@@ -9708,11 +9653,6 @@ qreal Style::dialAngle(const QStyleOptionSlider *sliderOption, int value) const
 void Style::setTranslucentBackground(QWidget *widget) const
 {
     widget->setAttribute(Qt::WA_TranslucentBackground);
-
-#ifdef Q_OS_WIN
-    // FramelessWindowHint is needed on windows to make WA_TranslucentBackground work properly
-    widget->setWindowFlags(widget->windowFlags() | Qt::FramelessWindowHint);
-#endif
 }
 
 //____________________________________________________________________________________

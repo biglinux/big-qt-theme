@@ -97,8 +97,6 @@ static constexpr qreal ScrollBarGrooveAlpha = 0.10;
 static constexpr qreal ScrollBarHandleAlpha = 0.12;
 static constexpr qreal ScrollBarHandleHoverAlpha = 0.40;
 static constexpr qreal ScrollBarHandlePressedAlpha = 0.60;
-static constexpr int ScrollBarHandleWidth = 8;
-static constexpr int ScrollBarHandleNarrowWidth = 3;
 static constexpr int ControlHeight = 34;
 static constexpr int SpinButtonExtent = 34;
 static constexpr int SpinButtonDiameter = 30;
@@ -261,6 +259,22 @@ inline qreal &highContrastEdgeCache()
     return value;
 }
 
+//* A scroll bar's sizes, in pixels.
+struct ScrollBarSizes {
+    int endMargin = 4;
+    int extent = 19;
+    int minSliderLength = 36;
+    //* The handle's width with the pointer over the bar, and at rest.
+    int handleWidth = 8;
+    int restingHandleWidth = 3;
+};
+
+inline ScrollBarSizes &scrollBarSizesCache()
+{
+    static ScrollBarSizes value;
+    return value;
+}
+
 inline void refreshConfigurationCache()
 {
     adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
@@ -301,6 +315,15 @@ inline void refreshConfigurationCache()
     frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
     windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
+    scrollBarSizesCache() = {
+        // LibreOffice's Qt renders scroll bars badly with margins at their ends.
+        .endMargin = qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins(),
+        .extent = StyleConfigData::scrollBarSliderThicknessMouseOver() + 2 * StyleConfigData::scrollBarSliderPadding() + 1,
+        .minSliderLength = StyleConfigData::scrollBarMinSliderHeight(),
+        .handleWidth = StyleConfigData::scrollBarSliderThicknessMouseOver(),
+        .restingHandleWidth =
+            qMax(1, qRound(StyleConfigData::scrollBarSliderThicknessMouseOver() * StyleConfigData::scrollBarSliderThicknessMouseNotOverPercent() / 100.0)),
+    };
 }
 
 inline bool isAdwaitaCompactMode()
@@ -404,6 +427,11 @@ inline qreal frameRadius()
     return frameRadiusCache();
 }
 
+inline const ScrollBarSizes &scrollBarSizes()
+{
+    return scrollBarSizesCache();
+}
+
 inline qreal windowOpacity()
 {
     return windowOpacityCache();
@@ -446,7 +474,6 @@ namespace Metrics
 
 // frames
 static constexpr int Frame_FrameWidth = 2;
-extern qreal Frame_FrameRadius; // set in Renderer::loadConfig
 
 // layout
 static constexpr int Layout_TopLevelMarginWidth = 10;
@@ -490,27 +517,10 @@ static constexpr int MenuButton_IndicatorWidth = 20;
 static constexpr int CheckBox_Size = 20;
 static constexpr int CheckBox_FocusMarginWidth = 2;
 static constexpr int CheckBox_ItemSpacing = 4;
-extern qreal CheckBox_Radius; // set in Renderer::loadConfig
 
 // menubar items
 static constexpr int MenuBarItem_MarginWidth = 10;
 static constexpr int MenuBarItem_MarginHeight = 6;
-
-// scrollbars
-// Read on each use, so a configuration reload reaches them. LibreOffice's Qt
-// renders scroll bars badly with margins at their ends.
-inline int scrollBarTopBottomMargins()
-{
-    return qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins();
-}
-inline int scrollBarExtent()
-{
-    return StyleConfigData::scrollBarSliderThicknessMouseOver() + 2 * StyleConfigData::scrollBarSliderPadding() + 1;
-}
-inline int scrollBarMinSliderHeight()
-{
-    return StyleConfigData::scrollBarMinSliderHeight();
-}
 
 // toolbars
 static constexpr int ToolBar_FrameWidth = 0;
