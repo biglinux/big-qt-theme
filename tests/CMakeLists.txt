@@ -3,6 +3,17 @@
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
+set(TEST_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins")
+
+# The offscreen platform has no compositor; this plugin stands in for one
+# that blurs, or does not while BIG_QT_THEME_TEST_NO_BLUR is set, for the
+# style tests and the decoration test.
+add_library(offscreen-window-effects MODULE offscreen_window_effects.cpp)
+target_link_libraries(offscreen-window-effects PRIVATE Qt6::Gui KF6::WindowSystem)
+set_target_properties(offscreen-window-effects PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${TEST_PLUGIN_ROOT}/kf6/kwindowsystem"
+)
+
 execute_process(
     COMMAND "${Python3_EXECUTABLE}" -c "import PyQt6"
     RESULT_VARIABLE PYQT6_IMPORT_RESULT
@@ -18,7 +29,6 @@ if(NOT PYQT6_IMPORT_RESULT EQUAL 0)
     return()
 endif()
 
-set(TEST_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins")
 set(TEST_STYLE_DIR "${TEST_PLUGIN_ROOT}/styles")
 
 add_custom_target(style-test-plugin ALL
@@ -28,14 +38,6 @@ add_custom_target(style-test-plugin ALL
         "${TEST_STYLE_DIR}/$<TARGET_FILE_NAME:bigqttheme6>"
     DEPENDS bigqttheme6
     VERBATIM
-)
-
-# The offscreen platform has no compositor; this plugin stands in for one
-# that blurs, or does not under --no-blur, so translucent windows can be tested.
-add_library(offscreen-window-effects MODULE offscreen_window_effects.cpp)
-target_link_libraries(offscreen-window-effects PRIVATE Qt6::Gui KF6::WindowSystem)
-set_target_properties(offscreen-window-effects PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${TEST_PLUGIN_ROOT}/kf6/kwindowsystem"
 )
 add_dependencies(style-test-plugin offscreen-window-effects)
 

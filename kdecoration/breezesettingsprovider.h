@@ -17,7 +17,8 @@
 namespace Big
 {
 //* The settings every window's frame shares: big-qt-themerc, read again on
-//* reconfigure, and kdeglobals' animation factor, also followed as it changes.
+//* reconfigure, and kdeglobals' animation factor, also followed as it changes;
+//* notices of kwinrc's effect list.
 class SettingsProvider : public QObject
 {
     Q_OBJECT
@@ -39,12 +40,17 @@ public:
 public Q_SLOTS:
     void reconfigure();
 
+Q_SIGNALS:
+    //* kwinrc's [Plugins] changed, which turns KWin's blur on or off
+    void kwinPluginsChanged();
+
 private:
     SettingsProvider();
     void readAnimationDuration();
 
     InternalSettingsPtr m_settings;
     KConfigWatcher::Ptr m_globals;
+    KConfigWatcher::Ptr m_kwin;
     qreal m_animationDuration = 150;
 };
 

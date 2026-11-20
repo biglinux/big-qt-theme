@@ -24,6 +24,9 @@ SettingsProvider *SettingsProvider::self()
 SettingsProvider::SettingsProvider()
     : m_settings(new InternalSettings())
     , m_globals(KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kdeglobals"))))
+    // NoGlobals keeps this apart from KWin's own shared kwinrc, which the
+    // watcher reparses on every notice.
+    , m_kwin(KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals)))
 {
     m_settings->load();
     readAnimationDuration();
@@ -32,6 +35,11 @@ SettingsProvider::SettingsProvider()
     connect(m_globals.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group, const QByteArrayList &names) {
         if (group.name() == QLatin1String("KDE") && names.contains("AnimationDurationFactor")) {
             readAnimationDuration();
+        }
+    });
+    connect(m_kwin.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
+        if (group.name() == QLatin1String("Plugins")) {
+            Q_EMIT kwinPluginsChanged();
         }
     });
 }

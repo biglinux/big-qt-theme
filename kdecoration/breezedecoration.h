@@ -88,6 +88,8 @@ private:
     KDecoration3::DecorationButtonGroup *m_rightButtons = nullptr;
     qreal m_cornerRadius = 0;
     qreal m_barHeight = 0;
+    //* whether the compositor blurs behind windows, read in updateTranslucency
+    bool m_blurAvailable = true;
 };
 
 } // namespace Big

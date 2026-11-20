@@ -12,6 +12,7 @@ target_link_libraries(bigqtthemedecoration-objects
         bigqtthemecommon6
         KF6::ConfigGui
         KF6::CoreAddons
+        KF6::WindowSystem
         KDecoration3::KDecoration
 )
 
@@ -34,11 +35,13 @@ if(BUILD_TESTING)
     add_executable(decoration-test ${CMAKE_SOURCE_DIR}/tests/decoration/decorationtest.cpp)
     target_link_libraries(decoration-test PRIVATE bigqtthemedecoration-objects KDecoration3::KDecoration3Private Qt6::Test)
     target_compile_definitions(decoration-test PRIVATE DECORATION_PLUGIN="$<TARGET_FILE:bigqtthemedecoration>")
-    add_dependencies(decoration-test bigqtthemedecoration)
+    add_dependencies(decoration-test bigqtthemedecoration offscreen-window-effects)
     set(BUS_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set(DECORATION_TEST_BUS ${CMAKE_CURRENT_BINARY_DIR}/decoration-test-bus.conf)
     configure_file(${CMAKE_SOURCE_DIR}/tests/private-session-bus.conf.in ${DECORATION_TEST_BUS} @ONLY)
     find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
     add_test(NAME decoration COMMAND ${DBUS_RUN_SESSION} --config-file=${DECORATION_TEST_BUS} -- $<TARGET_FILE:decoration-test>)
-    set_tests_properties(decoration PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+    # The tests' window-effects plugin answers whether the compositor blurs.
+    set_tests_properties(decoration PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=$<TARGET_FILE_DIR:offscreen-window-effects>/../..")
 endif()

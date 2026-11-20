@@ -21,6 +21,7 @@
 #include <KDecoration3/ScaleHelpers>
 
 #include <KPluginFactory>
+#include <KWindowEffects>
 
 #include <QPainter>
 
@@ -97,8 +98,10 @@ qreal Decoration::buttonIcon() const
 int Decoration::titleBarAlpha() const
 {
     // High contrast promises the title over a plane of known color, which
-    // the desktop showing through would break.
-    return Big::titleBarAlpha(*m_internalSettings, window()->isActive(), isMaximized(), PortalAppearance::self()->highContrast());
+    // the desktop showing through would break; without blur the desktop
+    // would show sharp through the bar.
+    const bool opaqueSurfaces = PortalAppearance::self()->highContrast() || !m_blurAvailable;
+    return Big::titleBarAlpha(*m_internalSettings, window()->isActive(), isMaximized(), opaqueSurfaces);
 }
 
 QColor Decoration::titleBarColor() const
@@ -155,6 +158,10 @@ bool Decoration::init()
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
     connect(PortalAppearance::self(), &PortalAppearance::highContrastChanged, this, [this]() {
+        updateTranslucency();
+        update();
+    });
+    connect(SettingsProvider::self(), &SettingsProvider::kwinPluginsChanged, this, [this]() {
         updateTranslucency();
         update();
     });
@@ -231,6 +238,9 @@ void Decoration::updateTitleBar()
 
 void Decoration::updateTranslucency()
 {
+    // Inside KWin this asks whether the blur effect is loaded. KWin tells
+    // decorations of no change to it, so every update reads it again.
+    m_blurAvailable = KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
     const bool translucent = titleBarAlpha() < 255;
     // Rounded corners let the desktop through even on an opaque bar.
     setOpaque(!translucent && isMaximized());

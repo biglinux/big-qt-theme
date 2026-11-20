@@ -348,6 +348,16 @@ const QString PortalService = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString PortalPath = QStringLiteral("/org/freedesktop/portal/desktop");
 const QString PortalInterface = QStringLiteral("org.freedesktop.portal.Settings");
 
+//* Read by the tests' window-effects plugin, which then offers no blur.
+constexpr char NoBlur[] = "BIG_QT_THEME_TEST_NO_BLUR";
+
+void writeKwinBlurEnabled(bool enabled)
+{
+    KConfig kwin(QStringLiteral("kwinrc"), KConfig::SimpleConfig);
+    KConfigGroup(&kwin, QStringLiteral("Plugins")).writeEntry("blurEnabled", enabled, KConfig::Notify);
+    QVERIFY(kwin.sync());
+}
+
 //* The portal's contrast is a uint32, 1 for high contrast.
 QDBusMessage contrastChange(uint contrast)
 {
@@ -571,6 +581,29 @@ private Q_SLOTS:
         QTRY_COMPARE(witness.heard, 2);
         QCOMPARE(paintedBarAlpha(first), 153);
         QCOMPARE(paintedBarAlpha(second), 153);
+    }
+
+    void blurUnavailableDrawsOpaqueBar()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        QCOMPARE(paintedBarAlpha(frame), 153);
+        QVERIFY(!frame.decoration->blurRegion().isEmpty());
+
+        // KWin rewrites [Plugins] as the blur effect is turned off and unloads it.
+        qputenv(NoBlur, "1");
+        writeKwinBlurEnabled(false);
+        QTRY_COMPARE(paintedBarAlpha(frame), 255);
+        QVERIFY(frame.decoration->blurRegion().isEmpty());
+
+        Frame later;
+        QVERIFY(later.initialized);
+        QCOMPARE(paintedBarAlpha(later), 255);
+
+        qunsetenv(NoBlur);
+        writeKwinBlurEnabled(true);
+        QTRY_COMPARE(paintedBarAlpha(frame), 153);
+        QVERIFY(!frame.decoration->blurRegion().isEmpty());
     }
 
 private:
