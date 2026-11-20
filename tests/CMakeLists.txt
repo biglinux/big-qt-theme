@@ -73,4 +73,5 @@ add_style_contract_test(contrast-high adwaita-high-contrast test_qt_adwaita_cont
 add_style_contract_test(style-keys-adwaita adwaita test_qt_style_keys.py)
 add_style_contract_test(motion-adwaita adwaita test_qt_motion.py)
 add_style_contract_test(motion-portal-theme adwaita test_qt_motion.py --platform-theme xdgdesktopportal)
-add_style_contract_test(motion-still adwaita test_qt_motion.py --animation-duration-factor 0)
+add_style_contract_test(animation-speed-adwaita adwaita test_qt_animation_speed.py)
+add_style_contract_test(animation-speed-zero adwaita test_qt_animation_speed.py --animation-duration-factor 0)
