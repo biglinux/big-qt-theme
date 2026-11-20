@@ -1,6 +1,7 @@
 ################# shared library #################
 set(breezecommon_LIB_SRCS
     breezeboxshadowrenderer.cpp
+    portalappearance.cpp
     titlebaropacity.cpp
     windowbuttonglyph.cpp
 )
@@ -20,6 +21,7 @@ target_include_directories(bigqtthemecommon${QT_MAJOR_VERSION}
 
 target_link_libraries(bigqtthemecommon${QT_MAJOR_VERSION}
     PUBLIC
+        Qt${QT_MAJOR_VERSION}::DBus
         Qt${QT_MAJOR_VERSION}::Gui
         KF${QT_MAJOR_VERSION}::ConfigGui)
 

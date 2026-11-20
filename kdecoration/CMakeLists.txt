@@ -12,7 +12,6 @@ target_link_libraries(bigqtthemedecoration-objects
         bigqtthemecommon6
         KF6::ConfigGui
         KF6::CoreAddons
-        Qt6::DBus
         KDecoration3::KDecoration
 )
 

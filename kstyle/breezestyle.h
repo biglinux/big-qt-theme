@@ -40,8 +40,6 @@ namespace BigPrivate
 class TabBarData;
 }
 
-class QDBusVariant;
-
 namespace Big
 {
 
@@ -146,9 +144,6 @@ protected Q_SLOTS:
 
     //* update configuration
     void configurationChanged();
-#if HAVE_QTDBUS
-    void portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &value);
-#endif
 
 protected:
     void loadGlobalAnimationSettings();
@@ -165,7 +160,6 @@ protected:
 private:
     //* follow the portal's contrast
     void setHighContrast(bool on);
-    void setPortalReducedMotion(bool on);
     //* whether the desktop asks for animations to stop
     bool reducedMotion() const;
     //* lay the high-contrast scheme over the application, or take it off
@@ -462,7 +456,6 @@ private:
     bool _configurationLoaded = false;
     //* whether the application's palette is the high-contrast one this style set
     bool _contrastPaletteSet = false;
-    bool _portalReducedMotion = false;
 
     //* the compact and depth modes the widgets were last sized for
     int _sizingModes = -1;

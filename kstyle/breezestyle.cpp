@@ -21,6 +21,7 @@
 #include "breezetranslucentbackground.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
+#include "portalappearance.h"
 #include "titlebaropacity.h"
 #include "windowbuttonglyph.h"
 
@@ -83,10 +84,6 @@
 
 #if HAVE_QTDBUS
 #include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#include <QDBusVariant>
 #endif
 
 #include "breeze_logging.h"
@@ -982,41 +979,17 @@ Style::Style()
                  QStringLiteral("notifyChange"),
                  this,
                  SLOT(configurationChanged()));
+#endif
 
     // Window buttons draw the icon theme's symbolic icons, and the colours
-    // follow high contrast. Only the portal speaks for these settings, and
-    // the bus delivers only these namespaces.
-    for (const QString &settingsNamespace : {QStringLiteral("org.freedesktop.appearance"), QStringLiteral("org.gnome.desktop.interface")}) {
-        dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
-                     QStringLiteral("/org/freedesktop/portal/desktop"),
-                     QStringLiteral("org.freedesktop.portal.Settings"),
-                     QStringLiteral("SettingChanged"),
-                     {settingsNamespace},
-                     QStringLiteral("ssv"),
-                     this,
-                     SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
-    }
-
-    // Asked without waiting, so a program starts in stock contrast and motion
-    // and turns to the portal's as soon as it answers.
-    auto readAppearance = [this, &dbus](const QString &key, void (Style::*apply)(bool)) {
-        auto read = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
-                                                   QStringLiteral("/org/freedesktop/portal/desktop"),
-                                                   QStringLiteral("org.freedesktop.portal.Settings"),
-                                                   QStringLiteral("ReadOne"));
-        read << QStringLiteral("org.freedesktop.appearance") << key;
-        auto watcher = new QDBusPendingCallWatcher(dbus.asyncCall(read), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, apply](QDBusPendingCallWatcher *call) {
-            call->deleteLater();
-            const QDBusPendingReply<QDBusVariant> reply = *call;
-            if (!reply.isError()) {
-                (this->*apply)(reply.value().variant().toUInt() == 1);
-            }
-        });
-    };
-    readAppearance(QStringLiteral("contrast"), &Style::setHighContrast);
-    readAppearance(QStringLiteral("reduced-motion"), &Style::setPortalReducedMotion);
-#endif
+    // and motion follow the portal's contrast and reduced motion.
+    auto portal = PortalAppearance::self();
+    AdwaitaMetrics::highContrastCache() = portal->highContrast();
+    connect(portal, &PortalAppearance::highContrastChanged, this, [this, portal]() {
+        setHighContrast(portal->highContrast());
+    });
+    connect(portal, &PortalAppearance::reducedMotionChanged, this, &Style::scheduleConfigurationReload);
+    connect(portal, &PortalAppearance::iconThemeChanged, this, &Style::scheduleConfigurationReload);
 
     // The configuration reaches into the application, which a style made
     // before it waits for (polish(QApplication *)).
@@ -1025,38 +998,15 @@ Style::Style()
     }
 }
 
-#if HAVE_QTDBUS
-//______________________________________________________________
-void Style::portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &value)
-{
-    if (group == QLatin1String("org.gnome.desktop.interface") && key == QLatin1String("icon-theme")) {
-        scheduleConfigurationReload();
-    } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("contrast")) {
-        setHighContrast(value.variant().toUInt() == 1);
-    } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("reduced-motion")) {
-        setPortalReducedMotion(value.variant().toUInt() == 1);
-    }
-}
-#endif
-
-//______________________________________________________________
-void Style::setPortalReducedMotion(bool on)
-{
-    if (_portalReducedMotion == on) {
-        return;
-    }
-    _portalReducedMotion = on;
-    scheduleConfigurationReload();
-}
-
 //______________________________________________________________
 bool Style::reducedMotion() const
 {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
     // Plasma's platform theme leaves Qt's preference empty; the portal fills in.
-    return _portalReducedMotion || QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+    return PortalAppearance::self()->reducedMotion()
+        || QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
 #else
-    return _portalReducedMotion;
+    return PortalAppearance::self()->reducedMotion();
 #endif
 }
 

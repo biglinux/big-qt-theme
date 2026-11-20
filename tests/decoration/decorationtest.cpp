@@ -547,8 +547,9 @@ private Q_SLOTS:
         Frame first;
         Frame second;
         QVERIFY(first.initialized && second.initialized);
-        // One read for every frame, and no frame waits for its answer.
-        QTRY_COMPARE(m_portal->requests, QStringList{QStringLiteral("org.freedesktop.appearance contrast")});
+        // One read of each setting for every frame, and no frame waits for its answer.
+        QTRY_COMPARE(m_portal->requests,
+                     QStringList({QStringLiteral("org.freedesktop.appearance contrast"), QStringLiteral("org.freedesktop.appearance reduced-motion")}));
         // TitleBarOpacityActive 60 is 60 * 255 / 100.
         QCOMPARE(paintedBarAlpha(first), 153);
         QVERIFY(!first.decoration->blurRegion().isEmpty());

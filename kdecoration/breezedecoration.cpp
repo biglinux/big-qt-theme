@@ -13,6 +13,7 @@
 #include "breezebutton.h"
 #include "breezeframe.h"
 #include "breezesettingsprovider.h"
+#include "portalappearance.h"
 #include "titlebaropacity.h"
 
 #include <KDecoration3/DecorationButtonGroup>
@@ -97,7 +98,7 @@ int Decoration::titleBarAlpha() const
 {
     // High contrast promises the title over a plane of known color, which
     // the desktop showing through would break.
-    return Big::titleBarAlpha(*m_internalSettings, window()->isActive(), isMaximized(), SettingsProvider::self()->highContrast());
+    return Big::titleBarAlpha(*m_internalSettings, window()->isActive(), isMaximized(), PortalAppearance::self()->highContrast());
 }
 
 QColor Decoration::titleBarColor() const
@@ -153,7 +154,7 @@ bool Decoration::init()
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, SettingsProvider::self(), &SettingsProvider::reconfigure, Qt::UniqueConnection);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
-    connect(SettingsProvider::self(), &SettingsProvider::highContrastChanged, this, [this]() {
+    connect(PortalAppearance::self(), &PortalAppearance::highContrastChanged, this, [this]() {
         updateTranslucency();
         update();
     });
