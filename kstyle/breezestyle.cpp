@@ -6770,8 +6770,7 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
     const bool useAdwaitaDisabledOpacity = !enabled;
     if (useAdwaitaDisabledOpacity) {
-        const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
-        painter->setOpacity(painter->opacity() * disabledOpacity);
+        painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
     QPalette contentPalette(palette);
     if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
@@ -6975,8 +6974,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         contentPalette = BigPrivate::tonalToolBarButtonPalette(contentPalette);
     }
     if (useAdwaitaDisabledOpacity) {
-        const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
-        painter->setOpacity(painter->opacity() * disabledOpacity);
+        painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
         contentPalette.setCurrentColorGroup(QPalette::Active);
     }
 

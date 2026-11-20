@@ -617,8 +617,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const QColor faceColor = moulded && !opaqueSemanticButton ? parentSurface : buttonColor;
     painter->save();
     if (!enabled) {
-        const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
-        painter->setOpacity(painter->opacity() * disabledOpacity);
+        painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
     if (tonal) {
         qreal overlayMix = AdwaitaMetrics::TonalHoverMix * hoverProgress;
