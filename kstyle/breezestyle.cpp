@@ -75,6 +75,7 @@
 #include <QToolButton>
 #include <QTreeView>
 #include <QWidgetAction>
+#include <QWindow>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -1224,7 +1225,7 @@ void Style::polish(QWidget *widget)
 
     // A window lets the desktop through only with an alpha channel from its
     // creation, so one already shown stays opaque until reopened.
-    if ((qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget)) && widget->isWindow() && AdwaitaMetrics::windowOpacity() < 1.0
+    if ((qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget)) && widget->isWindow() && AdwaitaMetrics::windowsTakeAlphaChannel()
         && _renderer->compositingActive() && !widget->testAttribute(Qt::WA_WState_Created)
         && !widget->property(WindowTranslucentBackgroundProperty).isValid()) {
         widget->setProperty(WindowTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
@@ -2917,6 +2918,14 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             updateLayoutCard(frame);
         }
         return ParentStyleClass::eventFilter(object, event);
+    case QEvent::Expose:
+        // A window that can show the desktop through asks again, before its
+        // first paint, whether the compositor blurs it.
+        if (auto window = qobject_cast<QWindow *>(object);
+            window && window->isExposed() && window->format().hasAlpha() && AdwaitaMetrics::refreshBlurAvailability()) {
+            scheduleConfigurationReload();
+        }
+        return ParentStyleClass::eventFilter(object, event);
     default:
         return ParentStyleClass::eventFilter(object, event);
     }
@@ -3847,15 +3856,16 @@ void Style::loadConfiguration()
         }
     }
 
-    // Windows already open follow the blur switch and high contrast, which
-    // paints them opaque: the next paint asks for blur again where it is on.
+    // Windows already open follow the blur switch, and high contrast or a
+    // compositor without blur, which paint them opaque: the next paint asks
+    // for blur again where it is on.
     for (QWidget *window : qApp->topLevelWidgets()) {
         window->setProperty(ToolsAreaBlurRegionProperty, QVariant());
         if (!window->windowHandle() || !_renderer->hasAlphaChannel(window)) {
             continue;
         }
         window->setProperty(WindowBlurRegionProperty, QVariant());
-        if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::highContrast()) {
+        if (!_renderer->decorationConfig()->blurTransparentTitleBars() || AdwaitaMetrics::opaqueSurfaces()) {
             KWindowEffects::enableBlurBehind(window->windowHandle(), false);
         }
         window->update();

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "breezestyleconfigdata.h"
+#include <KWindowEffects>
 
 #include <QColor>
 #include <QCoreApplication>
@@ -203,6 +204,23 @@ inline bool &highContrastCache()
     return value;
 }
 
+//* Whether the compositor blurs behind a window (refreshBlurAvailability()).
+inline bool &blurAvailableCache()
+{
+    static bool value = false;
+    return value;
+}
+
+//* Reads whether the compositor blurs behind windows; true when that changed.
+//* A compositor may say so only after its first events reach the program.
+inline bool refreshBlurAvailability()
+{
+    const bool available = KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+    const bool changed = available != blurAvailableCache();
+    blurAvailableCache() = available;
+    return changed;
+}
+
 //* The elevated relief, opacities in 0-1.
 struct DepthRecipe {
     bool edgeLit = false;
@@ -331,6 +349,7 @@ inline void refreshConfigurationCache()
     frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
     windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
     menuOpacityCache() = StyleConfigData::menuOpacity() / 100.0;
+    refreshBlurAvailability();
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
     scrollBarSizesCache() = {
         // LibreOffice's Qt renders scroll bars badly with margins at their ends.
@@ -449,15 +468,28 @@ inline const ScrollBarSizes &scrollBarSizes()
     return scrollBarSizesCache();
 }
 
-//* Under high contrast windows and menus are opaque, whatever their opacity says.
+//* Windows, menus and bars are opaque under high contrast, and where nothing
+//* blurs the desktop behind them, whatever their opacity says.
+inline bool opaqueSurfaces()
+{
+    return highContrastCache() || !blurAvailableCache();
+}
+
 inline qreal windowOpacity()
 {
-    return highContrastCache() ? 1.0 : windowOpacityCache();
+    return opaqueSurfaces() ? 1.0 : windowOpacityCache();
+}
+
+//* A window takes its alpha channel at creation, which can come before the
+//* compositor tells whether it blurs; it is painted opaque if it does not.
+inline bool windowsTakeAlphaChannel()
+{
+    return !highContrastCache() && windowOpacityCache() < 1.0;
 }
 
 inline qreal menuOpacity()
 {
-    return highContrastCache() ? 1.0 : menuOpacityCache();
+    return opaqueSurfaces() ? 1.0 : menuOpacityCache();
 }
 
 inline qreal checkBoxRadius()

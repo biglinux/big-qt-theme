@@ -30,6 +30,15 @@ add_custom_target(style-test-plugin ALL
     VERBATIM
 )
 
+# The offscreen platform has no compositor; this plugin stands in for one
+# that blurs, or does not under --no-blur, so translucent windows can be tested.
+add_library(offscreen-window-effects MODULE offscreen_window_effects.cpp)
+target_link_libraries(offscreen-window-effects PRIVATE Qt6::Gui KF6::WindowSystem)
+set_target_properties(offscreen-window-effects PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${TEST_PLUGIN_ROOT}/kf6/kwindowsystem"
+)
+add_dependencies(style-test-plugin offscreen-window-effects)
+
 function(add_style_contract_test name mode script)
     add_test(
         NAME "${name}"
@@ -63,6 +72,7 @@ add_style_contract_test(navigation-adwaita-elevated adwaita-elevated test_qt_adw
 add_style_contract_test(paint-smoke-adwaita adwaita test_qt_widget_paint_smoke.py)
 add_style_contract_test(window-opacity-adwaita adwaita test_qt_window_opacity.py)
 add_style_contract_test(window-opacity-translucent adwaita-translucent test_qt_window_opacity.py)
+add_style_contract_test(window-opacity-no-blur adwaita-translucent test_qt_window_opacity.py --no-blur)
 add_style_contract_test(paint-smoke-adwaita-elevated adwaita-elevated test_qt_widget_paint_smoke.py)
 add_style_contract_test(lifecycle-adwaita adwaita test_qt_adwaita_lifecycle.py)
 add_style_contract_test(layout-integrated adwaita test_qt_layout.py)
