@@ -11,6 +11,7 @@
 
 #include "breezewindowdrag.h"
 #include "breezepropertynames.h"
+#include "breezequickitems.h"
 #include "breezerenderer.h"
 
 #include <QComboBox>
@@ -40,12 +41,6 @@
 
 // needed to deal with device pixel ratio
 #include <QWindow>
-
-#if BREEZE_HAVE_QTQUICK
-// needed to enable dragging from QQuickWindows
-#include <QQuickRenderControl>
-#include <QQuickWindow>
-#endif
 
 namespace Util
 {
@@ -164,23 +159,13 @@ void WindowDrag::registerWidget(QWidget *widget)
     }
 }
 
-#if BREEZE_HAVE_QTQUICK
 //_____________________________________________________________
-void WindowDrag::registerQuickItem(QQuickItem *item)
+void WindowDrag::registerQuickItem(QObject *item)
 {
-    if (!item) {
-        return;
-    }
-
-    if (auto window = item->window()) {
-        if (auto contentItem = window->contentItem()) {
-            contentItem->setAcceptedMouseButtons(Qt::LeftButton);
-            contentItem->removeEventFilter(this);
-            contentItem->installEventFilter(this);
-        }
+    if (auto quick = quickItemFunctions()) {
+        quick->watchContentItem(item, this);
     }
 }
-#endif
 
 //_____________________________________________________________
 void WindowDrag::unregisterWidget(QWidget *widget)
@@ -233,21 +218,13 @@ bool WindowDrag::eventFilter(QObject *object, QEvent *event)
         return mousePressEvent(object, event);
 
     case QEvent::MouseMove:
-        if (object == _target.data()
-#if BREEZE_HAVE_QTQUICK
-            || object == _quickTarget.data()
-#endif
-        ) {
+        if (object == _target.data() || object == _quickTarget.data()) {
             return mouseMoveEvent(object, event);
         }
         break;
 
     case QEvent::MouseButtonRelease:
-        if (_target
-#if BREEZE_HAVE_QTQUICK
-            || _quickTarget
-#endif
-        ) {
+        if (_target || _quickTarget) {
             return mouseReleaseEvent(object, event);
         }
         break;
@@ -268,12 +245,11 @@ void WindowDrag::timerEvent(QTimerEvent *event)
         if (_target) {
             startDrag(_target.data()->window()->windowHandle());
         }
-#if BREEZE_HAVE_QTQUICK
         else if (_quickTarget) {
-            _quickTarget.data()->ungrabMouse();
-            startDrag(_quickTarget.data()->window());
+            if (auto quick = quickItemFunctions()) {
+                startDrag(quick->releaseForDrag(_quickTarget.data()));
+            }
         }
-#endif
         resetDrag();
     } else {
         return QObject::timerEvent(event);
@@ -310,11 +286,10 @@ bool WindowDrag::mousePressEvent(QObject *object, QEvent *event)
         setLocked(true);
     }
 
-#if BREEZE_HAVE_QTQUICK
     // check QQuickItem - we can immediately start drag, because QQuickWindow's contentItem
     // only receives mouse events that weren't handled by children
-    if (auto item = qobject_cast<QQuickItem *>(object)) {
-        _quickTarget = item;
+    if (isQuickItem(object)) {
+        _quickTarget = object;
         _dragPoint = mouseEvent->pos();
         _globalDragPoint =
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -330,7 +305,6 @@ bool WindowDrag::mousePressEvent(QObject *object, QEvent *event)
 
         return true;
     }
-#endif
 
     if (_eventInQQuickWidget) {
         event->setAccepted(true);
@@ -753,9 +727,7 @@ bool WindowDrag::canDrag(QWidget *widget, QWidget *child, const QPoint &position
 void WindowDrag::resetDrag()
 {
     _target.clear();
-#if BREEZE_HAVE_QTQUICK
     _quickTarget.clear();
-#endif
     if (_dragTimer.isActive()) {
         _dragTimer.stop();
     }
@@ -775,21 +747,7 @@ void WindowDrag::startDrag(QWindow *window)
         return;
     }
 
-#if BREEZE_HAVE_QTQUICK
-    if (_quickTarget) {
-        if (QQuickWindow *qw = qobject_cast<QQuickWindow *>(window)) {
-            QWindow *renderWindow = QQuickRenderControl::renderWindowFor(qw);
-            if (renderWindow) {
-                _dragInProgress = renderWindow->startSystemMove();
-            } else {
-                _dragInProgress = window->startSystemMove();
-            }
-        }
-    } else
-#endif
-    {
-        _dragInProgress = window->startSystemMove();
-    }
+    _dragInProgress = window->startSystemMove();
 }
 
 //____________________________________________________________

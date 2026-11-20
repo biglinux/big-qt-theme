@@ -69,6 +69,10 @@ protected:
     //* returns data associated to widget
     DataMap<BusyIndicatorData>::Value data(const QObject *);
 
+private Q_SLOTS:
+    //* connected to a Qt Quick item's visibleChanged
+    void stopHiddenQuickItem();
+
 private:
     void stopAnimation();
 
