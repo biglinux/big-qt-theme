@@ -1,5 +1,34 @@
 [Misc]
 Name=Big
 Comment=The application style of the Big desktop
+Comment[bg]=Стилът на приложенията в работната среда Big
+Comment[cs]=Styl aplikací pracovní plochy Big
+Comment[da]=Programstilen i Big-skrivebordet
+Comment[de]=Der Anwendungsstil des Big-Desktops
+Comment[el]=Το στυλ εφαρμογών της επιφάνειας εργασίας Big
+Comment[es]=El estilo de las aplicaciones del escritorio Big
+Comment[et]=Big töölaua rakenduste stiil
+Comment[fi]=Big-työpöydän sovellustyyli
+Comment[fr]=Le style des applications du bureau Big
+Comment[he]=סגנון היישומים של שולחן העבודה Big
+Comment[hr]=Stil aplikacija radne površine Big
+Comment[hu]=A Big asztali környezet alkalmazásstílusa
+Comment[is]=Forritastíll Big-skjáborðsins
+Comment[it]=Lo stile delle applicazioni del desktop Big
+Comment[ja]=Big デスクトップのアプリケーションスタイル
+Comment[ko]=Big 데스크톱의 앱 스타일
+Comment[nb]=Programstilen til Big-skrivebordet
+Comment[nl]=De toepassingsstijl van het Big-bureaublad
+Comment[pl]=Wygląd aplikacji w środowisku Big
+Comment[pt]=O estilo das aplicações do ambiente de trabalho Big
+Comment[pt_BR]=O estilo dos aplicativos da área de trabalho Big
+Comment[ro]=Stilul aplicațiilor din biroul Big
+Comment[ru]=Оформление приложений рабочей среды Big
+Comment[sk]=Štýl aplikácií pracovnej plochy Big
+Comment[sv]=Programstilen för Big-skrivbordet
+Comment[tr]=Big masaüstünün uygulama biçemi
+Comment[uk]=Стиль програм стільниці Big
+Comment[zh_CN]=Big 桌面的应用程序外观样式
+Comment[zh_TW]=Big 桌面的應用程式風格
 [KDE]
 WidgetStyle=Big
