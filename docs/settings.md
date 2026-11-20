@@ -13,11 +13,19 @@ BigStyle writes this file; neither part has a settings page of its own.
   KDE's `org.kde.KGlobalSettings.notifyChange`. `WindowOpacity` applies to windows
   opened afterwards.
 - The decoration rereads it when KWin reconfigures
-  (`qdbus6 org.kde.KWin /KWin reconfigure`).
+  (`qdbus6 org.kde.KWin /KWin reconfigure`), and follows `AnimationDurationFactor`
+  as soon as `kdeglobals` changes.
 
-The style also reads `AnimationDurationFactor` from `[KDE]` in `kdeglobals`, which
-scales `AnimationsDuration`, and takes high contrast from the settings portal's
-`org.freedesktop.appearance contrast`.
+Both parts read `AnimationDurationFactor` from `[KDE]` in `kdeglobals`, which
+scales their animations (the style's `AnimationsDuration`); at 0 nothing animates,
+the busy indicator included.
+Both take high contrast from the settings portal's `org.freedesktop.appearance
+contrast`; under it `WindowOpacity`, `MenuOpacity` and the `[TitleBarOpacity]`
+keys count as 100. The style paints windows, menus and the program's bars
+translucent only where the compositor offers blur behind windows, and asks again
+each time a window is shown. The style also follows reduced motion: the portal's
+`org.freedesktop.appearance reduced-motion`, or on Qt 6.12 and later Qt's own
+motion preference, stops every animation.
 
 ## `[Style]`: look of Qt programs
 

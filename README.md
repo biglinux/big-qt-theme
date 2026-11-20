@@ -37,8 +37,9 @@ and when a change applies.
 High contrast follows the settings portal's `org.freedesktop.appearance
 contrast`: the style lays the colour scheme `HighContrastColorScheme` names over
 the program, sets the relief aside, rings controls in `HighContrastEdgeAlpha` of
-the text colour and widens the caret. Turning it off hands the program back its
-own palette.
+the text colour, widens the caret and makes windows, menus and bars opaque, the
+title bar too. Turning it off hands the program back its own palette. Reduced
+motion, from the same portal, stops every animation.
 
 ## Test
 
