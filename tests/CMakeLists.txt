@@ -106,11 +106,8 @@ target_link_libraries(platform-theme-probe PRIVATE Qt6::Widgets Qt6::GuiPrivate 
 set_target_properties(platform-theme-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${TEST_PLUGIN_ROOT}")
 
 add_style_contract_test(platform-theme-look adwaita test_platform_theme_look.py --platform-theme big)
-
 add_style_contract_test(platform-theme-reload adwaita test_platform_theme_reload.py --platform-theme big)
-
 add_style_contract_test(platform-theme-file-dialog adwaita test_platform_theme_file_dialog.py --platform-theme big)
-
 add_style_contract_test(platform-theme-quick-style adwaita test_platform_theme_quick_style.py --platform-theme big)
 
 # Qt names themes after the desktop only on Wayland and X11, hence a compositor.
@@ -122,7 +119,8 @@ else()
     add_test(NAME platform-theme-selection-needs-weston COMMAND "${CMAKE_COMMAND}" -E false)
 endif()
 
-# The style finds its Qt Quick helper in big-qt-theme/ under a Qt plugin path.
+# The style finds its Qt Quick helper in big-qt-theme/ beside its own styles/
+# directory, else under a Qt plugin path.
 if(TARGET bigqtthemequick6)
     set(TEST_QUICK_HELPER_DIR "${TEST_PLUGIN_ROOT}/big-qt-theme")
     add_custom_target(style-test-quick-helper ALL
@@ -135,6 +133,7 @@ if(TARGET bigqtthemequick6)
     )
     add_style_contract_test(quick-controls adwaita test_qt_quick_controls.py)
     add_style_contract_test(quick-without-helper adwaita test_qt_quick_without_helper.py)
+    add_style_contract_test(quick-extension-layout adwaita test_qt_quick_extension_layout.py)
 endif()
 
 # The Qt 5 style and platform theme, under PyQt5 when it is installed.
