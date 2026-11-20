@@ -57,8 +57,9 @@ def parse_arguments() -> argparse.Namespace:
         "--layout", choices=("integrated", "floating"), default="integrated"
     )
     parser.add_argument("--buttons", choices=BUTTON_LOOKS, default="plain")
-    # Qt's portal theme fills QAccessibilityHints from the portal; offscreen's own leaves them empty.
-    parser.add_argument("--platform-theme", choices=("xdgdesktopportal",))
+    # Qt's portal theme fills QAccessibilityHints from the portal; offscreen's own
+    # leaves them empty. `big` is this project's theme, which names the style itself.
+    parser.add_argument("--platform-theme", choices=("xdgdesktopportal", "big"))
     parser.add_argument("--animation-duration-factor", type=float, default=1.0)
     # The stand-in compositor (offscreen_window_effects.cpp) offers no blur.
     parser.add_argument("--no-blur", action="store_true")
@@ -137,6 +138,10 @@ def isolated_environment(
     environment.pop("QT_QPA_PLATFORMTHEME", None)
     if arguments.platform_theme:
         environment["QT_QPA_PLATFORMTHEME"] = arguments.platform_theme
+    if arguments.platform_theme == "big":
+        del environment["QT_STYLE_OVERRIDE"]
+        # The theme leaves a desktop named KDE alone to Plasma's.
+        environment["XDG_CURRENT_DESKTOP"] = "big-compositor:big"
     if arguments.no_blur:
         environment["BIG_QT_THEME_TEST_NO_BLUR"] = "1"
     # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.
