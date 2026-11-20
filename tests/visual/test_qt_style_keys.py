@@ -23,6 +23,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
+    QDockWidget,
     QHBoxLayout,
     QLabel,
     QListView,
@@ -121,6 +122,10 @@ def window_color(application: QApplication) -> QColor:
     return application.palette().color(
         QPalette.ColorGroup.Active, QPalette.ColorRole.Window
     )
+
+
+class KFilePlacesView(QListWidget):
+    """The KDE Places sidebar class of Dolphin and the file dialogs."""
 
 
 class StyleKeysTest(unittest.TestCase):
@@ -366,6 +371,43 @@ class StyleKeysTest(unittest.TestCase):
         self.assertEqual(
             surfaces(), {**translucent_surfaces, "window alpha channel": 255}
         )
+
+    def test_high_contrast_floating_sidebar_opaque(self) -> None:
+        translucent = (
+            self.stock_settings.replace("=100\n", "=60\n")
+            .replace(
+                "SidebarBackground=200,210,230\n",
+                "SidebarBackground=200,210,230,153\n",
+            )
+            .replace("Layout=integrated\n", "Layout=floating\n")
+        )
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        reload_style_settings(self.application, translucent)
+        portal = portal_connection(self, "style-keys-card-portal")
+
+        window = QMainWindow()
+        sidebar = KFilePlacesView()
+        palette = sidebar.viewport().palette()
+        palette.setColor(sidebar.viewport().backgroundRole(), QColor(0, 0, 0, 0))
+        sidebar.viewport().setPalette(palette)
+        dock = QDockWidget()
+        dock.setTitleBarWidget(QWidget())
+        dock.setWidget(sidebar)
+        window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
+        window.setCentralWidget(QWidget())
+        window.resize(400, 300)
+        window.ensurePolished()
+        window.show()
+        self.addCleanup(window.close)
+        self.assertTrue(QTest.qWaitForWindowExposed(window))
+
+        def card_alpha() -> int:
+            middle = dock.geometry().center()
+            return window.grab().toImage().pixelColor(middle).alpha()
+
+        self.assertEqual(card_alpha(), 153)
+        self.turn_high_contrast_on(portal)
+        self.assertEqual(card_alpha(), 255)
 
 
 if __name__ == "__main__":
