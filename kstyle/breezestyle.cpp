@@ -83,9 +83,7 @@
 #include <QAccessibilityHints>
 #endif
 
-#if HAVE_QTDBUS
 #include <QDBusConnection>
-#endif
 
 #include "breeze_logging.h"
 
@@ -964,7 +962,6 @@ Style::Style()
     , CE_IconButton(newControlElement(QStringLiteral("CE_IconButton")))
 #endif
 {
-#if HAVE_QTDBUS
     // use DBus connection to update on breeze configuration change
     auto dbus = QDBusConnection::sessionBus();
     dbus.connect(QString(),
@@ -980,7 +977,6 @@ Style::Style()
                  QStringLiteral("notifyChange"),
                  this,
                  SLOT(configurationChanged()));
-#endif
 
     // Window buttons draw the icon theme's symbolic icons, and the colours
     // and motion follow the portal's contrast and reduced motion.

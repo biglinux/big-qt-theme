@@ -46,7 +46,6 @@ function(build_Qt5)
     include(KDECMakeSettings)
 
     find_package(Qt5 ${QT5_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets DBus)
-    set(HAVE_QTDBUS ${Qt5DBus_FOUND})
 
     if(UNIX AND NOT APPLE AND NOT ANDROID)
         find_package(KF5FrameworkIntegration ${KF5_MIN_VERSION} CONFIG )
@@ -101,7 +100,6 @@ function(build_Qt6)
     endif()
 
     find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core DBus)
-    set(HAVE_QTDBUS ${Qt6DBus_FOUND})
 
     find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
         CoreAddons
