@@ -1002,13 +1002,18 @@ Style::Style()
                  SLOT(configurationChanged()));
 
     // Window buttons draw the icon theme's symbolic icons, and the colours
-    // follow high contrast. Only the portal speaks for these settings.
-    dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
-                 QStringLiteral("/org/freedesktop/portal/desktop"),
-                 QStringLiteral("org.freedesktop.portal.Settings"),
-                 QStringLiteral("SettingChanged"),
-                 this,
-                 SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
+    // follow high contrast. Only the portal speaks for these settings, and
+    // the bus delivers only these namespaces.
+    for (const QString &settingsNamespace : {QStringLiteral("org.freedesktop.appearance"), QStringLiteral("org.gnome.desktop.interface")}) {
+        dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
+                     QStringLiteral("/org/freedesktop/portal/desktop"),
+                     QStringLiteral("org.freedesktop.portal.Settings"),
+                     QStringLiteral("SettingChanged"),
+                     {settingsNamespace},
+                     QStringLiteral("ssv"),
+                     this,
+                     SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
+    }
 
     // Asked without waiting, so a program starts in stock contrast and motion
     // and turns to the portal's as soon as it answers.

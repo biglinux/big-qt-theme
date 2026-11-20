@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import re
 import unittest
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from private_portal import (
     wait_until,
 )
 from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt
-from PyQt6.QtDBus import QDBusConnection
+from PyQt6.QtDBus import QDBusConnection, QDBusMessage
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -257,6 +258,28 @@ class StyleKeysTest(unittest.TestCase):
             wait_until(
                 self.high_contrast, lambda: send_appearance(portal, "contrast", 1)
             )
+        )
+
+    def test_portal_signals_match_their_namespaces(self) -> None:
+        bus = QDBusConnection.sessionBus()
+        reply = bus.call(
+            QDBusMessage.createMethodCall(
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus.Debug.Stats",
+                "GetAllMatchRules",
+            )
+        )
+        rules = reply.arguments()[0][bus.baseService()]
+
+        namespaces = [
+            re.search(r"arg0='([^']*)'", rule)
+            for rule in rules
+            if "member='SettingChanged'" in rule
+        ]
+        self.assertEqual(
+            sorted(match[1] if match else "" for match in namespaces),
+            ["org.freedesktop.appearance", "org.gnome.desktop.interface"],
         )
 
     def test_contrast_follows_portal_sender_only(self) -> None:
