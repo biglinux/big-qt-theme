@@ -97,9 +97,12 @@ def main() -> int:
                 "EXPECTED_SIDEBAR_CURRENT_TINT": str(arguments.sidebar_current_tint),
                 "EXPECTED_LAYOUT": arguments.layout,
                 "EXPECTED_BUTTONS": arguments.buttons,
+                # The suites import a module beside them; no cache in the source tree.
+                "PYTHONDONTWRITEBYTECODE": "1",
                 "QT_QPA_PLATFORM": "offscreen",
                 "QT_STYLE_OVERRIDE": "Big",
                 "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
+                "STYLE_PLUGIN_ROOT": str(arguments.plugin_root.resolve()),
                 "XDG_CONFIG_HOME": str(config_root),
                 "XDG_DATA_HOME": str(config_root / "data"),
             }

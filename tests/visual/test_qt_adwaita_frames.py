@@ -10,7 +10,6 @@ import unittest
 from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
-    QApplication,
     QFrame,
     QGroupBox,
     QLineEdit,
@@ -23,6 +22,7 @@ from PyQt6.QtWidgets import (
     QStyleOptionSlider,
     QWidget,
 )
+from style_under_test import big_application
 
 
 def contrast_ratio(foreground: QColor, background: QColor) -> float:
@@ -88,9 +88,7 @@ class AdwaitaFrameTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
+        cls.application = big_application()
 
     def test_group_box_uses_window_surface(self) -> None:
         palette = QPalette(self.application.palette())

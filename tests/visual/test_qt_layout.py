@@ -9,7 +9,8 @@ import os
 import unittest
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QDockWidget, QListWidget, QMainWindow, QTabWidget, QWidget
+from PyQt6.QtWidgets import QDockWidget, QListWidget, QMainWindow, QTabWidget, QWidget
+from style_under_test import big_application
 
 PLANE = (207, 211, 218)
 SIDEBAR = (200, 210, 230)
@@ -24,7 +25,7 @@ class KFilePlacesView(QListWidget):
 class LayoutTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.floating = os.environ["EXPECTED_LAYOUT"] == "floating"
         window = QMainWindow()
         sidebar = KFilePlacesView()

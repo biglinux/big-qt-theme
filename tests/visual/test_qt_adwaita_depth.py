@@ -12,13 +12,13 @@ import unittest
 from PyQt6.QtCore import QRect
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
-    QApplication,
     QPushButton,
     QStyle,
     QStyleOptionButton,
     QStyleOptionTab,
     QTabBar,
 )
+from style_under_test import big_application
 
 
 WINDOW = QColor("#eff1f5")
@@ -45,10 +45,8 @@ class AdwaitaDepthTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
 
     @staticmethod
     def palette() -> QPalette:

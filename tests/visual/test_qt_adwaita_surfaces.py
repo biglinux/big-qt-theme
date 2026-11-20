@@ -11,7 +11,6 @@ import unittest
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette, QRegion
 from PyQt6.QtWidgets import (
-    QApplication,
     QFrame,
     QDockWidget,
     QLineEdit,
@@ -31,6 +30,7 @@ from PyQt6.QtWidgets import (
     QToolButton,
     QWidget,
 )
+from style_under_test import big_application
 
 
 def color_distance(left: QColor, right: QColor) -> float:
@@ -85,11 +85,9 @@ class AdwaitaSurfaceTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.current_tint = int(os.environ["EXPECTED_SIDEBAR_CURRENT_TINT"])
         cls.is_compact = os.environ.get("EXPECTED_COMPACT", "0") == "1"
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
 
     def test_menu_density_follows_compact_mode(self) -> None:
         style = self.application.style()

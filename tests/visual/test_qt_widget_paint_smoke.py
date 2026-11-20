@@ -16,7 +16,6 @@ import unittest
 
 from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QComboBox,
     QDialogButtonBox,
@@ -39,6 +38,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from style_under_test import big_application
 
 
 class WidgetPaintSmokeTest(unittest.TestCase):
@@ -46,9 +46,7 @@ class WidgetPaintSmokeTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
+        cls.application = big_application()
         cls.expected_depth = os.environ.get("EXPECTED_DEPTH") == "1"
 
     @staticmethod
@@ -125,7 +123,6 @@ class WidgetPaintSmokeTest(unittest.TestCase):
         self.assertFalse(rendered.isNull())
         self.assertGreaterEqual(rendered.width(), 400)
         self.assertGreaterEqual(rendered.height(), 300)
-        self.assertEqual(rendered.format(), rendered.format())
 
         # A window that painted nothing is not evidence of anything.
         distinct = {

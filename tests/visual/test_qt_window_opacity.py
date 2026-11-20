@@ -10,7 +10,8 @@ import unittest
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication, QDialog, QListWidget, QMainWindow
+from PyQt6.QtWidgets import QDialog, QListWidget, QMainWindow
+from style_under_test import big_application
 
 
 class KFilePlacesView(QListWidget):
@@ -20,7 +21,7 @@ class KFilePlacesView(QListWidget):
 class WindowOpacityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.translucent = os.environ["EXPECTED_TRANSLUCENT"] == "1"
 
     def test_windows_take_an_alpha_channel_before_creation(self) -> None:

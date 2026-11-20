@@ -10,7 +10,6 @@ import unittest
 
 from PyQt6.QtGui import QAction, QColor, QPalette
 from PyQt6.QtWidgets import (
-    QApplication,
     QComboBox,
     QHBoxLayout,
     QPushButton,
@@ -18,6 +17,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from style_under_test import big_application
 
 WINDOW = (224, 229, 236)
 BUTTON = (227, 233, 246)
@@ -40,7 +40,7 @@ def lightness(color: tuple[int, int, int]) -> float:
 class ButtonLooksTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.look = os.environ["EXPECTED_BUTTONS"]
         palette = QPalette()
         for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive, QPalette.ColorGroup.Disabled):
