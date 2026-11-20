@@ -2051,6 +2051,8 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
 
     case SH_DialogButtonBox_ButtonsHaveIcons:
         return showIconsOnPushButtons();
+    case SH_UnderlineShortcut:
+        return _mnemonics->enabled();
 
     case SH_GroupBox_TextLabelVerticalAlignment:
         return Qt::AlignVCenter;

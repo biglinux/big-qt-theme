@@ -155,6 +155,34 @@ class StyleKeysTest(unittest.TestCase):
                 )
                 self.assertEqual(measured, expected)
 
+    def test_shortcut_underline_follows_mnemonics(self) -> None:
+        style = self.application.style()
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        label = QLabel("&File")
+        label.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(label))
+        self.addCleanup(label.close)
+
+        def underlined() -> bool:
+            return bool(style.styleHint(QStyle.StyleHint.SH_UnderlineShortcut))
+
+        # Auto shows them only while Alt is held.
+        cases = {
+            "MN_NEVER": (False, False),
+            "MN_AUTO": (False, True),
+            "MN_ALWAYS": (True, True),
+        }
+        for mode, expected in cases.items():
+            with self.subTest(mode=mode):
+                reload_style_settings(
+                    self.application, self.stock_settings, f"MnemonicsMode={mode}\n"
+                )
+                at_rest = underlined()
+                QTest.keyPress(label, Qt.Key.Key_Alt)
+                with_alt = underlined()
+                QTest.keyRelease(label, Qt.Key.Key_Alt)
+                self.assertEqual((at_rest, with_alt), expected)
+
     def test_item_view_property_connects_once(self) -> None:
         model = QStringListModel(["Display"])
         view = shown_list_view(self, model)
