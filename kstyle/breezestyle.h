@@ -351,9 +351,6 @@ private:
 
     //@}
 
-    //* translucent background
-    void setTranslucentBackground(QWidget *) const;
-
     void drawMainWindow(QPainter *painter, const QMainWindow *mw) const;
     void drawDialog(QPainter *painter, const QDialog *dialog) const;
     void blurBehindTranslucentWindow(const QWidget *window) const;

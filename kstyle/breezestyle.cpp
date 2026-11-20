@@ -18,6 +18,7 @@
 #include "breezesplitterproxy.h"
 #include "breezestyleconfigdata.h"
 #include "breezetoolsarea.h"
+#include "breezetranslucentbackground.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
 #include "windowbuttonglyph.h"
@@ -130,9 +131,7 @@ constexpr auto TabVisualFocusProperty = "_bigAdwaitaTabVisualFocus";
 constexpr auto SliderVisualFocusProperty = "_bigAdwaitaSliderVisualFocus";
 constexpr auto DialVisualFocusProperty = "_bigAdwaitaDialVisualFocus";
 constexpr auto GroupBoxVisualFocusProperty = "_bigAdwaitaGroupBoxVisualFocus";
-constexpr auto DockTranslucentBackgroundProperty = "_bigAdwaitaDockTranslucentBackground";
 constexpr auto DockMaskProperty = "_bigAdwaitaDockMask";
-constexpr auto WindowTranslucentBackgroundProperty = "_bigWindowTranslucentBackground";
 constexpr auto WindowBlurRegionProperty = "_bigWindowBlurRegion";
 constexpr auto ToolsAreaBlurRegionProperty = "_bigToolsAreaBlurRegion";
 constexpr auto LayoutCardProperty = "_bigLayoutCard";
@@ -1214,17 +1213,15 @@ void Style::polish(QWidget *widget)
     }
     // enforce translucency for drag and drop window
     if (widget->testAttribute(Qt::WA_X11NetWmWindowTypeDND) && _renderer->compositingActive()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground);
+        setTranslucentBackground(widget);
         widget->clearMask();
     }
 
     // A window lets the desktop through only with an alpha channel from its
     // creation, so one already shown stays opaque until reopened.
     if ((qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget)) && widget->isWindow() && AdwaitaMetrics::windowsTakeAlphaChannel()
-        && _renderer->compositingActive() && !widget->testAttribute(Qt::WA_WState_Created)
-        && !widget->property(WindowTranslucentBackgroundProperty).isValid()) {
-        widget->setProperty(WindowTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
-        widget->setAttribute(Qt::WA_TranslucentBackground);
+        && _renderer->compositingActive() && !widget->testAttribute(Qt::WA_WState_Created)) {
+        setTranslucentBackground(widget);
     }
 
     // scrollarea polishing is somewhat complex. It is moved to a dedicated method
@@ -1281,11 +1278,6 @@ void Style::polish(QWidget *widget)
         }
 
     } else if (qobject_cast<QDockWidget *>(widget)) {
-        // add event filter on dock widgets
-        // and alter palette
-        if (!widget->property(DockTranslucentBackgroundProperty).isValid()) {
-            widget->setProperty(DockTranslucentBackgroundProperty, widget->testAttribute(Qt::WA_TranslucentBackground));
-        }
         setTranslucentBackground(widget);
         widget->setAutoFillBackground(false);
         if (!widget->property(BarContentsMarginsProperty).isValid()) {
@@ -1695,17 +1687,7 @@ void Style::unpolish(QWidget *widget)
         widget->setProperty(CalendarForegroundRoleProperty, QVariant());
     }
 
-    const QVariant windowTranslucentBackground = widget->property(WindowTranslucentBackgroundProperty);
-    if (windowTranslucentBackground.isValid()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground, windowTranslucentBackground.toBool());
-        widget->setProperty(WindowTranslucentBackgroundProperty, QVariant());
-    }
-
-    const QVariant dockTranslucentBackground = widget->property(DockTranslucentBackgroundProperty);
-    if (dockTranslucentBackground.isValid()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground, dockTranslucentBackground.toBool());
-        widget->setProperty(DockTranslucentBackgroundProperty, QVariant());
-    }
+    restoreBackground(widget);
 
     const QVariant dockMask = widget->property(DockMaskProperty);
     if (dockMask.isValid()) {
@@ -3494,9 +3476,6 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
 bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
 {
     if (event->type() == QEvent::Show && dockWidget->isFloating()) {
-        if (!dockWidget->property(DockTranslucentBackgroundProperty).isValid()) {
-            dockWidget->setProperty(DockTranslucentBackgroundProperty, dockWidget->testAttribute(Qt::WA_TranslucentBackground));
-        }
         if (!dockWidget->property(DockMaskProperty).isValid()) {
             dockWidget->setProperty(DockMaskProperty, QVariant::fromValue(dockWidget->mask()));
         }
@@ -9731,12 +9710,6 @@ qreal Style::dialAngle(const QStyleOptionSlider *sliderOption, int value) const
     }
 
     return angle;
-}
-
-//____________________________________________________________________________________
-void Style::setTranslucentBackground(QWidget *widget) const
-{
-    widget->setAttribute(Qt::WA_TranslucentBackground);
 }
 
 //____________________________________________________________________________________
