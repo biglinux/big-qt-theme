@@ -13,7 +13,7 @@ The Qt application style and KWin window decoration that make Qt programs look l
 No package repository carries it yet. Build and install it from source:
 
 ```sh
-cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
 cmake --build build
 sudo cmake --install build
 ```

@@ -85,6 +85,22 @@ add_style_contract_test(motion-adwaita adwaita test_qt_motion.py)
 add_style_contract_test(motion-portal-theme adwaita test_qt_motion.py --platform-theme xdgdesktopportal)
 add_style_contract_test(animation-speed-adwaita adwaita test_qt_animation_speed.py)
 add_style_contract_test(animation-speed-zero adwaita test_qt_animation_speed.py --animation-duration-factor 0)
+add_style_contract_test(quick-isolation adwaita test_qt_quick_isolation.py)
+
+# The style finds its Qt Quick helper in big-qt-theme/ under a Qt plugin path.
+if(TARGET bigqtthemequick6)
+    set(TEST_QUICK_HELPER_DIR "${TEST_PLUGIN_ROOT}/big-qt-theme")
+    add_custom_target(style-test-quick-helper ALL
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${TEST_QUICK_HELPER_DIR}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:bigqtthemequick6>"
+            "${TEST_QUICK_HELPER_DIR}/$<TARGET_FILE_NAME:bigqtthemequick6>"
+        DEPENDS bigqtthemequick6
+        VERBATIM
+    )
+    add_style_contract_test(quick-controls adwaita test_qt_quick_controls.py)
+    add_style_contract_test(quick-without-helper adwaita test_qt_quick_without_helper.py)
+endif()
 
 # The Qt 5 style, under PyQt5 when it is installed.
 if(TARGET bigqttheme5)

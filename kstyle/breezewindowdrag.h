@@ -8,7 +8,6 @@
 
 #include "breeze.h"
 #include "breezestyleconfigdata.h"
-#include "config-breeze.h"
 
 #include <QEvent>
 
@@ -18,10 +17,6 @@
 #include <QSet>
 #include <QString>
 #include <QWidget>
-
-#if BREEZE_HAVE_QTQUICK
-#include <QQuickItem>
-#endif
 
 namespace Big
 {
@@ -43,10 +38,8 @@ public:
     //* register widget
     void registerWidget(QWidget *);
 
-#if BREEZE_HAVE_QTQUICK
-    //* register quick item
-    void registerQuickItem(QQuickItem *);
-#endif
+    //* register the window of a Qt Quick item
+    void registerQuickItem(QObject *);
 
     //* unregister widget
     void unregisterWidget(QWidget *);
@@ -251,9 +244,7 @@ private:
     /** Weak pointer is used in case the target gets deleted while drag is in progress */
     WeakPointer<QWidget> _target;
 
-#if BREEZE_HAVE_QTQUICK
-    WeakPointer<QQuickItem> _quickTarget;
-#endif
+    WeakPointer<QObject> _quickTarget;
 
     //* true if drag is about to start
     bool _dragAboutToStart = false;

@@ -9734,12 +9734,10 @@ QIcon Style::titleBarButtonIcon(StandardPixmap standardPixmap, const QStyleOptio
 bool Style::isQtQuickControl(const QStyleOption *option) const
 {
 #if BREEZE_HAVE_QTQUICK
-    if (option) {
-        if (const auto item = qobject_cast<QQuickItem *>(option->styleObject)) {
-            _windowDrag->registerQuickItem(item);
-            _animations->registerWidget(item);
-            return true;
-        }
+    if (option && isQuickItem(option->styleObject)) {
+        _windowDrag->registerQuickItem(option->styleObject);
+        _animations->registerWidget(option->styleObject);
+        return true;
     }
 #else
     Q_UNUSED(option);
