@@ -412,6 +412,8 @@ private:
     void paintDepthInset(QPainter *, const QRectF &, Corners, qreal radius, bool pressed, qreal strength) const;
     void paintDepthMould(QPainter *, const QRectF &, Corners, qreal radius, AdwaitaMetrics::Mould, qreal strength) const;
     void paintDepthCarve(QPainter *, const QRectF &, Corners, qreal radius, AdwaitaMetrics::Mould, qreal strength) const;
+    //* the ring of a check box or radio mark; under high contrast no state's is weaker than the rest's
+    QColor markRingColor(const QPalette &, bool on, bool mouseOver, bool neutralHighlight, bool sunken) const;
     //* a rounded rect's fill and outline, from the cache when both are plain
     void paintRoundedFrame(QPainter *, const QRectF &, Corners, qreal radius, const QBrush &fill, const QPen &outline) const;
     template<typename Paint>

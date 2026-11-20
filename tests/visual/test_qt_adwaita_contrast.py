@@ -9,9 +9,18 @@ import os
 import time
 import unittest
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QImage, QPalette
-from PyQt6.QtWidgets import QLineEdit, QPushButton, QStyle, QStyleFactory, QWidget
+from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QLineEdit,
+    QPushButton,
+    QRadioButton,
+    QStyle,
+    QStyleFactory,
+    QStyleOptionButton,
+    QWidget,
+)
 from style_under_test import big_application
 
 WINDOW = QColor(240, 240, 240)
@@ -80,6 +89,41 @@ class ContrastTest(unittest.TestCase):
             if pixel != WINDOW:
                 return pixel
         self.fail(f"{type(control).__name__} painted nothing at its left edge")
+
+    def render_ring(self, control: QWidget, *, hovered: bool) -> QColor:
+        """The strongest pixel of an unchecked mark's left edge, on its middle row."""
+        control.setProperty("_kde_no_animations", True)
+        primitive = (
+            QStyle.PrimitiveElement.PE_IndicatorCheckBox
+            if isinstance(control, QCheckBox)
+            else QStyle.PrimitiveElement.PE_IndicatorRadioButton
+        )
+        option = QStyleOptionButton()
+        option.initFrom(control)
+        option.rect = QRect(2, 2, 20, 20)
+        option.palette.setColor(QPalette.ColorRole.Window, WINDOW)
+        option.palette.setColor(QPalette.ColorRole.Base, QColor(255, 255, 255))
+        option.palette.setColor(QPalette.ColorRole.WindowText, TEXT)
+        option.state = QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_Off
+        if hovered:
+            option.state |= QStyle.StateFlag.State_MouseOver
+        image = QImage(24, 24, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(WINDOW)
+        painter = QPainter(image)
+        control.style().drawPrimitive(primitive, option, painter, control)
+        painter.end()
+        return min((image.pixelColor(x, 12) for x in range(2, 8)), key=QColor.lightness)
+
+    def test_hovered_mark_ring_keeps_its_weight(self) -> None:
+        for control in (QCheckBox(), QRadioButton()):
+            with self.subTest(control=type(control).__name__):
+                rest = self.render_ring(control, hovered=False)
+                hovered = self.render_ring(control, hovered=True)
+                self.assertGreaterEqual(
+                    contrast_ratio(hovered, WINDOW),
+                    contrast_ratio(rest, WINDOW),
+                    f"{hovered.name()} on hover, {rest.name()} at rest",
+                )
 
     def assert_edge(self, edge: QColor) -> None:
         if self.high_contrast:
