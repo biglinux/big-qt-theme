@@ -218,9 +218,6 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
 
     const QRect outerRect(QPoint(0, 0), shadowTexture.size());
 
-    QRect boxRect(QPoint(0, 0), boxSize);
-    boxRect.moveCenter(outerRect.center());
-
     // Mask out inner rect.
     QPainter painter(&shadowTexture);
     painter.setRenderHint(QPainter::Antialiasing);
