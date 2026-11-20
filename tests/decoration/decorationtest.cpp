@@ -24,6 +24,7 @@
 #include <QJsonObject>
 #include <QPainter>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -59,6 +60,11 @@ public:
     {
         m_edges = edges;
         Q_EMIT window()->adjacentScreenEdgesChanged(edges);
+    }
+
+    void announceIconChange()
+    {
+        Q_EMIT window()->iconChanged(icon());
     }
 
     bool isActive() const override
@@ -229,8 +235,9 @@ private:
 class TestSettings : public KDecoration3::DecorationSettingsPrivate
 {
 public:
-    explicit TestSettings(KDecoration3::DecorationSettings *settings)
+    TestSettings(KDecoration3::DecorationSettings *settings, const QList<ButtonType> &leftButtons)
         : DecorationSettingsPrivate(settings)
+        , m_leftButtons(leftButtons)
     {
         m_font.setPixelSize(12);
     }
@@ -261,7 +268,7 @@ public:
     }
     QList<ButtonType> decorationButtonsLeft() const override
     {
-        return {};
+        return m_leftButtons;
     }
     QList<ButtonType> decorationButtonsRight() const override
     {
@@ -278,12 +285,18 @@ public:
 
 private:
     QFont m_font;
+    QList<ButtonType> m_leftButtons;
     bool m_alphaChannelSupported = true;
 };
 
 class TestBridge : public KDecoration3::DecorationBridge
 {
 public:
+    explicit TestBridge(const QList<ButtonType> &leftButtons)
+        : m_leftButtons(leftButtons)
+    {
+    }
+
     std::unique_ptr<KDecoration3::DecoratedWindowPrivate> createClient(KDecoration3::DecoratedWindow *client, KDecoration3::Decoration *decoration) override
     {
         auto window = std::make_unique<TestWindow>(client, decoration);
@@ -293,13 +306,16 @@ public:
 
     std::unique_ptr<KDecoration3::DecorationSettingsPrivate> settings(KDecoration3::DecorationSettings *parent) override
     {
-        auto settings = std::make_unique<TestSettings>(parent);
+        auto settings = std::make_unique<TestSettings>(parent, m_leftButtons);
         lastSettings = settings.get();
         return settings;
     }
 
     TestWindow *lastWindow = nullptr;
     TestSettings *lastSettings = nullptr;
+
+private:
+    QList<ButtonType> m_leftButtons;
 };
 
 QList<qreal> corners(const KDecoration3::BorderRadius &radius)
@@ -309,8 +325,9 @@ QList<qreal> corners(const KDecoration3::BorderRadius &radius)
 
 //* A decoration set up as KWin sets one up, its next state applied at once.
 struct Frame {
-    explicit Frame(KDecoration3::Style style = KDecoration3::Style::Titled)
-        : settings(std::make_shared<KDecoration3::DecorationSettings>(&bridge))
+    explicit Frame(KDecoration3::Style style = KDecoration3::Style::Titled, const QList<ButtonType> &leftButtons = {})
+        : bridge(leftButtons)
+        , settings(std::make_shared<KDecoration3::DecorationSettings>(&bridge))
     {
         const QVariantMap arguments{{QStringLiteral("bridge"), QVariant::fromValue<KDecoration3::DecorationBridge *>(&bridge)},
                                     {QStringLiteral("style"), QVariant::fromValue(style)}};
@@ -633,6 +650,22 @@ private Q_SLOTS:
 
         frame.bridge.lastSettings->setAlphaChannelSupported(false);
         QVERIFY(frame.decoration->isOpaque());
+    }
+
+    void iconChangeRepaintsOnlyMenuButton()
+    {
+        Frame frame(KDecoration3::Style::Titled, {ButtonType::Menu});
+        QVERIFY(frame.initialized);
+        const QList<Button *> buttons = frame.decoration->findChildren<Button *>();
+        const auto menu = std::find_if(buttons.begin(), buttons.end(), [](const Button *button) {
+            return button->type() == ButtonType::Menu;
+        });
+        QVERIFY(menu != buttons.end());
+
+        QSignalSpy damage(frame.decoration.get(), &KDecoration3::Decoration::damaged);
+        frame.window().announceIconChange();
+        QCOMPARE(damage.size(), 1);
+        QCOMPARE(damage.first().first().value<QRegion>(), QRegion((*menu)->geometry().toAlignedRect()));
     }
 
 private:
