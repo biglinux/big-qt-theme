@@ -65,7 +65,10 @@ package_big-qt-theme() {
     kguiaddons
     kiconthemes
     kwindowsystem
+    libgcc
+    libglvnd
     libstdc++
+    libx11
     qt6-base
     qt6-declarative
   )
@@ -79,12 +82,18 @@ package_big-qt-theme-qt5() {
     big-qt-theme
     frameworkintegration5
     glibc
+    kauth5
+    kcodecs5
     kconfig5
     kconfigwidgets5
+    kcoreaddons5
     kguiaddons5
     kiconthemes5
+    kwidgetsaddons5
     kwindowsystem5
+    libgcc
     libstdc++
+    libx11
     qt5-base
     qt5-declarative
   )
