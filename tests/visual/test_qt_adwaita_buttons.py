@@ -281,6 +281,18 @@ class AdwaitaButtonTest(unittest.TestCase):
                     )
         return max(samples, default=0.0)
 
+    def test_check_indicator_size(self) -> None:
+        # libadwaita's check and radio: 14 px plus 3 px of padding each side.
+        style = self.application.style()
+        for metric in (
+            QStyle.PixelMetric.PM_IndicatorWidth,
+            QStyle.PixelMetric.PM_IndicatorHeight,
+            QStyle.PixelMetric.PM_ExclusiveIndicatorWidth,
+            QStyle.PixelMetric.PM_ExclusiveIndicatorHeight,
+        ):
+            with self.subTest(metric=metric):
+                self.assertEqual(style.pixelMetric(metric, None, QCheckBox()), 20)
+
     def test_default_button_fills_with_the_accent(self) -> None:
         """The primary action is painted as GTK paints suggested-action."""
         neutral = self.render_button(default=False)
