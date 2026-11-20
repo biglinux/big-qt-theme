@@ -54,17 +54,8 @@ QPixmap TransitionWidget::grab(QWidget *widget, QRect rect)
     out.fill(Qt::transparent);
     _paintEnabled = false;
 
-    if (testFlag(GrabFromWindow)) {
-        rect = rect.translated(widget->mapTo(widget->window(), widget->rect().topLeft()));
-        widget = widget->window();
-        out = widget->grab(rect);
-
-    } else {
-        if (!testFlag(Transparent)) {
-            grabBackground(out, widget, rect);
-        }
-        grabWidget(out, widget, rect);
-    }
+    grabBackground(out, widget, rect);
+    grabWidget(out, widget, rect);
 
     _paintEnabled = true;
 
@@ -93,7 +84,7 @@ bool TransitionWidget::event(QEvent *event)
 void TransitionWidget::paintEvent(QPaintEvent *event)
 {
     // fully transparent case
-    if (opacity() >= 1.0 && endPixmap().isNull()) {
+    if (opacity() >= 1.0) {
         return;
     }
     if (!_paintEnabled) {
@@ -107,7 +98,7 @@ void TransitionWidget::paintEvent(QPaintEvent *event)
     }
 
     // local pixmap
-    const bool paintOnWidget(testFlag(PaintOnWidget) && !testFlag(Transparent));
+    const bool paintOnWidget(testFlag(PaintOnWidget));
     if (!paintOnWidget) {
         if (_currentPixmap.isNull() || _currentPixmap.size() != size()) {
             _currentPixmap = QPixmap(size());
@@ -120,33 +111,12 @@ void TransitionWidget::paintEvent(QPaintEvent *event)
     // copy local pixmap to current
     {
         QPainter p;
-
-        // draw end pixmap first, provided that opacity is small enough
-        if (opacity() >= 0.004 && !_endPixmap.isNull()) {
-            // faded endPixmap if parent target is transparent and opacity is
-            if (opacity() <= 0.996 && testFlag(Transparent)) {
-                fade(_endPixmap, _currentPixmap, opacity(), rect);
-                p.begin(&_currentPixmap);
-                p.setClipRect(event->rect());
-
-            } else {
-                if (paintOnWidget) {
-                    p.begin(this);
-                } else {
-                    p.begin(&_currentPixmap);
-                }
-                p.setClipRect(event->rect());
-                p.drawPixmap(QPoint(), _endPixmap);
-            }
-
+        if (paintOnWidget) {
+            p.begin(this);
         } else {
-            if (paintOnWidget) {
-                p.begin(this);
-            } else {
-                p.begin(&_currentPixmap);
-            }
-            p.setClipRect(event->rect());
+            p.begin(&_currentPixmap);
         }
+        p.setClipRect(event->rect());
 
         // draw fading start pixmap
         if (opacity() <= 0.996 && !_startPixmap.isNull()) {
