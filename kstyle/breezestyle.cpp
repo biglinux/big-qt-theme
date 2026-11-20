@@ -455,7 +455,8 @@ enum class ItemViewKind {
     SidePanel,
     CompletionBox,
     Calendar,
-    IconList,
+    //* Its view mode is read at use: setViewMode() sends no event.
+    List,
 };
 
 QHash<const QAbstractItemView *, std::optional<ItemViewKind>> &itemViewKinds()
@@ -483,8 +484,8 @@ ItemViewKind itemViewKind(const QAbstractItemView *itemView)
         kind = ItemViewKind::CompletionBox;
     } else if (isCalendarViewWidget(itemView)) {
         kind = ItemViewKind::Calendar;
-    } else if (const auto listView = qobject_cast<const QListView *>(itemView); listView && listView->viewMode() == QListView::IconMode) {
-        kind = ItemViewKind::IconList;
+    } else if (qobject_cast<const QListView *>(itemView)) {
+        kind = ItemViewKind::List;
     }
     kinds.insert(itemView, kind);
     return kind;
@@ -525,12 +526,12 @@ bool isNavigationSidebarItem(const QWidget *widget, const QStyleOptionViewItem *
     switch (itemViewKind(itemView)) {
     case ItemViewKind::SidePanel:
         return true;
-    case ItemViewKind::IconList: {
+    case ItemViewKind::List: {
         // Some applications implement their preferences sidebar with a plain
         // icon-mode QListView instead of KPageView. A full-width, single-column
         // icon item has the same navigation semantics; grid/file views do not.
         const auto listView = static_cast<const QListView *>(itemView);
-        return option && listView->model() && listView->model()->columnCount() == 1
+        return option && listView->viewMode() == QListView::IconMode && listView->model() && listView->model()->columnCount() == 1
             && option->rect.width() >= listView->viewport()->width() - 2 * Big::AdwaitaMetrics::SelectionHorizontalInset;
     }
     default:

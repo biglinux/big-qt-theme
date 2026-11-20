@@ -24,7 +24,8 @@ from style_under_test import big_application
 CONFIG_HOME = Path(os.environ["XDG_CONFIG_HOME"])
 STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
 
-# Adwaita's sidebar row height (breezemetrics.h).
+# Adwaita's row heights (breezemetrics.h): a plain row, and a sidebar's.
+ITEM_VIEW_HEIGHT = 34
 SIDEBAR_ITEM_HEIGHT = 38
 
 
@@ -120,6 +121,20 @@ class StyleKeysTest(unittest.TestCase):
         self.assertEqual(view.receivers(view.destroyed), connections)
         view.setProperty("_kde_side_panel_view", True)
         self.assertEqual(item_height(view), SIDEBAR_ITEM_HEIGHT)
+
+    def test_list_view_mode_change_reaches_rows(self) -> None:
+        model = QStringListModel(["Display"])
+        view = shown_list_view(self, model)
+
+        heights = [item_height(view)]
+        view.setViewMode(QListView.ViewMode.IconMode)
+        heights.append(item_height(view))
+        view.setViewMode(QListView.ViewMode.ListMode)
+        heights.append(item_height(view))
+
+        self.assertEqual(
+            heights, [ITEM_VIEW_HEIGHT, SIDEBAR_ITEM_HEIGHT, ITEM_VIEW_HEIGHT]
+        )
 
 
 if __name__ == "__main__":
