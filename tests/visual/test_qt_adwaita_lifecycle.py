@@ -9,17 +9,21 @@ import os
 import unittest
 from pathlib import Path
 
+from private_portal import (
+    main_on_private_bus,
+    portal_connection,
+    send_appearance,
+    wait_until,
+)
 from PyQt6.QtCore import (
-    Q_ARG,
     QEvent,
     QMargins,
     QMetaObject,
     QPointF,
     QRect,
     Qt,
-    QVariant,
 )
-from PyQt6.QtDBus import QDBusVariant
+from PyQt6.QtDBus import QDBusConnection
 from PyQt6.QtGui import (
     QAction,
     QColor,
@@ -46,6 +50,7 @@ from PyQt6.QtWidgets import (
     QSpinBox,
     QSplitter,
     QStyle,
+    QStyleFactory,
     QStyleOptionToolButton,
     QToolButton,
     QWidget,
@@ -53,10 +58,6 @@ from PyQt6.QtWidgets import (
 
 STYLE_CONFIG = Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc"
 STOCK_STYLE_CONFIG = STYLE_CONFIG.read_text(encoding="utf-8")
-
-# Without an address libdbus falls back to $XDG_RUNTIME_DIR/bus, where the
-# desktop's portal would answer the style's contrast query.
-os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={STYLE_CONFIG.parent / 'no-bus'}"
 
 
 def reload_style_settings(application: QApplication, settings: str = "") -> None:
@@ -69,14 +70,23 @@ def reload_style_settings(application: QApplication, settings: str = "") -> None
     application.processEvents()
 
 
-def set_portal_contrast(application: QApplication, *, high: bool) -> None:
-    QMetaObject.invokeMethod(
-        application.style(),
-        "portalSettingChanged",
-        Qt.ConnectionType.DirectConnection,
-        Q_ARG(str, "org.freedesktop.appearance"),
-        Q_ARG(str, "contrast"),
-        Q_ARG(QDBusVariant, QDBusVariant(QVariant(1 if high else 0))),
+def set_portal_contrast(
+    test: unittest.TestCase,
+    application: QApplication,
+    portal: QDBusConnection,
+    *,
+    high: bool,
+) -> None:
+    """Announce the contrast as the portal until the style has taken it."""
+    caret = QStyle.PixelMetric.PM_TextCursorWidth
+    stock_caret = QStyleFactory.create("Fusion").pixelMetric(caret)
+
+    def taken() -> bool:
+        return (application.style().pixelMetric(caret) != stock_caret) == high
+
+    # Repeated until the style has learned who owns the portal's name.
+    test.assertTrue(
+        wait_until(taken, lambda: send_appearance(portal, "contrast", int(high)))
     )
     application.processEvents()
 
@@ -345,9 +355,10 @@ class AdwaitaLifecycleTest(unittest.TestCase):
                 f"[Colors:Window]\nBackgroundNormal={window}\n", encoding="utf-8"
             )
         stock = palette_color(self.application.palette(), QPalette.ColorRole.Window)
-        self.addCleanup(set_portal_contrast, self.application, high=False)
+        portal = portal_connection(self, "contrast-portal")
+        self.addCleanup(set_portal_contrast, self, self.application, portal, high=False)
         self.addCleanup(reload_style_settings, self.application)
-        set_portal_contrast(self.application, high=True)
+        set_portal_contrast(self, self.application, portal, high=True)
 
         cases = {
             "My Scheme.v2": QColor(1, 2, 3),
@@ -368,4 +379,4 @@ class AdwaitaLifecycleTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main_on_private_bus()

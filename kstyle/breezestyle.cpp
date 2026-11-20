@@ -8,6 +8,7 @@
 
 #include "breezestyle.h"
 
+#include "animationfactor.h"
 #include "breezeanimations.h"
 #include "breezeblurregions.h"
 #include "breezeframeshadow.h"
@@ -21,6 +22,8 @@
 #include "breezetranslucentbackground.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
+#include "portalappearance.h"
+#include "titlebaropacity.h"
 #include "windowbuttonglyph.h"
 
 #include <KColorScheme>
@@ -82,10 +85,6 @@
 
 #if HAVE_QTDBUS
 #include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#include <QDBusVariant>
 #endif
 
 #include "breeze_logging.h"
@@ -981,41 +980,17 @@ Style::Style()
                  QStringLiteral("notifyChange"),
                  this,
                  SLOT(configurationChanged()));
+#endif
 
     // Window buttons draw the icon theme's symbolic icons, and the colours
-    // follow high contrast. Only the portal speaks for these settings, and
-    // the bus delivers only these namespaces.
-    for (const QString &settingsNamespace : {QStringLiteral("org.freedesktop.appearance"), QStringLiteral("org.gnome.desktop.interface")}) {
-        dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
-                     QStringLiteral("/org/freedesktop/portal/desktop"),
-                     QStringLiteral("org.freedesktop.portal.Settings"),
-                     QStringLiteral("SettingChanged"),
-                     {settingsNamespace},
-                     QStringLiteral("ssv"),
-                     this,
-                     SLOT(portalSettingChanged(QString, QString, QDBusVariant)));
-    }
-
-    // Asked without waiting, so a program starts in stock contrast and motion
-    // and turns to the portal's as soon as it answers.
-    auto readAppearance = [this, &dbus](const QString &key, void (Style::*apply)(bool)) {
-        auto read = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"),
-                                                   QStringLiteral("/org/freedesktop/portal/desktop"),
-                                                   QStringLiteral("org.freedesktop.portal.Settings"),
-                                                   QStringLiteral("ReadOne"));
-        read << QStringLiteral("org.freedesktop.appearance") << key;
-        auto watcher = new QDBusPendingCallWatcher(dbus.asyncCall(read), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, apply](QDBusPendingCallWatcher *call) {
-            call->deleteLater();
-            const QDBusPendingReply<QDBusVariant> reply = *call;
-            if (!reply.isError()) {
-                (this->*apply)(reply.value().variant().toUInt() == 1);
-            }
-        });
-    };
-    readAppearance(QStringLiteral("contrast"), &Style::setHighContrast);
-    readAppearance(QStringLiteral("reduced-motion"), &Style::setPortalReducedMotion);
-#endif
+    // and motion follow the portal's contrast and reduced motion.
+    auto portal = PortalAppearance::self();
+    AdwaitaMetrics::highContrastCache() = portal->highContrast();
+    connect(portal, &PortalAppearance::highContrastChanged, this, [this, portal]() {
+        setHighContrast(portal->highContrast());
+    });
+    connect(portal, &PortalAppearance::reducedMotionChanged, this, &Style::scheduleConfigurationReload);
+    connect(portal, &PortalAppearance::iconThemeChanged, this, &Style::scheduleConfigurationReload);
 
     // The configuration reaches into the application, which a style made
     // before it waits for (polish(QApplication *)).
@@ -1024,38 +999,15 @@ Style::Style()
     }
 }
 
-#if HAVE_QTDBUS
-//______________________________________________________________
-void Style::portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &value)
-{
-    if (group == QLatin1String("org.gnome.desktop.interface") && key == QLatin1String("icon-theme")) {
-        scheduleConfigurationReload();
-    } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("contrast")) {
-        setHighContrast(value.variant().toUInt() == 1);
-    } else if (group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("reduced-motion")) {
-        setPortalReducedMotion(value.variant().toUInt() == 1);
-    }
-}
-#endif
-
-//______________________________________________________________
-void Style::setPortalReducedMotion(bool on)
-{
-    if (_portalReducedMotion == on) {
-        return;
-    }
-    _portalReducedMotion = on;
-    scheduleConfigurationReload();
-}
-
 //______________________________________________________________
 bool Style::reducedMotion() const
 {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
     // Plasma's platform theme leaves Qt's preference empty; the portal fills in.
-    return _portalReducedMotion || QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+    return PortalAppearance::self()->reducedMotion()
+        || QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
 #else
-    return _portalReducedMotion;
+    return PortalAppearance::self()->reducedMotion();
 #endif
 }
 
@@ -3425,7 +3377,8 @@ void Style::drawToolsAreaBackground(QPainter *painter, const QWidget *w, const Q
     }
 
     if (_renderer->decorationConfig()->applyOpacityToHeader() && color.color().alpha() < 255) {
-        if ((w->isMaximized() || w->isFullScreen()) && _renderer->decorationConfig()->opaqueMaximizedTitleBars() && AdwaitaMetrics::windowOpacity() >= 1.0) {
+        const bool maximized = w->isMaximized() || w->isFullScreen();
+        if (maximized && titleBarAlpha(*_renderer->decorationConfig(), w->isActiveWindow(), true, AdwaitaMetrics::opaqueSurfaces()) == 255) {
             QColor colorWithoutAlpha = color.color();
             colorWithoutAlpha.setAlpha(255);
             color.setColor(colorWithoutAlpha);
@@ -3667,14 +3620,11 @@ void Style::configurationChanged()
 //_____________________________________________________________________
 void Style::loadGlobalAnimationSettings()
 {
-    const KConfigGroup globalGroup(KSharedConfig::openConfig(), QStringLiteral("KDE"));
-
     const KConfigGroup styleGroup(KSharedConfig::openConfig(QStringLiteral("big-qt-themerc")), QStringLiteral("Style"));
     // Read raw, as the setter below overwrites the stored value; bounded as the
-    // kcfg bounds it, since a NaN or infinite factor has no integer duration.
+    // kcfg bounds it.
     const int configuredDuration = std::clamp(styleGroup.readEntry("AnimationsDuration", AdwaitaMetrics::AnimationDuration), 0, 5000);
-    const qreal factor = globalGroup.readEntry("AnimationDurationFactor", 1.0);
-    const qreal durationFactor = std::isfinite(factor) ? std::clamp(factor, 0.0, 10.0) : 1.0;
+    const qreal durationFactor = animationDurationFactor(KSharedConfig::openConfig());
     const int effectiveDuration = qRound(configuredDuration * durationFactor);
     const bool motion = durationFactor > 0 && !reducedMotion();
 

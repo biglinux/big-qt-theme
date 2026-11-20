@@ -12,8 +12,8 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezerenderer.h"
+#include "breezestyletypes.h"
 
 #include <QObject>
 

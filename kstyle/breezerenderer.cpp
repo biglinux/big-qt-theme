@@ -7,10 +7,11 @@
 
 #include "breezerenderer.h"
 
-#include "breeze.h"
 #include "breeze_logging.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
+#include "breezestyletypes.h"
+#include "titlebaropacity.h"
 
 #include <KColorScheme>
 #include <KColorUtils>
@@ -122,11 +123,11 @@ void Renderer::loadConfig()
         _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
         _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
     }
-    if (_activeTitleBarColor.alpha() == 255 && !AdwaitaMetrics::opaqueSurfaces()) {
-        _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
+    if (_activeTitleBarColor.alpha() == 255) {
+        _activeTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, true, false, AdwaitaMetrics::opaqueSurfaces()));
     }
-    if (_inactiveTitleBarColor.alpha() == 255 && !AdwaitaMetrics::opaqueSurfaces()) {
-        _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
+    if (_inactiveTitleBarColor.alpha() == 255) {
+        _inactiveTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, false, false, AdwaitaMetrics::opaqueSurfaces()));
     }
 }
 
