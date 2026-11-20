@@ -2779,21 +2779,11 @@ bool Style::event(QEvent *e)
                     focusWidget = focusProxy;
                     focusProxy = focusWidget->focusProxy();
                 }
-                // by default we want to draw a focus frame only for the following widgets
-                const auto commandLink = qobject_cast<QCommandLinkButton *>(focusWidget);
-                const bool ownsCommandLinkFocus = commandLink && commandLink->isFlat();
-                const bool ownsIndicatorFocus = (qobject_cast<QCheckBox *>(focusWidget) || qobject_cast<QRadioButton *>(focusWidget));
-                const bool ownsSliderFocus = qobject_cast<QSlider *>(focusWidget);
-                const bool ownsDialFocus = qobject_cast<QDial *>(focusWidget);
-                const auto comboBox = qobject_cast<QComboBox *>(focusWidget);
-                const bool ownsComboFocus = comboBox && !comboBox->isEditable();
-                const bool ownsEntryFocus =
-                    (qobject_cast<QLineEdit *>(focusWidget) || qobject_cast<QAbstractSpinBox *>(focusWidget) || (comboBox && comboBox->isEditable()));
-                if (!(ownsCommandLinkFocus || ownsIndicatorFocus || ownsSliderFocus || ownsDialFocus || ownsComboFocus || ownsEntryFocus)
-                    && (focusWidget->inherits("QLineEdit") || focusWidget->inherits("QTextEdit") || focusWidget->inherits("QAbstractSpinBox")
-                        || focusWidget->inherits("QComboBox") || focusWidget->inherits("QPushButton") || focusWidget->inherits("QToolButton")
-                        || focusWidget->inherits("QCheckBox") || focusWidget->inherits("QRadioButton") || focusWidget->inherits("QSlider")
-                        || focusWidget->inherits("QDial") || focusWidget->inherits("QGroupBox"))) {
+                // Every other control draws its own ring; a second one from the frame would double it.
+                const auto textEdit = qobject_cast<QTextEdit *>(focusWidget);
+                const bool textEditOwnsRing = textEdit && textEdit->frameShape() == QFrame::StyledPanel && textEdit->frameShadow() != QFrame::Plain;
+                const auto groupBox = qobject_cast<QGroupBox *>(focusWidget);
+                if ((textEdit && !textEditOwnsRing) || (groupBox && !groupBox->isCheckable())) {
                     target = focusWidget;
                 }
             }
