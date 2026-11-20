@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import unittest
 
+from color_metrics import pixel
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QDockWidget, QListWidget, QMainWindow, QTabWidget, QWidget
 from style_under_test import big_application
@@ -53,16 +54,12 @@ class LayoutTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.window.close()
 
-    def pixel(self, x: int, y: int) -> tuple[int, int, int]:
-        color = self.image.pixelColor(x, y)
-        return color.red(), color.green(), color.blue()
-
     def test_sidebar_meets_window_edge(self) -> None:
         if self.floating:
             self.skipTest("floating keeps a gap")
         middle = self.dock.geometry().center().y()
 
-        self.assertEqual(self.pixel(0, middle), SIDEBAR)
+        self.assertEqual(pixel(self.image, 0, middle), SIDEBAR)
 
     def test_floating_sidebar_is_rounded_card(self) -> None:
         if not self.floating:
@@ -70,13 +67,13 @@ class LayoutTest(unittest.TestCase):
         middle = self.dock.geometry().center()
         bottom = self.window.height() - 1 - GAP
 
-        self.assertEqual(self.pixel(0, middle.y()), PLANE)
-        self.assertEqual(self.pixel(GAP - 2, middle.y()), PLANE)
-        self.assertEqual(self.pixel(GAP + 1, middle.y()), SIDEBAR)
-        self.assertEqual(self.pixel(middle.x(), bottom), SIDEBAR)
-        self.assertEqual(self.pixel(middle.x(), bottom + 3), PLANE)
+        self.assertEqual(pixel(self.image, 0, middle.y()), PLANE)
+        self.assertEqual(pixel(self.image, GAP - 2, middle.y()), PLANE)
+        self.assertEqual(pixel(self.image, GAP + 1, middle.y()), SIDEBAR)
+        self.assertEqual(pixel(self.image, middle.x(), bottom), SIDEBAR)
+        self.assertEqual(pixel(self.image, middle.x(), bottom + 3), PLANE)
         # The outer corner is round: its very corner pixel is not the card's.
-        self.assertNotEqual(self.pixel(GAP, bottom), SIDEBAR)
+        self.assertNotEqual(pixel(self.image, GAP, bottom), SIDEBAR)
 
     def test_floating_cards_end_together(self) -> None:
         if not self.floating:
@@ -84,11 +81,13 @@ class LayoutTest(unittest.TestCase):
         content = self.window.centralWidget().geometry()
         bottom = self.window.height() - 1 - GAP
 
-        self.assertEqual(self.pixel(content.center().x(), content.center().y()), VIEW)
-        self.assertEqual(self.pixel(content.center().x(), bottom), VIEW)
-        self.assertEqual(self.pixel(content.center().x(), bottom + 3), PLANE)
         self.assertEqual(
-            self.pixel(self.window.width() - 3, content.center().y()), PLANE
+            pixel(self.image, content.center().x(), content.center().y()), VIEW
+        )
+        self.assertEqual(pixel(self.image, content.center().x(), bottom), VIEW)
+        self.assertEqual(pixel(self.image, content.center().x(), bottom + 3), PLANE)
+        self.assertEqual(
+            pixel(self.image, self.window.width() - 3, content.center().y()), PLANE
         )
 
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import unittest
 
+from color_metrics import color_distance
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette, QRegion
 from PyQt6.QtWidgets import (
@@ -31,14 +32,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from style_under_test import big_application
-
-
-def color_distance(left: QColor, right: QColor) -> float:
-    return (
-        (left.red() - right.red()) ** 2
-        + (left.green() - right.green()) ** 2
-        + (left.blue() - right.blue()) ** 2
-    ) ** 0.5
 
 
 class KFilePlacesView(QListWidget):

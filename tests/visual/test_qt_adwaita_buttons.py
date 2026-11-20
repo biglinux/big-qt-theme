@@ -11,6 +11,7 @@ import os
 import unittest
 from pathlib import Path
 
+from color_metrics import color_distance
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
@@ -44,14 +45,6 @@ SYMBOLIC_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16
 <rect class="ColorScheme-Text" width="16" height="16" fill="currentColor"/>
 </svg>
 """
-
-
-def color_distance(left: QColor, right: QColor) -> float:
-    return math.sqrt(
-        (left.red() - right.red()) ** 2
-        + (left.green() - right.green()) ** 2
-        + (left.blue() - right.blue()) ** 2
-    )
 
 
 def image_distance(left: QImage, right: QImage) -> float:
