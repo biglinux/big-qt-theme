@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""What the style's keys change."""
+"""What the style's keys and its item view cache change."""
 
 from __future__ import annotations
 
@@ -9,17 +9,23 @@ import os
 import unittest
 from pathlib import Path
 
-from PyQt6.QtCore import QMetaObject, QRect, Qt
+from PyQt6.QtCore import QMetaObject, QRect, QSize, QStringListModel, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
+    QListView,
     QStyle,
     QStyleOptionSlider,
+    QStyleOptionViewItem,
 )
 from style_under_test import big_application
 
 CONFIG_HOME = Path(os.environ["XDG_CONFIG_HOME"])
 STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
+
+# Adwaita's sidebar row height (breezemetrics.h).
+SIDEBAR_ITEM_HEIGHT = 38
 
 
 def reload_style_settings(
@@ -47,6 +53,26 @@ def scroll_bar_handle_width(style: QStyle, *, hovered: bool) -> int:
     style.drawControl(QStyle.ControlElement.CE_ScrollBarSlider, option, painter, None)
     painter.end()
     return sum(1 for x in range(extent) if image.pixelColor(x, 50).alpha() > 0)
+
+
+def item_height(view: QListView) -> int:
+    option = QStyleOptionViewItem()
+    option.initFrom(view)
+    option.rect = QRect(0, 0, view.viewport().width(), 20)
+    size = view.style().sizeFromContents(
+        QStyle.ContentsType.CT_ItemViewItem, option, QSize(10, 10), view
+    )
+    return size.height()
+
+
+def shown_list_view(test: unittest.TestCase, model: QStringListModel) -> QListView:
+    view = QListView()
+    view.setModel(model)
+    view.resize(200, 200)
+    view.show()
+    test.assertTrue(QTest.qWaitForWindowExposed(view))
+    test.addCleanup(view.close)
+    return view
 
 
 class StyleKeysTest(unittest.TestCase):
@@ -80,6 +106,20 @@ class StyleKeysTest(unittest.TestCase):
                     scroll_bar_handle_width(style, hovered=False),
                 )
                 self.assertEqual(measured, expected)
+
+    def test_item_view_property_connects_once(self) -> None:
+        model = QStringListModel(["Display"])
+        view = shown_list_view(self, model)
+        item_height(view)
+        connections = view.receivers(view.destroyed)
+
+        for value in range(20):
+            view.setProperty("_styleKeysProbe", value)
+            item_height(view)
+
+        self.assertEqual(view.receivers(view.destroyed), connections)
+        view.setProperty("_kde_side_panel_view", True)
+        self.assertEqual(item_height(view), SIDEBAR_ITEM_HEIGHT)
 
 
 if __name__ == "__main__":

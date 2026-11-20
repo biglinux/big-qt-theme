@@ -448,8 +448,8 @@ const QAbstractItemView *itemViewForWidget(const QWidget *widget)
 }
 
 //* What an item view is, for painting its cells. Cells are painted far more
-//* often than a view changes, so this is found once per view and forgotten
-//* when the view goes or a property on it changes (eventFilter()).
+//* often than a view changes, so this is found once per view, found again
+//* when a property on it changes (eventFilter()) and dropped when it goes.
 enum class ItemViewKind {
     Plain,
     SidePanel,
@@ -458,17 +458,23 @@ enum class ItemViewKind {
     IconList,
 };
 
-QHash<const QAbstractItemView *, ItemViewKind> &itemViewKinds()
+QHash<const QAbstractItemView *, std::optional<ItemViewKind>> &itemViewKinds()
 {
-    static QHash<const QAbstractItemView *, ItemViewKind> kinds;
+    static QHash<const QAbstractItemView *, std::optional<ItemViewKind>> kinds;
     return kinds;
 }
 
 ItemViewKind itemViewKind(const QAbstractItemView *itemView)
 {
     auto &kinds = itemViewKinds();
-    if (const auto found = kinds.constFind(itemView); found != kinds.cend()) {
-        return *found;
+    const auto found = kinds.constFind(itemView);
+    if (found != kinds.cend() && found->has_value()) {
+        return **found;
+    }
+    if (found == kinds.cend()) {
+        QObject::connect(itemView, &QObject::destroyed, itemView, [itemView]() {
+            itemViewKinds().remove(itemView);
+        });
     }
     ItemViewKind kind = ItemViewKind::Plain;
     if (itemView->property(Big::PropertyNames::sidePanelView).toBool() || itemView->inherits("KFilePlacesView")) {
@@ -481,16 +487,14 @@ ItemViewKind itemViewKind(const QAbstractItemView *itemView)
         kind = ItemViewKind::IconList;
     }
     kinds.insert(itemView, kind);
-    QObject::connect(itemView, &QObject::destroyed, itemView, [itemView]() {
-        itemViewKinds().remove(itemView);
-    });
     return kind;
 }
 
 void forgetItemViewKind(const QObject *object)
 {
-    if (const auto itemView = qobject_cast<const QAbstractItemView *>(object)) {
-        itemViewKinds().remove(itemView);
+    auto &kinds = itemViewKinds();
+    if (const auto found = kinds.find(qobject_cast<const QAbstractItemView *>(object)); found != kinds.end()) {
+        found->reset();
     }
 }
 
