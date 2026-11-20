@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Regression checks for Adwaita fields, frames, and scrollbars."""
+"""Regression checks for Adwaita fields, frames, scrollbars and sliders."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QListView,
     QMainWindow,
     QScrollBar,
+    QSlider,
     QSplitter,
     QStyle,
     QStyleOption,
@@ -251,6 +252,36 @@ class AdwaitaFrameTest(unittest.TestCase):
         painter.end()
 
         self.assertLessEqual(image.pixelColor(image.rect().center()).value(), 75)
+
+    def test_slider_ticks_even_at_fractional_scale(self) -> None:
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(0, 100)
+        # Ticks 7 apart fall at every fraction of a pixel at 1.25.
+        slider.setTickInterval(7)
+        slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        slider.resize(300, 40)
+        slider.ensurePolished()
+        image = QImage(375, 50, QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(1.25)
+        image.fill(Qt.GlobalColor.white)
+        slider.render(image)
+
+        background = image.pixelColor(image.width() - 1, 0)
+
+        def marks(y: int) -> list[bool]:
+            # Right of the handle, which sits at the start.
+            return [image.pixelColor(x, y) != background for x in range(60, 375)]
+
+        tick_row = max(y for y in range(image.height()) if any(marks(y)))
+        row = marks(tick_row)
+        widths = [
+            next((n for n, marked in enumerate(row[x:]) if not marked), len(row) - x)
+            for x in range(len(row))
+            if row[x] and (x == 0 or not row[x - 1])
+        ]
+
+        self.assertEqual(len(widths), 13)
+        self.assertEqual(set(widths), {1}, widths)
 
 
 if __name__ == "__main__":

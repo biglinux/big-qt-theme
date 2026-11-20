@@ -9232,10 +9232,16 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             const auto base(_renderer->separatorColor(palette));
             const auto &highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(AccentRole);
 
+            // A pen in device pixels: at a fractional scale a logical one
+            // covers one or two device pixels depending on where the tick falls.
+            const int tickWidth(qMax(1, qRound(painter->device()->devicePixelRatioF())));
+            QPen basePen(base, tickWidth);
+            QPen highlightPen(highlight, tickWidth);
+            basePen.setCosmetic(true);
+            highlightPen.setCosmetic(true);
+
             while (current <= sliderOption->maximum) {
-                // adjust color
-                const auto color((enabled && current <= sliderOption->sliderPosition) ? highlight : base);
-                painter->setPen(color);
+                painter->setPen((enabled && current <= sliderOption->sliderPosition) ? highlightPen : basePen);
 
                 // calculate positions and draw lines
                 const int position(sliderPositionFromValue(sliderOption->minimum, sliderOption->maximum, int(current), available, upsideDown) + fudge);
