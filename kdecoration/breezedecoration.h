@@ -83,6 +83,8 @@ private:
     bool isLeftEdge() const;
     bool isRightEdge() const;
     bool isBottomEdge() const;
+    //* against any screen edge: maximized, or tiled to a half or a quarter
+    bool isTiled() const;
 
     InternalSettingsPtr m_internalSettings;
     KDecoration3::DecorationButtonGroup *m_leftButtons = nullptr;

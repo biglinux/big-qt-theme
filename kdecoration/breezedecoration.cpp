@@ -110,7 +110,7 @@ QColor Decoration::titleBarColor() const
 QPainterPath Decoration::barShape() const
 {
     const QRectF bar(QPointF(0, 0), QSizeF(size().width(), borderTop()));
-    const bool square = isMaximized() || !settings()->isAlphaChannelSupported();
+    const bool square = isTiled() || !settings()->isAlphaChannelSupported();
     return titleBarShape(bar, square ? 0 : m_cornerRadius);
 }
 
@@ -132,6 +132,11 @@ bool Decoration::isRightEdge() const
 bool Decoration::isBottomEdge() const
 {
     return window()->isMaximizedVertically() || window()->adjacentScreenEdges().testFlag(Qt::BottomEdge);
+}
+
+bool Decoration::isTiled() const
+{
+    return isLeftEdge() || isRightEdge() || isBottomEdge() || window()->adjacentScreenEdges().testFlag(Qt::TopEdge);
 }
 
 bool Decoration::init()
@@ -207,13 +212,9 @@ void Decoration::recalculateBorders()
     const qreal top = window()->isMaximizedVertically() ? 0 : reach;
     setResizeOnlyBorders(QMarginsF(isLeftEdge() ? 0 : reach, top, isRightEdge() ? 0 : reach, isBottomEdge() ? 0 : reach));
 
-    // The top corners round with the bar; the bottom ones too, since there
-    // are no sides, unless the window meets the screen's edge there.
-    const qreal radius = isMaximized() ? 0 : KDecoration3::snapToPixelGrid(m_cornerRadius, scale);
-    const qreal bottomLeft = isBottomEdge() || isLeftEdge() ? 0 : radius;
-    const qreal bottomRight = isBottomEdge() || isRightEdge() ? 0 : radius;
-    const KDecoration3::BorderRadius corners(radius, radius, bottomRight, bottomLeft);
-    setBorderRadius(corners);
+    // Every corner rounds, the bottom ones too since there are no sides.
+    const qreal radius = isTiled() ? 0 : KDecoration3::snapToPixelGrid(m_cornerRadius, scale);
+    setBorderRadius(KDecoration3::BorderRadius(radius));
     updateShadow();
 }
 

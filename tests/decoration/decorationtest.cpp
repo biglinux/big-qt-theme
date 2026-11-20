@@ -284,6 +284,11 @@ public:
     TestSettings *lastSettings = nullptr;
 };
 
+QList<qreal> corners(const KDecoration3::BorderRadius &radius)
+{
+    return {radius.topLeft(), radius.topRight(), radius.bottomRight(), radius.bottomLeft()};
+}
+
 //* A decoration set up as KWin sets one up, its next state applied at once.
 struct Frame {
     explicit Frame(KDecoration3::Style style = KDecoration3::Style::Titled)
@@ -341,6 +346,34 @@ private Q_SLOTS:
 
         frame.window().setMaximized(true, false);
         QCOMPARE(frame.decoration->resizeOnlyBorderTop(), reach);
+    }
+
+    void tiledWindowSquaresEveryCorner_data()
+    {
+        QTest::addColumn<Qt::Edges>("edges");
+        QTest::newRow("left") << Qt::Edges(Qt::LeftEdge);
+        QTest::newRow("right") << Qt::Edges(Qt::RightEdge);
+        QTest::newRow("top") << Qt::Edges(Qt::TopEdge);
+        QTest::newRow("bottom") << Qt::Edges(Qt::BottomEdge);
+        QTest::newRow("left half") << (Qt::LeftEdge | Qt::TopEdge | Qt::BottomEdge);
+    }
+
+    void tiledWindowSquaresEveryCorner()
+    {
+        QFETCH(Qt::Edges, edges);
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const QPointF topLeft(0.5, 0.5);
+        const QPointF topRight(WindowWidth - 0.5, 0.5);
+
+        // WindowCornerRadius defaults to 4 in breezesettingsdata.kcfg.
+        QCOMPARE(corners(frame.decoration->borderRadius()), QList<qreal>({4, 4, 4, 4}));
+        QVERIFY(!frame.decoration->barShape().contains(topLeft));
+
+        frame.window().setAdjacentScreenEdges(edges);
+        QCOMPARE(corners(frame.decoration->borderRadius()), QList<qreal>({0, 0, 0, 0}));
+        QVERIFY(frame.decoration->barShape().contains(topLeft));
+        QVERIFY(frame.decoration->barShape().contains(topRight));
     }
 
 private:
