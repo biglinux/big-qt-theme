@@ -8,6 +8,7 @@
 #include "breezerenderer.h"
 
 #include "breeze.h"
+#include "breeze_logging.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
 
@@ -78,6 +79,11 @@ QString Renderer::contrastSchemePath() const
 {
     const QString name = StyleConfigData::highContrastColorScheme();
     if (!AdwaitaMetrics::highContrast() || name.isEmpty()) {
+        return QString();
+    }
+    // A name that is not a bare file name would reach outside color-schemes.
+    if (name.contains(QLatin1Char('/')) || QFileInfo(name).fileName() != name) {
+        qCWarning(BIG_QT_THEME) << "HighContrastColorScheme is not a file name, ignored:" << name;
         return QString();
     }
     return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/%1.colors").arg(name));

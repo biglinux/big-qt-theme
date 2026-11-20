@@ -6,10 +6,20 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import unittest
+from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QMargins, QMetaObject, QPointF, QRect, Qt
+from PyQt6.QtCore import (
+    Q_ARG,
+    QEvent,
+    QMargins,
+    QMetaObject,
+    QPointF,
+    QRect,
+    Qt,
+    QVariant,
+)
+from PyQt6.QtDBus import QDBusVariant
 from PyQt6.QtGui import (
     QAction,
     QColor,
@@ -36,13 +46,33 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-
 STYLE_CONFIG = Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc"
+STOCK_STYLE_CONFIG = STYLE_CONFIG.read_text(encoding="utf-8")
+
+# Without an address libdbus falls back to $XDG_RUNTIME_DIR/bus, where the
+# desktop's portal would answer the style's contrast query.
+os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={STYLE_CONFIG.parent / 'no-bus'}"
 
 
-def reload_style_settings(application: QApplication, text: str) -> None:
-    STYLE_CONFIG.write_text(text, encoding="utf-8")
+def reload_style_settings(application: QApplication, settings: str = "") -> None:
+    """Load the runner's settings with these [Style] keys added."""
+    STYLE_CONFIG.write_text(
+        STOCK_STYLE_CONFIG.replace("[Style]\n", f"[Style]\n{settings}", 1),
+        encoding="utf-8",
+    )
     QMetaObject.invokeMethod(application.style(), "configurationChanged")
+    application.processEvents()
+
+
+def set_portal_contrast(application: QApplication, *, high: bool) -> None:
+    QMetaObject.invokeMethod(
+        application.style(),
+        "portalSettingChanged",
+        Qt.ConnectionType.DirectConnection,
+        Q_ARG(str, "org.freedesktop.appearance"),
+        Q_ARG(str, "contrast"),
+        Q_ARG(QDBusVariant, QDBusVariant(QVariant(1 if high else 0))),
+    )
     application.processEvents()
 
 
@@ -89,14 +119,6 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         cls.application = QApplication.instance() or QApplication([])
         if cls.application.style().objectName().lower() != "big":
             raise AssertionError("test requires the style plugin under validation")
-
-    def use_style_settings(self, settings: str) -> None:
-        """Add keys to the [Style] group until the test ends."""
-        original = STYLE_CONFIG.read_text(encoding="utf-8")
-        self.addCleanup(reload_style_settings, self.application, original)
-        reload_style_settings(
-            self.application, original.replace("[Style]\n", f"[Style]\n{settings}", 1)
-        )
 
     def test_line_edit_palette_is_restored(self) -> None:
         editor = QLineEdit()
@@ -234,12 +256,47 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.addCleanup(window.close)
         self.assertEqual(splitter_proxies(window), [])
 
-        self.use_style_settings("SplitterProxyEnabled=true\n")
+        self.addCleanup(reload_style_settings, self.application)
+        reload_style_settings(self.application, "SplitterProxyEnabled=true\n")
         hover = QHoverEvent(
             QEvent.Type.HoverEnter, QPointF(1, 1), QPointF(1, 1), QPointF(-1, -1)
         )
         self.application.sendEvent(splitter.handle(1), hover)
         self.assertEqual(len(splitter_proxies(window)), 1)
+
+    def test_contrast_scheme_stays_in_color_schemes(self) -> None:
+        data_home = Path(os.environ["XDG_DATA_HOME"])
+        schemes = data_home / "color-schemes"
+        schemes.mkdir(parents=True, exist_ok=True)
+        for path, window in (
+            (schemes / "My Scheme.v2.colors", "1,2,3"),
+            (schemes / "BreezeHighContrast.colors", "4,5,6"),
+            (data_home / "Escape.colors", "7,8,9"),
+        ):
+            path.write_text(
+                f"[Colors:Window]\nBackgroundNormal={window}\n", encoding="utf-8"
+            )
+        stock = palette_color(self.application.palette(), QPalette.ColorRole.Window)
+        self.addCleanup(set_portal_contrast, self.application, high=False)
+        self.addCleanup(reload_style_settings, self.application)
+        set_portal_contrast(self.application, high=True)
+
+        cases = {
+            "My Scheme.v2": QColor(1, 2, 3),
+            "BreezeHighContrast": QColor(4, 5, 6),
+            "../Escape": stock,
+            "../color-schemes/My Scheme.v2": stock,
+            str(data_home / "Escape"): stock,
+        }
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                reload_style_settings(
+                    self.application, f"HighContrastColorScheme={name}\n"
+                )
+                window = palette_color(
+                    self.application.palette(), QPalette.ColorRole.Window
+                )
+                self.assertEqual(window.name(), expected.name())
 
 
 if __name__ == "__main__":
