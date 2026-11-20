@@ -3122,16 +3122,13 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             break;
         }
 
-        // get scrollarea horizontal and vertical containers
-        QWidget *child(nullptr);
+        // Qt holds each scroll bar in a container of its own.
         QList<QWidget *> children;
         if (!widget->inherits("QComboBoxListView")) {
-            if ((child = scrollArea->findChild<QWidget *>("qt_scrollarea_vcontainer")) && child->isVisible()) {
-                children.append(child);
-            }
-
-            if ((child = scrollArea->findChild<QWidget *>("qt_scrollarea_hcontainer")) && child->isVisible()) {
-                children.append(child);
+            for (auto scrollBar : {scrollArea->verticalScrollBar(), scrollArea->horizontalScrollBar()}) {
+                if (scrollBar->parentWidget()->isVisible()) {
+                    children.append(scrollBar->parentWidget());
+                }
             }
         }
 
