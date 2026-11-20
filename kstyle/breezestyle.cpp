@@ -6335,12 +6335,6 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         color.setAlphaF(currentTint / 100.0);
     }
 
-    // Focus decoration
-    QColor focusColor = color;
-    if (!hasCustomBackground) {
-        focusColor.setAlphaF(selected ? 1.0 : 0.8);
-    }
-
     // render
     const qreal selectionRadius = isNavigationSidebar && AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactNavigationSidebarSelectionRadius : -1;
     _renderer->renderSelection(painter, rect, color, selectionRadius);
