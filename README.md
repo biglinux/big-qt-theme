@@ -1,21 +1,60 @@
-# big-qt-theme
+# Big Qt theme (big-qt-theme)
 
-The Qt application style and the KWin window decoration of the Big desktop.
+The Qt application style and KWin window decoration that make Qt programs look like GTK ones on the Big desktop.
 
-The style draws Qt programs as libadwaita draws GTK ones, so both toolkits
-share one look: Adwaita metrics and state overlays, the depth relief and
-translucency BigStyle publishes, an accent-filled default button and a tinted
-current sidebar row. The decoration is the frame the Big compositor draws, for
-sessions that run KWin.
+- Qt programs drawn as libadwaita draws GTK ones: Adwaita metrics and state
+  overlays, an accent-filled default button and a tinted current sidebar row.
+- The relief, translucency and layout BigStyle publishes, in both toolkits.
+- High contrast from the settings portal, with no restart.
+- A window frame that matches the Big compositor's, for sessions that run KWin.
 
-BigStyle writes the settings to `~/.config/big-qt-themerc`; neither part has a
-settings page of its own.
+## Install
+
+No package repository carries it yet. Build and install it from source:
+
+```sh
+cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+cmake --build build
+sudo cmake --install build
+```
+
+It needs Qt 6, KDecoration 3 and KDE Frameworks 6 (KColorScheme, KConfig,
+KCoreAddons, KGuiAddons, KIconThemes, KWindowSystem, FrameworkIntegration). The
+Qt 5 style builds too, with the Frameworks 5 counterparts; `-DBUILD_QT5=OFF`
+skips it. [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) builds the
+`big-qt-theme` and `big-qt-theme-qt5` packages.
+
+## Use
+
+- Application style: `Big`, set as `widgetStyle=Big` under `[KDE]` in `kdeglobals`.
+- Window decoration: `org.biglinux.big-decoration`, set as `library=` under
+  `[org.kde.kdecoration2]` in `kwinrc`.
+
+BigStyle writes the settings to `~/.config/big-qt-themerc`. The
+[settings reference](docs/settings.md) lists every key, its range and default,
+and when a change applies.
 
 High contrast follows the settings portal's `org.freedesktop.appearance
 contrast`: the style lays the colour scheme `HighContrastColorScheme` names over
-the program, sets the relief aside, rings controls in `HighContrastEdgeAlpha`
-of the text colour and widens the caret; turning it off hands the program back
-its own palette.
+the program, sets the relief aside, rings controls in `HighContrastEdgeAlpha` of
+the text colour and widens the caret. Turning it off hands the program back its
+own palette.
+
+## Test
+
+With `BUILD_TESTING` on, `ctest` renders each surface of the style in five modes
+(plain, compact, elevated, translucent, high contrast) and checks the
+decoration's frame shadow and title bar shape:
+
+```sh
+cmake -B build -DBUILD_TESTING=ON
+cmake --build build
+ctest --test-dir build --no-tests=error
+```
+
+The style tests need PyQt6, and the high-contrast mode `dbus-run-session`.
+Without PyQt6 the build still configures, and ctest fails one test that names
+what is missing.
 
 ## Origin
 
@@ -24,20 +63,7 @@ McAuley, itself derived from KDE's [Breeze](https://invent.kde.org/plasma/breeze
 The window decoration starts from Breeze's, so fixes made there can be carried
 over.
 
-## Build
+## License
 
-```sh
-cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
-cmake --build build
-cmake --install build
-```
-
-`-DBUILD_QT5=OFF` builds the Qt 6 style only. With `BUILD_TESTING` on and PyQt6
-installed, `ctest --test-dir build` renders each surface of the style in every
-mode.
-
-## Using it
-
-- Application style: `Big` (`widgetStyle=Big` in `kdeglobals`).
-- Window decoration: `org.biglinux.big-decoration` (`library=` under
-  `[org.kde.kdecoration2]` in `kwinrc`).
+GPL-2.0-or-later, with parts under GPL-2.0-only OR GPL-3.0-only, MIT and the
+other licenses in [LICENSES](LICENSES); files name theirs in an SPDX header.
