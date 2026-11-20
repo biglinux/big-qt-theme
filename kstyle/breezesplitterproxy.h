@@ -55,7 +55,7 @@ private:
     //* pointer to SplitterProxy
     using SplitterProxyPointer = WeakPointer<SplitterProxy>;
 
-    //* proxies by the window they cover, made on its first event while enabled
+    //* proxies by the window they cover, made when a splitter in it is first hovered while enabled
     using WidgetMap = QMap<const QObject *, SplitterProxyPointer>;
     WidgetMap _widgets;
 };
