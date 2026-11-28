@@ -315,7 +315,8 @@ class AdwaitaButtonTest(unittest.TestCase):
         default = self.render_button(default=True)
         default_fill = self.center_color(default)
 
-        self.assertLess(color_distance(default_fill, ACCENT), 24)
+        # At rest it is the accent itself: BigStyle measured its label on that.
+        self.assertLess(color_distance(default_fill, ACCENT), 3)
         self.assertGreater(color_distance(default_fill, self.center_color(neutral)), 60)
 
     def test_checked_marks_fill_with_the_accent(self) -> None:

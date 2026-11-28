@@ -632,9 +632,10 @@ void Renderer::renderButtonFrame(QPainter *painter,
         penBrush = alphaColor(focusColor(activePalette), focusProgress);
     } else {
         qreal overlayMix;
-        // Under depth the relief shapes the raised face; hover and pressed
-        // keep their overlays as state.
-        const qreal restingMix = AdwaitaMetrics::functionalDepthEnabled() ? 0.0 : AdwaitaMetrics::ButtonFillMix;
+        // Under depth the relief shapes the raised face, and an accent face
+        // rests in the accent as GTK's suggested-action does, whose label was
+        // measured on it; hover and pressed keep their overlays as state.
+        const qreal restingMix = AdwaitaMetrics::functionalDepthEnabled() || opaqueSemanticButton ? 0.0 : AdwaitaMetrics::ButtonFillMix;
         if (checked) {
             overlayMix = AdwaitaMetrics::ButtonCheckedMix + (AdwaitaMetrics::ButtonCheckedHoverMix - AdwaitaMetrics::ButtonCheckedMix) * hoverProgress;
             overlayMix += (AdwaitaMetrics::ButtonCheckedPressedMix - overlayMix) * pressedProgress;
