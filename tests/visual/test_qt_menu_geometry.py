@@ -68,8 +68,14 @@ class MenuGeometryTest(unittest.TestCase):
             "QMenu adds the widest shortcut column after CT_MenuItem sizing",
         )
 
-    def _icon_columns(self, *, checkable_menu: bool, checked: bool) -> list[int]:
-        """The x of every column the item's two-colour icon paints."""
+    def _icon_columns(
+        self,
+        *,
+        checkable_menu: bool,
+        checked: bool,
+        check_type: QStyleOptionMenuItem.CheckType = QStyleOptionMenuItem.CheckType.NonExclusive,
+    ) -> list[int]:
+        """The x of every column the item's two-color icon paints."""
         menu = QMenu()
         menu.ensurePolished()
         style = menu.style()
@@ -88,9 +94,7 @@ class MenuGeometryTest(unittest.TestCase):
         option.menuItemType = QStyleOptionMenuItem.MenuItemType.Normal
         option.menuHasCheckableItems = checkable_menu
         option.checkType = (
-            QStyleOptionMenuItem.CheckType.NonExclusive
-            if checkable_menu
-            else QStyleOptionMenuItem.CheckType.NotCheckable
+            check_type if checkable_menu else QStyleOptionMenuItem.CheckType.NotCheckable
         )
         option.checked = checked
         # QMenu reserves the small icon size plus 4 px.
@@ -125,6 +129,17 @@ class MenuGeometryTest(unittest.TestCase):
             beside_checks,
             plain,
             "an icon in a menu with checkable items leaves its column",
+        )
+
+    def test_unchecked_radio_item_keeps_icon(self) -> None:
+        self.assertEqual(
+            self._icon_columns(
+                checkable_menu=True,
+                checked=False,
+                check_type=QStyleOptionMenuItem.CheckType.Exclusive,
+            ),
+            self._icon_columns(checkable_menu=False, checked=False),
+            "an unchecked radio item hides its icon",
         )
 
     def test_checked_item_shows_check_alone(self) -> None:

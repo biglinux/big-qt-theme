@@ -7401,7 +7401,11 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         checkBoxRect = centerRect(leadingRect, indicatorSize, indicatorSize);
     }
 
-    // render checkbox indicator
+    // An unchecked item with an icon shows the icon in the shared column; the
+    // indicator takes the column when it is checked or the item has no icon.
+    const bool hasIcon = showIcon && iconWidth > 0 && !menuItemOption->icon.isNull();
+    const bool drawsIndicator = menuItemOption->checkType != QStyleOptionMenuItem::NotCheckable && (menuItemOption->checked || !hasIcon);
+
     if (menuItemOption->checkType != QStyleOptionMenuItem::NotCheckable) {
         checkBoxRect = visualRect(option, checkBoxRect);
         const QColor indicatorColor = palette.color(QPalette::WindowText);
@@ -7419,7 +7423,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             painter->setPen(checkPen);
             painter->setBrush(Qt::NoBrush);
             painter->drawPath(checkPath);
-        } else if (menuItemOption->checkType == QStyleOptionMenuItem::Exclusive) {
+        } else if (menuItemOption->checkType == QStyleOptionMenuItem::Exclusive && drawsIndicator) {
             QColor outlineColor = indicatorColor;
             outlineColor.setAlphaF(0.30 * outlineColor.alphaF());
             painter->setPen(QPen(outlineColor, 1));
@@ -7450,16 +7454,8 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         _renderer->renderRadioButton(painter, checkBoxRect, palette, active ? RadioOn : RadioOff);
     }
 
-    // icon, left out where the indicator takes the shared column
-    QRect iconRect;
-    if (showIcon && iconWidth > 0) {
-        iconRect = centerRect(leadingRect, iconMetric, iconMetric);
-    }
-    const bool drawsIndicator = (menuItemOption->checkType == QStyleOptionMenuItem::NonExclusive && menuItemOption->checked)
-        || menuItemOption->checkType == QStyleOptionMenuItem::Exclusive;
-
-    if (iconRect.isValid() && !drawsIndicator && !menuItemOption->icon.isNull()) {
-        iconRect = visualRect(option, iconRect);
+    if (hasIcon && !drawsIndicator) {
+        const QRect iconRect = visualRect(option, centerRect(leadingRect, iconMetric, iconMetric));
 
         // icon mode
         QIcon::Mode mode;
