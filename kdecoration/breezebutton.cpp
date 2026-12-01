@@ -122,7 +122,8 @@ void Button::updateAnimationState(bool hovered)
 {
     auto d = qobject_cast<Decoration *>(decoration());
     if (!d || d->animationsDuration() <= 0) {
-        // One started before animations were turned off would overwrite the state.
+        // A hover animation started before animations were turned off would
+        // overwrite m_hover.
         m_animation->stop();
         m_hover = hovered ? 1.0 : 0.0;
         update();

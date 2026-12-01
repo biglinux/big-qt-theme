@@ -46,7 +46,7 @@ def private_bus_config(directory: Path) -> str:
     # A D-Bus address escapes every byte outside these as %XX, which also
     # keeps the XML free of & and <.
     safe = frozenset(
-        b"-_/.\\*0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        b"-_/.*0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
     )
     escaped = "".join(
         chr(byte) if byte in safe else f"%{byte:02X}" for byte in os.fsencode(directory)
@@ -135,7 +135,7 @@ def isolated_environment(
             "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
             "STYLE_PLUGIN_ROOT": str(arguments.plugin_root.resolve()),
             "XDG_CONFIG_HOME": str(config_root),
-            # Nor may the system's big-qt-themerc and kdeglobals reach the mode.
+            # The system's big-qt-themerc and kdeglobals must not reach the mode either.
             "XDG_CONFIG_DIRS": str(config_root),
             "XDG_DATA_HOME": str(config_root / "data"),
         }
