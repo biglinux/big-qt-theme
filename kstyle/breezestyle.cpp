@@ -5745,8 +5745,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     if (itemView || qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
         // Selection already marks the current row of a single-selection view, such as a sidebar;
         // where several rows can be selected, the ring tells which of them is current.
-        const bool selectsSeveral =
-            !itemView || itemView->selectionMode() == QAbstractItemView::MultiSelection || itemView->selectionMode() == QAbstractItemView::ExtendedSelection;
+        const bool selectsSeveral = !itemView || itemView->selectionMode() != QAbstractItemView::SingleSelection;
         if ((state & State_Selected) && !selectsSeveral) {
             return true;
         }
