@@ -1719,7 +1719,10 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
             return Metrics::Menu_FrameWidth;
         }
         if (qobject_cast<const QLineEdit *>(widget)) {
-            return Metrics::LineEdit_FrameWidth;
+            // Programs draw their own marks this thick, such as VirtualBox's
+            // error outline; the text's inset is LineEdit_FrameWidth, applied in
+            // lineEditContentsRect() and lineEditSizeFromContents().
+            return Metrics::Frame_FrameWidth;
         } else if (isControl) {
             const QString &elementType = option->styleObject->property("elementType").toString();
             if (elementType == QLatin1String("edit") || elementType == QLatin1String("spinbox")) {
@@ -3861,7 +3864,7 @@ QRect Style::lineEditContentsRect(const QStyleOption *option, const QWidget *wid
     auto rect(option->rect);
 
     // take out margins if there is enough room
-    const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
+    const int frameWidth = Metrics::LineEdit_FrameWidth;
     if (rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
         return insideMargin(rect, frameWidth);
     } else {
@@ -4864,8 +4867,7 @@ QSize Style::lineEditSizeFromContents(const QStyleOption *option, const QSize &c
     }
 
     const bool flat(frameOption->lineWidth == 0);
-    const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
-    QSize size = flat ? contentsSize : expandSize(contentsSize, frameWidth);
+    QSize size = flat ? contentsSize : expandSize(contentsSize, Metrics::LineEdit_FrameWidth);
     if (!flat) {
         size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight));
     }
