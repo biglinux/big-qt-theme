@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import unittest
 
-from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QFontMetrics, QPalette
+from PyQt6.QtCore import QPoint, QRect, Qt
+from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QImage, QPainter, QPalette, QPixmap
 from PyQt6.QtWidgets import (
     QLineEdit,
     QMenu,
@@ -66,6 +66,72 @@ class MenuGeometryTest(unittest.TestCase):
             with_reserved_shortcut.width(),
             without_reserved_shortcut.width(),
             "QMenu adds the widest shortcut column after CT_MenuItem sizing",
+        )
+
+    def _icon_columns(self, *, checkable_menu: bool, checked: bool) -> list[int]:
+        """The x of every column the item's two-colour icon paints."""
+        menu = QMenu()
+        menu.ensurePolished()
+        style = menu.style()
+        pixmap = QPixmap(16, 16)
+        pixmap.fill(QColor("#ff0000"))
+        painter = QPainter(pixmap)
+        painter.fillRect(0, 8, 16, 8, QColor("#00ff00"))
+        painter.end()
+
+        option = QStyleOptionMenuItem()
+        option.initFrom(menu)
+        option.font = menu.font()
+        option.fontMetrics = QFontMetrics(option.font)
+        option.text = "Locais"
+        option.icon = QIcon(pixmap)
+        option.menuItemType = QStyleOptionMenuItem.MenuItemType.Normal
+        option.menuHasCheckableItems = checkable_menu
+        option.checkType = (
+            QStyleOptionMenuItem.CheckType.NonExclusive
+            if checkable_menu
+            else QStyleOptionMenuItem.CheckType.NotCheckable
+        )
+        option.checked = checked
+        # QMenu reserves the small icon size plus 4 px.
+        option.maxIconWidth = style.pixelMetric(QStyle.PixelMetric.PM_SmallIconSize, None, menu) + 4
+        size = style.sizeFromContents(
+            QStyle.ContentsType.CT_MenuItem,
+            option,
+            option.fontMetrics.size(Qt.TextFlag.TextSingleLine, option.text),
+            menu,
+        )
+        option.rect = QRect(QPoint(), size)
+        image = QImage(size, QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        style.drawControl(QStyle.ControlElement.CE_MenuItem, option, painter, menu)
+        painter.end()
+
+        def icon_pixel(color: QColor) -> bool:
+            return color.alpha() > 200 and abs(color.red() - color.green()) > 200 and color.blue() < 60
+
+        return [
+            x
+            for x in range(size.width())
+            if any(icon_pixel(image.pixelColor(x, y)) for y in range(size.height()))
+        ]
+
+    def test_check_column_keeps_icon_position(self) -> None:
+        plain = self._icon_columns(checkable_menu=False, checked=False)
+        beside_checks = self._icon_columns(checkable_menu=True, checked=False)
+        self.assertTrue(plain, "the icon was not drawn")
+        self.assertEqual(
+            beside_checks,
+            plain,
+            "an icon in a menu with checkable items leaves its column",
+        )
+
+    def test_checked_item_shows_check_alone(self) -> None:
+        self.assertEqual(
+            self._icon_columns(checkable_menu=True, checked=True),
+            [],
+            "a checked item draws its icon under the check",
         )
 
     def test_entry_palette_follows_application_palette_changes(self) -> None:
