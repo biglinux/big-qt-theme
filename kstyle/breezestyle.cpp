@@ -873,14 +873,15 @@ private:
 
 //* A button filled with the accent: the dialog's primary action, as GTK fills
 //* a suggested-action button, and a checked button under the tonal look. Its
-//* label and icons take the selection's text whichever role they are drawn in.
+//* label and icons take the text that reads on the accent, whichever role
+//* they are drawn in.
 QPalette defaultButtonPalette(const QPalette &palette)
 {
     QPalette accent(palette);
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
         accent.setColor(group, QPalette::Button, palette.color(group, Big::AccentRole));
-        accent.setColor(group, QPalette::ButtonText, palette.color(group, QPalette::HighlightedText));
-        accent.setColor(group, QPalette::WindowText, palette.color(group, QPalette::HighlightedText));
+        accent.setColor(group, QPalette::ButtonText, Big::accentForeground(palette, group));
+        accent.setColor(group, QPalette::WindowText, Big::accentForeground(palette, group));
     }
     return accent;
 }
@@ -5609,8 +5610,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     if (itemView || qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
         // Selection already marks the current row of a single-selection view, such as a sidebar;
         // where several rows can be selected, the ring tells which of them is current.
-        const bool selectsSeveral =
-            !itemView || itemView->selectionMode() == QAbstractItemView::MultiSelection || itemView->selectionMode() == QAbstractItemView::ExtendedSelection;
+        const bool selectsSeveral = !itemView || itemView->selectionMode() != QAbstractItemView::SingleSelection;
         if ((state & State_Selected) && !selectsSeveral) {
             return true;
         }

@@ -86,11 +86,14 @@ void PortalAppearance::readAppearance()
         QDBusMessage read = QDBusMessage::createMethodCall(PortalService, PortalPath, PortalInterface, QStringLiteral("ReadOne"));
         read << AppearanceGroup << key;
         auto call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(read), this);
-        connect(call, &QDBusPendingCallWatcher::finished, this, [this, key](QDBusPendingCallWatcher *call) {
+        const quint64 signalsBefore = m_appearanceSignals.value(key);
+        connect(call, &QDBusPendingCallWatcher::finished, this, [this, key, signalsBefore](QDBusPendingCallWatcher *call) {
             call->deleteLater();
             const QDBusPendingReply<QDBusVariant> reply = *call;
-            // No portal, or one without the key, leaves the stock value.
-            if (!reply.isError()) {
+            // No portal, or one without the key, leaves the stock value. The
+            // portal does not order this reply against a later signal for the
+            // key, which is newer.
+            if (!reply.isError() && m_appearanceSignals.value(key) == signalsBefore) {
                 applyAppearance(key, reply.value().variant());
             }
         });
@@ -109,6 +112,7 @@ void PortalAppearance::settingChanged(const QDBusMessage &message)
     if (group == InterfaceGroup && key == IconThemeKey) {
         Q_EMIT iconThemeChanged();
     } else if (group == AppearanceGroup) {
+        ++m_appearanceSignals[key];
         applyAppearance(key, qvariant_cast<QDBusVariant>(arguments.at(2)).variant());
     }
 }

@@ -44,6 +44,18 @@ static const qreal highlightBackgroundAlpha = Metrics::Blend_Value;
 
 static const auto radioCheckSunkenDarkeningFactor = 110;
 
+QColor accentForeground(const QPalette &palette, QPalette::ColorGroup group)
+{
+    const QColor text = palette.color(group, QPalette::HighlightedText);
+    const QColor fill = palette.color(group, AccentRole);
+    if (fill == palette.color(group, QPalette::Highlight) || KColorUtils::contrastRatio(text, fill) >= 3.0) {
+        return text;
+    }
+    const QColor black(Qt::black);
+    const QColor white(Qt::white);
+    return KColorUtils::contrastRatio(black, fill) >= KColorUtils::contrastRatio(white, fill) ? black : white;
+}
+
 //____________________________________________________________________
 Renderer::Renderer(KSharedConfig::Ptr config)
     : QObject()
@@ -589,7 +601,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const QColor parentTextColor = activePalette.windowText().color();
     const bool tonalChecked = tonal && checked;
     const QColor buttonColor = tonalChecked ? activePalette.color(AccentRole) : activePalette.button().color();
-    const QColor buttonTextColor = tonalChecked ? activePalette.highlightedText().color() : activePalette.buttonText().color();
+    const QColor buttonTextColor = tonalChecked ? accentForeground(activePalette, QPalette::Active) : activePalette.buttonText().color();
     const auto colorDifference = [](const QColor &left, const QColor &right) {
         return qAbs(left.red() - right.red()) + qAbs(left.green() - right.green()) + qAbs(left.blue() - right.blue());
     };
@@ -1408,7 +1420,7 @@ void Renderer::renderCheckBox(QPainter *painter, const QRectF &rect, const QPale
     painter->setPen(Qt::transparent);
     painter->setBrush(Qt::transparent);
 
-    QColor adwaitaMark = palette.color(QPalette::Active, QPalette::HighlightedText);
+    QColor adwaitaMark = accentForeground(palette, QPalette::Active);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaMark.setAlphaF(0.5);
     }
@@ -1533,7 +1545,7 @@ void Renderer::renderRadioButton(QPainter *painter, const QRectF &rect, const QP
     QRectF frameRect(rect);
     frameRect.adjust(1, 1, -1, -1);
 
-    QColor adwaitaMark = palette.color(QPalette::Active, QPalette::HighlightedText);
+    QColor adwaitaMark = accentForeground(palette, QPalette::Active);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaMark.setAlphaF(0.5);
     }

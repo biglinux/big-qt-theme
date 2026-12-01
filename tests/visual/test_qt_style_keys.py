@@ -295,6 +295,16 @@ class StyleKeysTest(unittest.TestCase):
                 "GetAllMatchRules",
             )
         )
+        # The statistics interface is optional in a bus daemon; any other
+        # error is the test's to report.
+        if reply.errorName() in (
+            "org.freedesktop.DBus.Error.UnknownInterface",
+            "org.freedesktop.DBus.Error.UnknownMethod",
+        ):
+            self.skipTest(f"no match rule statistics: {reply.errorMessage()}")
+        self.assertEqual(
+            reply.type(), QDBusMessage.MessageType.ReplyMessage, reply.errorMessage()
+        )
         rules = reply.arguments()[0][bus.baseService()]
 
         namespaces = [

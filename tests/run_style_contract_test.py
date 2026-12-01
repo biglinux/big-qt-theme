@@ -43,9 +43,15 @@ MODES = {
 def private_bus_config(directory: Path) -> str:
     """Return the configuration of a session bus of the test's own, listening in `directory`."""
     template = Path(__file__).with_name("private-session-bus.conf.in")
-    return template.read_text(encoding="utf-8").replace(
-        "@BUS_DIRECTORY@", str(directory)
+    # A D-Bus address escapes every byte outside these as %XX, which also
+    # keeps the XML free of & and <.
+    safe = frozenset(
+        b"-_/.*0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
     )
+    escaped = "".join(
+        chr(byte) if byte in safe else f"%{byte:02X}" for byte in os.fsencode(directory)
+    )
+    return template.read_text(encoding="utf-8").replace("@BUS_DIRECTORY@", escaped)
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -130,6 +136,8 @@ def isolated_environment(
             "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
             "STYLE_PLUGIN_ROOT": str(arguments.plugin_root.resolve()),
             "XDG_CONFIG_HOME": str(config_root),
+            # The system's big-qt-themerc and kdeglobals must not reach the mode either.
+            "XDG_CONFIG_DIRS": str(config_root),
             "XDG_DATA_HOME": str(config_root / "data"),
         }
     )
@@ -142,6 +150,7 @@ def isolated_environment(
         del environment["QT_STYLE_OVERRIDE"]
         # The theme leaves a desktop named KDE alone to Plasma's.
         environment["XDG_CURRENT_DESKTOP"] = "big-compositor:big"
+    environment.pop("BIG_QT_THEME_TEST_NO_BLUR", None)
     if arguments.no_blur:
         environment["BIG_QT_THEME_TEST_NO_BLUR"] = "1"
     # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.

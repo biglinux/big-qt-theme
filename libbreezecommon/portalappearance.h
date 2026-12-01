@@ -9,6 +9,7 @@
 #include "bigqtthemecommon_export.h"
 
 #include <QDBusMessage>
+#include <QHash>
 #include <QObject>
 
 namespace Big
@@ -52,6 +53,8 @@ private:
     QString m_portal;
     bool m_highContrast = false;
     bool m_reducedMotion = false;
+    //* signals counted per appearance key, so a read answered after one is dropped
+    QHash<QString, quint64> m_appearanceSignals;
 };
 
 } // namespace Big

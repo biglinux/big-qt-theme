@@ -29,9 +29,11 @@ makedepends=(
   qt5-declarative
   qt6-base
   qt6-declarative
+  # The test configuration, which build() always runs, needs both.
+  dbus
+  python
 )
 checkdepends=(
-  dbus
   python-pyqt6
   weston
 )

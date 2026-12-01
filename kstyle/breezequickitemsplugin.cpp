@@ -59,12 +59,6 @@ public:
         }
     }
 
-    bool isInUnexposedWindow(QObject *item) override
-    {
-        const QQuickWindow *window = windowOf(item);
-        return window && !window->isExposed();
-    }
-
 private:
     static QQuickWindow *windowOf(QObject *item)
     {

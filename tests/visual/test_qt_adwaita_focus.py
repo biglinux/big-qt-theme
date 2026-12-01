@@ -155,6 +155,7 @@ class AdwaitaFocusTest(unittest.TestCase):
             (QAbstractItemView.SelectionMode.SingleSelection, False),
             (QAbstractItemView.SelectionMode.ExtendedSelection, True),
             (QAbstractItemView.SelectionMode.MultiSelection, True),
+            (QAbstractItemView.SelectionMode.ContiguousSelection, True),
         ):
             with self.subTest(mode=mode.name):
                 view.setSelectionMode(mode)

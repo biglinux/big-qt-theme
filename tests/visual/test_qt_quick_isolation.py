@@ -6,16 +6,14 @@
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QProgressBar, QPushButton, QVBoxLayout, QWidget
-from style_under_test import big_application
+from style_under_test import big_application, mapped_paths
 
 
 def mapped_names() -> set[str]:
-    with open("/proc/self/maps", encoding="utf-8") as maps:
-        return {Path(line.split()[5]).name for line in maps if len(line.split()) == 6}
+    return {path.name for path in mapped_paths()}
 
 
 class QuickIsolationTest(unittest.TestCase):

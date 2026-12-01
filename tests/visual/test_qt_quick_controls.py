@@ -17,7 +17,7 @@ from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtQuick import QQuickWindow
 from PyQt6.QtQuickControls2 import QQuickStyle
 from PyQt6.QtTest import QTest
-from style_under_test import big_application
+from style_under_test import big_application, mapped_paths
 
 # A busy bar loops every 800 ms; 300 ms later it stands elsewhere.
 BUSY_SAMPLE_MS = 300
@@ -36,11 +36,6 @@ ApplicationWindow {
     }
 }
 """
-
-
-def mapped_paths() -> set[Path]:
-    with open("/proc/self/maps", encoding="utf-8") as maps:
-        return {Path(line.split()[5]) for line in maps if len(line.split()) == 6}
 
 
 def shown_busy_window(engine: QQmlApplicationEngine) -> QQuickWindow:

@@ -145,15 +145,15 @@ void BusyIndicatorEngine::setValue(int value)
             const void *key = iter.key();
             QObject *obj = const_cast<QObject *>(static_cast<const QObject *>(key));
             if (isQuickItem(obj)) {
-                // Without the helper nothing repaints the item, so its motion stops.
+                // As for a widget, only a paint turns the flag on again. An item
+                // nobody draws, in a minimized window or a hidden QQuickWidget,
+                // gets none and stops; without the helper nothing repaints it.
+                iter.value().data()->setAnimated(false);
                 QuickItemFunctions *quick = quickItemFunctions();
-                if (quick) {
-                    quick->polish(obj);
-                }
-                if (!quick || quick->isInUnexposedWindow(obj)) {
-                    iter.value().data()->setAnimated(false);
+                if (!quick) {
                     continue;
                 }
+                quick->polish(obj);
                 animated = true;
             } else if (QWidget *widget = qobject_cast<QWidget *>(obj)) {
                 // Only a paint turns the flag on again; a hidden bar gets none
