@@ -2128,7 +2128,9 @@ QRect Style::subElementRect(SubElement element, const QStyleOption *option, cons
             // so the inset itself cannot cause elision.
             const int textMargin = proxy()->pixelMetric(PM_FocusFrameHMargin, option, widget) + 1;
             const int available = rect.width() - 2 * textMargin; // viewItemDrawText() removes textMargin again
-            const int required = viewItem->fontMetrics.horizontalAdvance(viewItem->text);
+            // QTextLayout breaks the line at the text's fractional width, which
+            // the integer advance can undercut by a pixel.
+            const int required = int(std::ceil(QFontMetricsF(viewItem->font).horizontalAdvance(viewItem->text)));
             const int inset = qBound(0, available - required, leftInset + rightInset);
 
             // Shrink both sides in proportion so the text stays where it was.
