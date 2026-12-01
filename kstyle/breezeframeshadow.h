@@ -6,15 +6,14 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezeaddeventfilter.h"
 #include "breezerenderer.h"
+#include "breezestyletypes.h"
 
 #include <QEvent>
 #include <QObject>
 #include <QSet>
 
-#include <KColorScheme>
 #include <QPaintEvent>
 #include <QWidget>
 

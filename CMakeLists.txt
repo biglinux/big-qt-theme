@@ -45,12 +45,9 @@ function(build_Qt5)
     include(KDEInstallDirs5)
     include(KDECMakeSettings)
 
-    find_package(Qt5 ${QT5_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets)
+    find_package(Qt5 ${QT5_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets DBus ThemeSupport)
 
     if(UNIX AND NOT APPLE AND NOT ANDROID)
-        find_package(Qt5 ${QT5_MIN_VERSION} CONFIG REQUIRED DBus)
-        set(HAVE_QTDBUS ${Qt5DBus_FOUND})
-
         find_package(KF5FrameworkIntegration ${KF5_MIN_VERSION} CONFIG )
         set_package_properties(KF${QT_MAJOR_VERSION}FrameworkIntegration PROPERTIES
             DESCRIPTION "KF${QT_MAJOR_VERSION} Framework Integration"
@@ -75,6 +72,7 @@ function(build_Qt5)
 
     add_subdirectory(kstyle kstyle5)
     add_subdirectory(libbreezecommon libbreezecommon5)
+    add_subdirectory(platformtheme platformtheme5)
 
     # ECM before 6 caches its Qt query tool; the other Qt build must find its own.
     unset(QUERY_EXECUTABLE CACHE)
@@ -89,9 +87,6 @@ function(build_Qt6)
     include(KDECMakeSettings)
 
     if(UNIX AND NOT APPLE AND NOT ANDROID)
-        find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED DBus)
-        set(HAVE_QTDBUS ${Qt6DBus_FOUND})
-
         option(WITH_DECORATIONS "Build the window decoration for KWin" ON)
 
         find_package(KF6FrameworkIntegration ${KF6_MIN_VERSION} CONFIG )
@@ -105,7 +100,7 @@ function(build_Qt6)
         set(WITH_DECORATIONS OFF)
     endif()
 
-    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core DBus GuiPrivate)
 
     find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
         CoreAddons
@@ -129,6 +124,7 @@ function(build_Qt6)
 
     add_subdirectory(kstyle kstyle6)
     add_subdirectory(libbreezecommon libbreezecommon6)
+    add_subdirectory(platformtheme platformtheme6)
 
     if(BUILD_TESTING)
         add_subdirectory(tests tests6)
@@ -148,7 +144,7 @@ if(BUILD_QT6)
 endif()
 
 # a clang-format target for the sources, not the build trees
-file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES kstyle/*.cpp kstyle/*.h libbreezecommon/*.cpp libbreezecommon/*.h kdecoration/*.cpp kdecoration/*.h)
+file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES kstyle/*.cpp kstyle/*.h libbreezecommon/*.cpp libbreezecommon/*.h platformtheme/*.cpp platformtheme/*.h kdecoration/*.cpp kdecoration/*.h)
 kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

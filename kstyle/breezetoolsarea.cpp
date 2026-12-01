@@ -1,16 +1,14 @@
 #include "breezetoolsarea.h"
+#include "breezemetrics.h"
 #include "breezepropertynames.h"
+#include "breezetranslucentbackground.h"
 
-#include <QCoreApplication>
 #include <QMainWindow>
 #include <QMdiArea>
 #include <QMenuBar>
 #include <QObject>
 #include <QToolBar>
 #include <QWidget>
-#include <QWindow>
-
-#include <KColorUtils>
 
 namespace Big
 {
@@ -60,24 +58,16 @@ void ToolsArea::removeWindow(const QMainWindow *window)
 
 void ToolsArea::doTranslucency(QMainWindow *win, bool on)
 {
-    QVariant wasTranslucent = win->property("_big_was_translucent");
-
+    // A window takes or drops its alpha channel only at creation: one already
+    // shown keeps it, so that it can show the desktop again.
+    if (win->testAttribute(Qt::WA_WState_Created)) {
+        return;
+    }
     if (on) {
-        if (wasTranslucent.isValid()) // if translucency has already been set here then don't set it again
-            return;
-        // A window already shown cannot take an alpha channel: it would paint
-        // its tools area black until reopened.
-        if (win->testAttribute(Qt::WA_WState_Created))
-            return;
-
-        win->setProperty("_big_was_translucent", win->testAttribute(Qt::WA_TranslucentBackground));
-        win->setAttribute(Qt::WA_TranslucentBackground, true);
-    } else {
-        if (!wasTranslucent.isValid()) // do not turn off translucency if it was initially set by a third party
-            return;
-
-        win->setAttribute(Qt::WA_TranslucentBackground, wasTranslucent.toBool()); // set the translucency back to its initial value if altered here
-        win->setProperty("_big_was_translucent", QVariant());
+        setTranslucentBackground(win);
+    } else if (!(AdwaitaMetrics::windowsTakeAlphaChannel() && _renderer->compositingActive())) {
+        // The style keeps a window translucent for its own opacity (Style::polish).
+        restoreBackground(win);
     }
 }
 

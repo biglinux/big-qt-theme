@@ -7,10 +7,11 @@
 
 #include "breezerenderer.h"
 
-#include "breeze.h"
 #include "breeze_logging.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
+#include "breezestyletypes.h"
+#include "titlebaropacity.h"
 
 #include <KColorScheme>
 #include <KColorUtils>
@@ -25,18 +26,11 @@
 #include <memory>
 
 #include <QApplication>
-#include <QDialog>
-#include <QDockWidget>
 #include <QFileInfo>
-#include <QMainWindow>
-#include <QMdiArea>
-#include <QMenuBar>
+#include <QMenu>
 #include <QPainter>
 #include <QPixmapCache>
 #include <QStandardPaths>
-#include <QStyleOption>
-#include <QTreeView>
-#include <QWindow>
 #include <QtMath>
 #include <qdrawutil.h>
 
@@ -141,11 +135,11 @@ void Renderer::loadConfig()
         _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
         _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
     }
-    if (_activeTitleBarColor.alpha() == 255 && !AdwaitaMetrics::opaqueSurfaces()) {
-        _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
+    if (_activeTitleBarColor.alpha() == 255) {
+        _activeTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, true, false, AdwaitaMetrics::opaqueSurfaces()));
     }
-    if (_inactiveTitleBarColor.alpha() == 255 && !AdwaitaMetrics::opaqueSurfaces()) {
-        _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
+    if (_inactiveTitleBarColor.alpha() == 255) {
+        _inactiveTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, false, false, AdwaitaMetrics::opaqueSurfaces()));
     }
 }
 
@@ -296,6 +290,20 @@ void Renderer::renderFocusLine(QPainter *painter, const QRectF &rect, const QCol
 
     painter->translate(0, 2);
     painter->drawLine(rect.bottomLeft(), rect.bottomRight());
+    painter->restore();
+}
+
+//______________________________________________________________________________
+void Renderer::renderFocusRing(QPainter *painter, const QRectF &rect, const QPalette &palette, qreal opacity, qreal radius) const
+{
+    if (opacity <= 0) {
+        return;
+    }
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(alphaColor(focusColor(palette), opacity), AdwaitaMetrics::FocusOutlineWidth));
+    painter->drawRoundedRect(strokedRect(rect, AdwaitaMetrics::FocusOutlineWidth), radius, radius);
     painter->restore();
 }
 
@@ -615,8 +623,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const QColor faceColor = moulded && !opaqueSemanticButton ? parentSurface : buttonColor;
     painter->save();
     if (!enabled) {
-        const qreal disabledOpacity = flat && !checked ? AdwaitaMetrics::StrongDisabledOpacity : AdwaitaMetrics::DisabledOpacity;
-        painter->setOpacity(painter->opacity() * disabledOpacity);
+        painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
     if (tonal) {
         qreal overlayMix = AdwaitaMetrics::TonalHoverMix * hoverProgress;
@@ -637,9 +644,10 @@ void Renderer::renderButtonFrame(QPainter *painter,
         penBrush = alphaColor(focusColor(activePalette), focusProgress);
     } else {
         qreal overlayMix;
-        // Under depth the relief shapes the raised face; hover and pressed
-        // keep their overlays as state.
-        const qreal restingMix = AdwaitaMetrics::functionalDepthEnabled() ? 0.0 : AdwaitaMetrics::ButtonFillMix;
+        // Under depth the relief shapes the raised face, and an accent face
+        // rests in the accent as GTK's suggested-action does, whose label was
+        // measured on it; hover and pressed keep their overlays as state.
+        const qreal restingMix = AdwaitaMetrics::functionalDepthEnabled() || opaqueSemanticButton ? 0.0 : AdwaitaMetrics::ButtonFillMix;
         if (checked) {
             overlayMix = AdwaitaMetrics::ButtonCheckedMix + (AdwaitaMetrics::ButtonCheckedHoverMix - AdwaitaMetrics::ButtonCheckedMix) * hoverProgress;
             overlayMix += (AdwaitaMetrics::ButtonCheckedPressedMix - overlayMix) * pressedProgress;
@@ -1284,6 +1292,26 @@ void Renderer::renderSeparator(QPainter *painter, const QRectF &rect, const QCol
 }
 
 //______________________________________________________________________________
+QColor Renderer::markRingColor(const QPalette &palette, bool on, bool mouseOver, bool neutralHighlight, bool sunken) const
+{
+    if (neutralHighlight) {
+        return neutralText(palette);
+    }
+    if (on) {
+        return palette.color(AccentRole);
+    }
+    qreal alpha = AdwaitaMetrics::TroughOverlayAlpha;
+    if (sunken) {
+        alpha = AdwaitaMetrics::TroughPressedOverlayAlpha;
+    } else if (mouseOver) {
+        alpha = AdwaitaMetrics::TroughHoverOverlayAlpha;
+    }
+    auto trough = palette.color(QPalette::WindowText);
+    trough.setAlphaF(AdwaitaMetrics::edgeAlpha(alpha));
+    return trough;
+}
+
+//______________________________________________________________________________
 void Renderer::renderCheckBoxBackground(QPainter *painter,
                                         const QRectF &rect,
                                         const QPalette &palette,
@@ -1305,19 +1333,8 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
     auto transparent = neutalHighlight ? neutralText(palette) : palette.color(AccentRole);
     transparent.setAlphaF(highlightBackgroundAlpha);
 
-    QBrush penBrush;
-    if (neutalHighlight) {
-        penBrush = neutralText(palette);
-    } else if (state == CheckOn || state == CheckPartial) {
-        penBrush = palette.color(AccentRole);
-    } else {
-        auto trough = palette.color(QPalette::WindowText);
-        trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
-                             : mouseOver ? AdwaitaMetrics::TroughHoverOverlayAlpha
-                                         : AdwaitaMetrics::edgeAlpha(AdwaitaMetrics::TroughOverlayAlpha));
-        penBrush = trough;
-    }
-    painter->setPen(sunken && state == CheckOff ? Qt::NoPen : QPen(penBrush, 2));
+    const QColor ring = markRingColor(palette, state == CheckOn || state == CheckPartial, mouseOver, neutalHighlight, sunken);
+    painter->setPen(sunken && state == CheckOff ? Qt::NoPen : QPen(ring, 2));
 
     const auto radius = AdwaitaMetrics::checkBoxRadius();
     QColor adwaitaAccent = palette.color(QPalette::Active, AccentRole);
@@ -1477,19 +1494,8 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
 
-    QBrush penBrush;
-    if (neutalHighlight) {
-        penBrush = neutralText(palette);
-    } else if (state == RadioOn) {
-        penBrush = palette.color(AccentRole);
-    } else {
-        auto trough = palette.color(QPalette::WindowText);
-        trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
-                             : mouseOver ? AdwaitaMetrics::TroughHoverOverlayAlpha
-                                         : AdwaitaMetrics::edgeAlpha(AdwaitaMetrics::TroughOverlayAlpha));
-        penBrush = trough;
-    }
-    painter->setPen(sunken && state == RadioOff ? Qt::NoPen : QPen(penBrush, 2));
+    const QColor ring = markRingColor(palette, state == RadioOn, mouseOver, neutalHighlight, sunken);
+    painter->setPen(sunken && state == RadioOff ? Qt::NoPen : QPen(ring, 2));
 
     switch (state) {
     case RadioOff: {

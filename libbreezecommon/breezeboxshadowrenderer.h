@@ -13,6 +13,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPoint>
+#include <QRectF>
 #include <QSize>
 
 namespace Big
@@ -69,6 +70,12 @@ public:
      * @param offset The offset of the shadow.
      **/
     static QSize calculateMinimumShadowTextureSize(const QSize &boxSize, int radius, const QPoint &offset);
+
+    /**
+     * Clear the rounded rectangle a window covers from a rendered shadow, so a
+     * translucent window shows what is behind it rather than its own shadow.
+     **/
+    static void cutOutWindow(QImage &shadow, const QRectF &window, qreal radius);
 
 private:
     QSize m_boxSize;

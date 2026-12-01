@@ -23,6 +23,8 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainter>
+#include <QScopeGuard>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -58,6 +60,11 @@ public:
     {
         m_edges = edges;
         Q_EMIT window()->adjacentScreenEdgesChanged(edges);
+    }
+
+    void announceIconChange()
+    {
+        Q_EMIT window()->iconChanged(icon());
     }
 
     bool isActive() const override
@@ -228,8 +235,9 @@ private:
 class TestSettings : public KDecoration3::DecorationSettingsPrivate
 {
 public:
-    explicit TestSettings(KDecoration3::DecorationSettings *settings)
+    TestSettings(KDecoration3::DecorationSettings *settings, const QList<ButtonType> &leftButtons)
         : DecorationSettingsPrivate(settings)
+        , m_leftButtons(leftButtons)
     {
         m_font.setPixelSize(12);
     }
@@ -244,9 +252,15 @@ public:
     {
         return false;
     }
+    void setAlphaChannelSupported(bool supported)
+    {
+        m_alphaChannelSupported = supported;
+        Q_EMIT decorationSettings()->alphaChannelSupportedChanged(supported);
+    }
+
     bool isAlphaChannelSupported() const override
     {
-        return true;
+        return m_alphaChannelSupported;
     }
     bool isCloseOnDoubleClickOnMenu() const override
     {
@@ -254,7 +268,7 @@ public:
     }
     QList<ButtonType> decorationButtonsLeft() const override
     {
-        return {};
+        return m_leftButtons;
     }
     QList<ButtonType> decorationButtonsRight() const override
     {
@@ -271,11 +285,18 @@ public:
 
 private:
     QFont m_font;
+    QList<ButtonType> m_leftButtons;
+    bool m_alphaChannelSupported = true;
 };
 
 class TestBridge : public KDecoration3::DecorationBridge
 {
 public:
+    explicit TestBridge(const QList<ButtonType> &leftButtons)
+        : m_leftButtons(leftButtons)
+    {
+    }
+
     std::unique_ptr<KDecoration3::DecoratedWindowPrivate> createClient(KDecoration3::DecoratedWindow *client, KDecoration3::Decoration *decoration) override
     {
         auto window = std::make_unique<TestWindow>(client, decoration);
@@ -285,13 +306,16 @@ public:
 
     std::unique_ptr<KDecoration3::DecorationSettingsPrivate> settings(KDecoration3::DecorationSettings *parent) override
     {
-        auto settings = std::make_unique<TestSettings>(parent);
+        auto settings = std::make_unique<TestSettings>(parent, m_leftButtons);
         lastSettings = settings.get();
         return settings;
     }
 
     TestWindow *lastWindow = nullptr;
     TestSettings *lastSettings = nullptr;
+
+private:
+    QList<ButtonType> m_leftButtons;
 };
 
 QList<qreal> corners(const KDecoration3::BorderRadius &radius)
@@ -301,8 +325,9 @@ QList<qreal> corners(const KDecoration3::BorderRadius &radius)
 
 //* A decoration set up as KWin sets one up, its next state applied at once.
 struct Frame {
-    explicit Frame(KDecoration3::Style style = KDecoration3::Style::Titled)
-        : settings(std::make_shared<KDecoration3::DecorationSettings>(&bridge))
+    explicit Frame(KDecoration3::Style style = KDecoration3::Style::Titled, const QList<ButtonType> &leftButtons = {})
+        : bridge(leftButtons)
+        , settings(std::make_shared<KDecoration3::DecorationSettings>(&bridge))
     {
         const QVariantMap arguments{{QStringLiteral("bridge"), QVariant::fromValue<KDecoration3::DecorationBridge *>(&bridge)},
                                     {QStringLiteral("style"), QVariant::fromValue(style)}};
@@ -347,6 +372,16 @@ int paintedBarAlpha(const Frame &frame)
 const QString PortalService = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString PortalPath = QStringLiteral("/org/freedesktop/portal/desktop");
 const QString PortalInterface = QStringLiteral("org.freedesktop.portal.Settings");
+
+//* Read by the tests' window-effects plugin, which then offers no blur.
+constexpr char NoBlur[] = "BIG_QT_THEME_TEST_NO_BLUR";
+
+void writeKwinBlurEnabled(bool enabled)
+{
+    KConfig kwin(QStringLiteral("kwinrc"), KConfig::SimpleConfig);
+    KConfigGroup(&kwin, QStringLiteral("Plugins")).writeEntry("blurEnabled", enabled, KConfig::Notify);
+    QVERIFY(kwin.sync());
+}
 
 //* The portal's contrast is a uint32, 1 for high contrast.
 QDBusMessage contrastChange(uint contrast)
@@ -547,8 +582,9 @@ private Q_SLOTS:
         Frame first;
         Frame second;
         QVERIFY(first.initialized && second.initialized);
-        // One read for every frame, and no frame waits for its answer.
-        QTRY_COMPARE(m_portal->requests, QStringList{QStringLiteral("org.freedesktop.appearance contrast")});
+        // One read of each setting for every frame, and no frame waits for its answer.
+        QTRY_COMPARE(m_portal->requests,
+                     QStringList({QStringLiteral("org.freedesktop.appearance contrast"), QStringLiteral("org.freedesktop.appearance reduced-motion")}));
         // TitleBarOpacityActive 60 is 60 * 255 / 100.
         QCOMPARE(paintedBarAlpha(first), 153);
         QVERIFY(!first.decoration->blurRegion().isEmpty());
@@ -570,6 +606,66 @@ private Q_SLOTS:
         QTRY_COMPARE(witness.heard, 2);
         QCOMPARE(paintedBarAlpha(first), 153);
         QCOMPARE(paintedBarAlpha(second), 153);
+    }
+
+    void blurUnavailableDrawsOpaqueBar()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        QCOMPARE(paintedBarAlpha(frame), 153);
+        QVERIFY(!frame.decoration->blurRegion().isEmpty());
+
+        // KWin rewrites [Plugins] as the blur effect is turned off and unloads it.
+        qputenv(NoBlur, "1");
+        writeKwinBlurEnabled(false);
+        QTRY_COMPARE(paintedBarAlpha(frame), 255);
+        QVERIFY(frame.decoration->blurRegion().isEmpty());
+
+        Frame later;
+        QVERIFY(later.initialized);
+        QCOMPARE(paintedBarAlpha(later), 255);
+
+        qunsetenv(NoBlur);
+        writeKwinBlurEnabled(true);
+        QTRY_COMPARE(paintedBarAlpha(frame), 153);
+        QVERIFY(!frame.decoration->blurRegion().isEmpty());
+    }
+
+    void opaqueBarWithSquareCornersIsOpaque()
+    {
+        // Without blur the bar is opaque, and only rounded corners show the desktop.
+        qputenv(NoBlur, "1");
+        const auto blurBack = qScopeGuard([] {
+            qunsetenv(NoBlur);
+        });
+        Frame frame;
+        QVERIFY(frame.initialized);
+        QVERIFY(!frame.decoration->isOpaque());
+
+        frame.window().setAdjacentScreenEdges(Qt::LeftEdge | Qt::TopEdge | Qt::BottomEdge);
+        QVERIFY(frame.decoration->isOpaque());
+
+        frame.window().setAdjacentScreenEdges({});
+        QVERIFY(!frame.decoration->isOpaque());
+
+        frame.bridge.lastSettings->setAlphaChannelSupported(false);
+        QVERIFY(frame.decoration->isOpaque());
+    }
+
+    void iconChangeRepaintsOnlyMenuButton()
+    {
+        Frame frame(KDecoration3::Style::Titled, {ButtonType::Menu});
+        QVERIFY(frame.initialized);
+        const QList<Button *> buttons = frame.decoration->findChildren<Button *>();
+        const auto menu = std::find_if(buttons.begin(), buttons.end(), [](const Button *button) {
+            return button->type() == ButtonType::Menu;
+        });
+        QVERIFY(menu != buttons.end());
+
+        QSignalSpy damage(frame.decoration.get(), &KDecoration3::Decoration::damaged);
+        frame.window().announceIconChange();
+        QCOMPARE(damage.size(), 1);
+        QCOMPARE(damage.first().first().value<QRegion>(), QRegion((*menu)->geometry().toAlignedRect()));
     }
 
 private:

@@ -12,10 +12,9 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezerenderer.h"
+#include "breezestyletypes.h"
 
-#include <QHash>
 #include <QObject>
 
 namespace Big

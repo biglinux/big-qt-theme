@@ -3,9 +3,6 @@ include_directories(
   animations
 )
 
-include_directories(${CMAKE_SOURCE_DIR}/libbreezecommon)
-include_directories(${CMAKE_BINARY_DIR}/libbreezecommon${QT_MAJOR_VERSION})
-
 ################# configuration #################
 configure_file(config-breeze.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-breeze.h )
 
@@ -69,13 +66,8 @@ target_link_libraries(bigqttheme${QT_MAJOR_VERSION}
     Qt${QT_MAJOR_VERSION}::Core
     Qt${QT_MAJOR_VERSION}::Gui
     Qt${QT_MAJOR_VERSION}::Widgets
+    Qt${QT_MAJOR_VERSION}::DBus
 )
-
-if(HAVE_QTDBUS)
-    target_link_libraries(bigqttheme${QT_MAJOR_VERSION}
-        Qt${QT_MAJOR_VERSION}::DBus
-    )
-endif()
 
 # Only this plugin links Qt Quick: the style loads it on the first QML control
 # it draws, so widget programs never map Qt Quick. Outside styles/, Qt never

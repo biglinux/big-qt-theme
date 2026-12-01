@@ -10,7 +10,6 @@
 #include "breezeanimationdata.h"
 
 #include <QObject>
-#include <QTextStream>
 
 namespace Big
 {

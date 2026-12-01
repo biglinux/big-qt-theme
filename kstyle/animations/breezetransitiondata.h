@@ -99,9 +99,6 @@ private:
     //* enability
     bool _enabled = true;
 
-    //* set while grabbing widgets, against recursion
-    bool _recursiveCheck = false;
-
     //* times rendering, to tell when it is slow
     QElapsedTimer _clock;
 

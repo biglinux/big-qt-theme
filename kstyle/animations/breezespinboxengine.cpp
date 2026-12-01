@@ -6,8 +6,6 @@
 
 #include "breezespinboxengine.h"
 
-#include <QEvent>
-
 namespace Big
 {
 

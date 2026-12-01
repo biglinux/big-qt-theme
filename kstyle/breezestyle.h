@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezemetrics.h"
 #include "breezerenderer.h"
+#include "breezestyletypes.h"
 #include "config-breeze.h"
 
 #if BREEZE_HAVE_KSTYLE
@@ -39,8 +39,6 @@ namespace BigPrivate
 {
 class TabBarData;
 }
-
-class QDBusVariant;
 
 namespace Big
 {
@@ -140,27 +138,12 @@ public:
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
 
-    //* install event filter to object, in a unique way; under Qt 6 the
-    //* application's filter already sees its events
-    void addEventFilter(QObject *object)
-    {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        Q_UNUSED(object)
-#else
-        object->removeEventFilter(this);
-        object->installEventFilter(this);
-#endif
-    }
-
     //@}
 
 protected Q_SLOTS:
 
     //* update configuration
     void configurationChanged();
-#if HAVE_QTDBUS
-    void portalSettingChanged(const QString &group, const QString &key, const QDBusVariant &value);
-#endif
 
 protected:
     void loadGlobalAnimationSettings();
@@ -177,7 +160,6 @@ protected:
 private:
     //* follow the portal's contrast
     void setHighContrast(bool on);
-    void setPortalReducedMotion(bool on);
     //* whether the desktop asks for animations to stop
     bool reducedMotion() const;
     //* lay the high-contrast scheme over the application, or take it off
@@ -363,9 +345,6 @@ private:
 
     //@}
 
-    //* translucent background
-    void setTranslucentBackground(QWidget *) const;
-
     void drawMainWindow(QPainter *painter, const QMainWindow *mw) const;
     void drawDialog(QPainter *painter, const QDialog *dialog) const;
     void blurBehindTranslucentWindow(const QWidget *window) const;
@@ -477,7 +456,6 @@ private:
     bool _configurationLoaded = false;
     //* whether the application's palette is the high-contrast one this style set
     bool _contrastPaletteSet = false;
-    bool _portalReducedMotion = false;
 
     //* the compact and depth modes the widgets were last sized for
     int _sizingModes = -1;

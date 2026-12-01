@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import unittest
 
+from color_metrics import lightness, pixel
 from PyQt6.QtGui import QAction, QColor, QPalette
 from PyQt6.QtWidgets import (
     QComboBox,
@@ -33,10 +34,6 @@ MOULD_REACH = 3 + 7 // 2
 # height a flat button has under depth.
 TOOLBAR_MOULD_REACH = 2 + 4 // 2
 DEPTH_BUTTON_HEIGHT = 38
-
-
-def lightness(color: tuple[int, int, int]) -> float:
-    return 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]
 
 
 class ButtonLooksTest(unittest.TestCase):
@@ -100,14 +97,12 @@ class ButtonLooksTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.window.close()
 
-    def pixel(self, x: int, y: int) -> tuple[int, int, int]:
-        color = self.image.pixelColor(x, y)
-        return color.red(), color.green(), color.blue()
-
     def face_pixel(self, widget: QWidget) -> tuple[int, int, int]:
         """A pixel of the face beside the label, clear of the relief's room."""
         geometry = widget.geometry()
-        return self.pixel(geometry.left() + MOULD_REACH + 4, geometry.center().y())
+        return pixel(
+            self.image, geometry.left() + MOULD_REACH + 4, geometry.center().y()
+        )
 
     def tool_button(self, action: QAction) -> QWidget:
         button = self.toolbar.widgetForAction(action)
@@ -128,7 +123,7 @@ class ButtonLooksTest(unittest.TestCase):
         self.assertEqual(self.face_pixel(self.checked), ACCENT)
         geometry = self.checked.geometry()
         label = [
-            self.pixel(x, geometry.center().y())
+            pixel(self.image, x, geometry.center().y())
             for x in range(geometry.center().x() - 12, geometry.center().x() + 12)
         ]
         self.assertGreater(max(lightness(color) for color in label), 230)
@@ -140,14 +135,16 @@ class ButtonLooksTest(unittest.TestCase):
             .geometry()
             .translated(self.toolbar.pos())
         )
-        self.assertEqual(self.pixel(toggle.left() + 3, toggle.center().y()), ACCENT)
+        self.assertEqual(
+            pixel(self.image, toggle.left() + 3, toggle.center().y()), ACCENT
+        )
 
     def test_tonal_toolbar_button_is_faced(self) -> None:
         self.require("tonal")
         rest = (
             self.tool_button(self.rest_action).geometry().translated(self.toolbar.pos())
         )
-        self.assertEqual(self.pixel(rest.left() + 3, rest.center().y()), BUTTON)
+        self.assertEqual(pixel(self.image, rest.left() + 3, rest.center().y()), BUTTON)
 
     def test_tonal_takes_raised_room(self) -> None:
         self.require("tonal")
@@ -158,10 +155,10 @@ class ButtonLooksTest(unittest.TestCase):
         geometry = self.button.geometry()
         x = geometry.center().x()
         # The face keeps a raised one's margins: two pixels above, five below.
-        self.assertEqual(self.pixel(x, geometry.top() + 1), WINDOW)
-        self.assertEqual(self.pixel(x, geometry.top() + 4), BUTTON)
-        self.assertEqual(self.pixel(x, geometry.bottom() - 3), WINDOW)
-        self.assertEqual(self.pixel(x, geometry.bottom() - 7), BUTTON)
+        self.assertEqual(pixel(self.image, x, geometry.top() + 1), WINDOW)
+        self.assertEqual(pixel(self.image, x, geometry.top() + 4), BUTTON)
+        self.assertEqual(pixel(self.image, x, geometry.bottom() - 3), WINDOW)
+        self.assertEqual(pixel(self.image, x, geometry.bottom() - 7), BUTTON)
 
     def test_moulded_face_is_plane(self) -> None:
         self.require("moulded")
@@ -172,10 +169,14 @@ class ButtonLooksTest(unittest.TestCase):
         geometry = self.button.geometry()
         x = geometry.center().x()
         # Both sample the button's own room, so its shadows are not clipped there.
-        above = self.pixel(x, geometry.top() + MOULD_REACH - 2)
-        below = self.pixel(x, geometry.bottom() - MOULD_REACH + 2)
-        left = self.pixel(geometry.left() + MOULD_REACH - 2, geometry.center().y())
-        right = self.pixel(geometry.right() - MOULD_REACH + 2, geometry.center().y())
+        above = pixel(self.image, x, geometry.top() + MOULD_REACH - 2)
+        below = pixel(self.image, x, geometry.bottom() - MOULD_REACH + 2)
+        left = pixel(
+            self.image, geometry.left() + MOULD_REACH - 2, geometry.center().y()
+        )
+        right = pixel(
+            self.image, geometry.right() - MOULD_REACH + 2, geometry.center().y()
+        )
         self.assertGreater(lightness(above), lightness(WINDOW) + 3)
         self.assertGreater(lightness(left), lightness(WINDOW) + 3)
         self.assertLess(lightness(below), lightness(WINDOW) - 3)
@@ -187,9 +188,9 @@ class ButtonLooksTest(unittest.TestCase):
             self.tool_button(self.rest_action).geometry().translated(self.toolbar.pos())
         )
         x = rest.center().x()
-        plane = self.pixel(rest.left() - 2, rest.center().y())
-        above = self.pixel(x, rest.top() + TOOLBAR_MOULD_REACH - 2)
-        below = self.pixel(x, rest.bottom() - TOOLBAR_MOULD_REACH + 2)
+        plane = pixel(self.image, rest.left() - 2, rest.center().y())
+        above = pixel(self.image, x, rest.top() + TOOLBAR_MOULD_REACH - 2)
+        below = pixel(self.image, x, rest.bottom() - TOOLBAR_MOULD_REACH + 2)
         self.assertGreater(lightness(above), lightness(plane) + 3)
         self.assertLess(lightness(below), lightness(plane) - 3)
         self.assertEqual(rest.height(), DEPTH_BUTTON_HEIGHT)
@@ -198,9 +199,9 @@ class ButtonLooksTest(unittest.TestCase):
         self.require("moulded")
         geometry = self.checked.geometry()
         y = geometry.center().y()
-        centre = self.pixel(geometry.left() + MOULD_REACH + 12, y)
-        inside_left = self.pixel(geometry.left() + MOULD_REACH + 1, y)
-        inside_right = self.pixel(geometry.right() - MOULD_REACH - 1, y)
+        centre = pixel(self.image, geometry.left() + MOULD_REACH + 12, y)
+        inside_left = pixel(self.image, geometry.left() + MOULD_REACH + 1, y)
+        inside_right = pixel(self.image, geometry.right() - MOULD_REACH - 1, y)
         self.assertLess(lightness(inside_left), lightness(centre) - 3)
         self.assertGreater(lightness(inside_right), lightness(centre) + 3)
 

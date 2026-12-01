@@ -9,6 +9,7 @@ import os
 import unittest
 from pathlib import Path
 
+from color_metrics import contrast_ratio
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtTest import QTest
@@ -43,7 +44,7 @@ class WindowOpacityTest(unittest.TestCase):
         # Without blur a translucent window keeps its alpha channel, painted opaque.
         cls.see_through = cls.translucent and os.environ["EXPECTED_BLUR"] == "1"
 
-    def test_windows_take_an_alpha_channel_before_creation(self) -> None:
+    def test_windows_get_alpha_before_creation(self) -> None:
         for window in (QMainWindow(), QDialog()):
             window.ensurePolished()
             translucent = window.testAttribute(
@@ -127,7 +128,7 @@ class WindowOpacityTest(unittest.TestCase):
         expected = QColor(200, 210, 230, 204 if self.see_through else 255)
         self.assertEqual(fill.alpha(), expected.alpha())
 
-    def test_places_section_titles_read_on_any_desktop(self) -> None:
+    def test_places_titles_read_on_any_desktop(self) -> None:
         window = QMainWindow()
         side_panel = KFilePlacesView()
         window.setCentralWidget(side_panel)
@@ -157,22 +158,8 @@ class WindowOpacityTest(unittest.TestCase):
                     alpha * s + (1 - alpha) * d for s, d in zip(sidebar, desktop)
                 )
                 self.assertGreaterEqual(
-                    contrast(title, background), 4.5, (group, desktop)
+                    contrast_ratio(title, background), 4.5, (group, desktop)
                 )
-
-
-def contrast(first: tuple[float, ...], second: tuple[float, ...]) -> float:
-    """WCAG 2 contrast ratio of two sRGB colours given in 0-255."""
-
-    def luminance(rgb: tuple[float, ...]) -> float:
-        linear = [
-            v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-            for v in (c / 255 for c in rgb)
-        ]
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-    low, high = sorted((luminance(first), luminance(second)))
-    return (high + 0.05) / (low + 0.05)
 
 
 if __name__ == "__main__":

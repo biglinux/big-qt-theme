@@ -7,38 +7,12 @@
 
 #pragma once
 
-#include "bigqtthemecommon_export.h"
 #include "breezesettings.h"
 
-#include <QFlags>
-#include <QList>
-#include <QPointer>
-#include <QScopedPointer>
 #include <QSharedPointer>
-#include <QWeakPointer>
 
 namespace Big
 {
-
-//* standard pen widths
-struct BIGQTTHEMECOMMON_EXPORT PenWidth {
-    /* Using 1 instead of slightly more than 1 causes symbols drawn with
-     * pen strokes to look skewed. The exact amount added does not matter
-     * as long as it isn't too visible. Even with QPen::setCosmetic(true),
-     * 1px pen widths still look slightly worse.
-     */
-    // The standard pen stroke width for symbols.
-    static constexpr qreal Symbol = 1.001;
-
-    // The standard pen stroke width for frames.
-    static constexpr qreal Frame = 1.001;
-
-    // The standard pen stroke width for shadows.
-    static constexpr qreal Shadow = 1.001;
-
-    // A value for pen width arguments to make it clear that there is no pen stroke
-    static constexpr int NoPen = 0;
-};
 
 //* KDecoration3's button types in the same order, for the style, which the
 //* Qt 5 build cannot link to KDecoration3 for.
@@ -110,79 +84,6 @@ enum class DecorationButtonType {
     ExcludeFromCapture,
 };
 
-//* corners
-enum BIGQTTHEMECOMMON_EXPORT Corner {
-    CornerTopLeft = 0x1,
-    CornerTopRight = 0x2,
-    CornerBottomLeft = 0x4,
-    CornerBottomRight = 0x8,
-    CornersTop = CornerTopLeft | CornerTopRight,
-    CornersBottom = CornerBottomLeft | CornerBottomRight,
-    CornersLeft = CornerTopLeft | CornerBottomLeft,
-    CornersRight = CornerTopRight | CornerBottomRight,
-    AllCorners = CornerTopLeft | CornerTopRight | CornerBottomLeft | CornerBottomRight,
-};
-
-Q_DECLARE_FLAGS(Corners, Corner)
-
-//* sides
-enum BIGQTTHEMECOMMON_EXPORT Side {
-    SideLeft = 0x1,
-    SideTop = 0x2,
-    SideRight = 0x4,
-    SideBottom = 0x8,
-    AllSides = SideLeft | SideTop | SideRight | SideBottom,
-};
-
-Q_DECLARE_FLAGS(Sides, Side)
-
 using InternalSettingsPtr = QSharedPointer<InternalSettings>;
 
-
-//*@name convenience typedef
-//@{
-
-//* weak pointer convenience typedef
-template<typename T>
-using WeakPointer = QPointer<T>;
-
-//@}
-
-//* animation mode
-enum BIGQTTHEMECOMMON_EXPORT AnimationMode {
-    AnimationNone = 0,
-    AnimationHover = 0x1,
-    AnimationFocus = 0x2,
-    AnimationPressed = 0x8,
-};
-
-Q_DECLARE_FLAGS(AnimationModes, AnimationMode)
-
-//* checkbox state
-enum BIGQTTHEMECOMMON_EXPORT CheckBoxState {
-    CheckOff,
-    CheckPartial,
-    CheckOn,
-    CheckAnimated,
-};
-
-//* radio button state
-enum BIGQTTHEMECOMMON_EXPORT RadioButtonState {
-    RadioOff,
-    RadioOn,
-    RadioAnimated,
-};
-
-//* arrow orientation
-enum BIGQTTHEMECOMMON_EXPORT ArrowOrientation {
-    ArrowNone,
-    ArrowUp,
-    ArrowDown,
-    ArrowLeft,
-    ArrowRight,
-};
 }
-
-Q_DECLARE_OPERATORS_FOR_FLAGS(Big::AnimationModes)
-Q_DECLARE_OPERATORS_FOR_FLAGS(Big::Corners)
-Q_DECLARE_OPERATORS_FOR_FLAGS(Big::Sides)

@@ -9,17 +9,20 @@ import os
 import unittest
 from pathlib import Path
 
+from private_portal import (
+    main_on_private_bus,
+    portal_connection,
+    send_appearance,
+    wait_until,
+)
 from PyQt6.QtCore import (
-    Q_ARG,
     QEvent,
     QMargins,
-    QMetaObject,
     QPointF,
     QRect,
     Qt,
-    QVariant,
 )
-from PyQt6.QtDBus import QDBusVariant
+from PyQt6.QtDBus import QDBusConnection
 from PyQt6.QtGui import (
     QAction,
     QColor,
@@ -41,41 +44,40 @@ from PyQt6.QtWidgets import (
     QGraphicsOpacityEffect,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QPushButton,
     QSpinBox,
     QSplitter,
     QStyle,
+    QStyleFactory,
     QStyleOptionToolButton,
     QToolButton,
     QWidget,
 )
+from style_under_test import reload_style_settings
 
-STYLE_CONFIG = Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc"
-STOCK_STYLE_CONFIG = STYLE_CONFIG.read_text(encoding="utf-8")
-
-# Without an address libdbus falls back to $XDG_RUNTIME_DIR/bus, where the
-# desktop's portal would answer the style's contrast query.
-os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={STYLE_CONFIG.parent / 'no-bus'}"
+STOCK_STYLE_CONFIG = (Path(os.environ["XDG_CONFIG_HOME"]) / "big-qt-themerc").read_text(
+    encoding="utf-8"
+)
 
 
-def reload_style_settings(application: QApplication, settings: str = "") -> None:
-    """Load the runner's settings with these [Style] keys added."""
-    STYLE_CONFIG.write_text(
-        STOCK_STYLE_CONFIG.replace("[Style]\n", f"[Style]\n{settings}", 1),
-        encoding="utf-8",
-    )
-    QMetaObject.invokeMethod(application.style(), "configurationChanged")
-    application.processEvents()
+def set_portal_contrast(
+    test: unittest.TestCase,
+    application: QApplication,
+    portal: QDBusConnection,
+    *,
+    high: bool,
+) -> None:
+    """Announce the contrast as the portal until the style has taken it."""
+    caret = QStyle.PixelMetric.PM_TextCursorWidth
+    stock_caret = QStyleFactory.create("Fusion").pixelMetric(caret)
 
+    def taken() -> bool:
+        return (application.style().pixelMetric(caret) != stock_caret) == high
 
-def set_portal_contrast(application: QApplication, *, high: bool) -> None:
-    QMetaObject.invokeMethod(
-        application.style(),
-        "portalSettingChanged",
-        Qt.ConnectionType.DirectConnection,
-        Q_ARG(str, "org.freedesktop.appearance"),
-        Q_ARG(str, "contrast"),
-        Q_ARG(QDBusVariant, QDBusVariant(QVariant(1 if high else 0))),
+    # Repeated until the style has learned who owns the portal's name.
+    test.assertTrue(
+        wait_until(taken, lambda: send_appearance(portal, "contrast", int(high)))
     )
     application.processEvents()
 
@@ -220,6 +222,22 @@ class AdwaitaLifecycleTest(unittest.TestCase):
                 widget.style().unpolish(widget)
                 self.assertEqual(widget.contentsMargins(), margins)
 
+    def test_translucency_is_restored(self) -> None:
+        attributes = (
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            Qt.WidgetAttribute.WA_NoSystemBackground,
+        )
+        for widget in (QMenu(), QDockWidget()):
+            with self.subTest(widget=type(widget).__name__):
+                original = [widget.testAttribute(a) for a in attributes]
+                widget.ensurePolished()
+
+                self.assertTrue(widget.testAttribute(attributes[0]))
+                widget.style().unpolish(widget)
+                self.assertEqual(
+                    [widget.testAttribute(a) for a in attributes], original
+                )
+
     def test_calendar_frame_state_is_restored(self) -> None:
         calendar = QCalendarWidget()
         original = QPalette(calendar.palette())
@@ -307,8 +325,10 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         self.addCleanup(window.close)
         self.assertEqual(splitter_proxies(window), [])
 
-        self.addCleanup(reload_style_settings, self.application)
-        reload_style_settings(self.application, "SplitterProxyEnabled=true\n")
+        self.addCleanup(reload_style_settings, self.application, STOCK_STYLE_CONFIG)
+        reload_style_settings(
+            self.application, STOCK_STYLE_CONFIG, "SplitterProxyEnabled=true\n"
+        )
         hover = QHoverEvent(
             QEvent.Type.HoverEnter, QPointF(1, 1), QPointF(1, 1), QPointF(-1, -1)
         )
@@ -328,9 +348,10 @@ class AdwaitaLifecycleTest(unittest.TestCase):
                 f"[Colors:Window]\nBackgroundNormal={window}\n", encoding="utf-8"
             )
         stock = palette_color(self.application.palette(), QPalette.ColorRole.Window)
-        self.addCleanup(set_portal_contrast, self.application, high=False)
-        self.addCleanup(reload_style_settings, self.application)
-        set_portal_contrast(self.application, high=True)
+        portal = portal_connection(self, "contrast-portal")
+        self.addCleanup(set_portal_contrast, self, self.application, portal, high=False)
+        self.addCleanup(reload_style_settings, self.application, STOCK_STYLE_CONFIG)
+        set_portal_contrast(self, self.application, portal, high=True)
 
         cases = {
             "My Scheme.v2": QColor(1, 2, 3),
@@ -342,7 +363,9 @@ class AdwaitaLifecycleTest(unittest.TestCase):
         for name, expected in cases.items():
             with self.subTest(name=name):
                 reload_style_settings(
-                    self.application, f"HighContrastColorScheme={name}\n"
+                    self.application,
+                    STOCK_STYLE_CONFIG,
+                    f"HighContrastColorScheme={name}\n",
                 )
                 window = palette_color(
                     self.application.palette(), QPalette.ColorRole.Window
@@ -351,4 +374,4 @@ class AdwaitaLifecycleTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main_on_private_bus()
