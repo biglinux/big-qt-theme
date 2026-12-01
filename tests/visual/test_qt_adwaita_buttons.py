@@ -325,6 +325,28 @@ class AdwaitaButtonTest(unittest.TestCase):
                 self.assertTrue(any(color_distance(p, ACCENT) < 24 for p in pixels))
                 self.assertFalse(any(color_distance(p, SELECTION) < 60 for p in pixels))
 
+    def test_marks_stay_readable_on_a_light_accent(self) -> None:
+        """HighlightedText suits Highlight; on a yellow accent the mark turns dark."""
+        for control in (QCheckBox(), QRadioButton()):
+            with self.subTest(control=type(control).__name__):
+                control.setChecked(True)
+                control.setProperty("_kde_no_animations", True)
+                palette = QPalette(control.palette())
+                palette.setColor(QPalette.ColorRole.Accent, QColor("#f6d32d"))
+                palette.setColor(QPalette.ColorRole.Highlight, QColor("#1c71d8"))
+                palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+                control.setPalette(palette)
+                control.resize(40, 40)
+                image = control.grab().toImage()
+                pixels = [
+                    image.pixelColor(x, y)
+                    for y in range(image.height())
+                    for x in range(image.width())
+                ]
+                self.assertTrue(
+                    any(color_distance(p, QColor("#000000")) < 60 for p in pixels)
+                )
+
     def test_button_role_keeps_neutral_look(self) -> None:
         neutral = self.render_button(default=False)
         destructive_role_only = self.render_button(
