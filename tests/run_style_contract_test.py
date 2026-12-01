@@ -11,7 +11,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import xml.sax.saxutils
 from pathlib import Path
 
 # The [Style] keys of each button look BigStyle writes.
@@ -44,9 +43,15 @@ MODES = {
 def private_bus_config(directory: Path) -> str:
     """Return the configuration of a session bus of the test's own, listening in `directory`."""
     template = Path(__file__).with_name("private-session-bus.conf.in")
-    return template.read_text(encoding="utf-8").replace(
-        "@BUS_DIRECTORY@", xml.sax.saxutils.escape(str(directory))
+    # A D-Bus address escapes every byte outside these as %XX, which also
+    # keeps the XML free of & and <.
+    safe = frozenset(
+        b"-_/.\\*0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
     )
+    escaped = "".join(
+        chr(byte) if byte in safe else f"%{byte:02X}" for byte in os.fsencode(directory)
+    )
+    return template.read_text(encoding="utf-8").replace("@BUS_DIRECTORY@", escaped)
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -130,6 +135,8 @@ def isolated_environment(
             "QT_PLUGIN_PATH": str(arguments.plugin_root.resolve()),
             "STYLE_PLUGIN_ROOT": str(arguments.plugin_root.resolve()),
             "XDG_CONFIG_HOME": str(config_root),
+            # Nor may the system's big-qt-themerc and kdeglobals reach the mode.
+            "XDG_CONFIG_DIRS": str(config_root),
             "XDG_DATA_HOME": str(config_root / "data"),
         }
     )
