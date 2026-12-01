@@ -321,7 +321,7 @@ class AdwaitaNavigationTest(unittest.TestCase):
     def test_completion_popup_selection_is_neutral(self) -> None:
         completion = KCompletionBox()
         self.assertTrue(completion.inherits("KCompletionBox"))
-        completion.addItems(["/home/bruno/agents/", "/home/bruno/arch/"])
+        completion.addItems(["/home/user/projects/", "/home/user/archive/"])
         completion.resize(320, 80)
         completion.ensurePolished()
 
@@ -360,7 +360,7 @@ class AdwaitaNavigationTest(unittest.TestCase):
         option = QStyleOptionViewItem()
         option.initFrom(completion)
         option.rect = QRect(0, 0, 300, 34)
-        option.text = "/home/bruno/agents/"
+        option.text = "/home/user/projects/"
         option.state |= QStyle.StateFlag.State_Selected
         option.palette.setColor(QPalette.ColorRole.Base, QColor("#ffffff"))
         option.palette.setColor(QPalette.ColorRole.Text, QColor("#202020"))
