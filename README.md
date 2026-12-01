@@ -53,7 +53,8 @@ cmake --build build
 ctest --test-dir build --no-tests=error
 ```
 
-The style tests need PyQt6, and the high-contrast mode `dbus-run-session`.
+The style tests need PyQt6. Configuring with `BUILD_TESTING` on needs Python 3
+and `dbus-run-session`, which the decoration's high-contrast mode runs under.
 Without PyQt6 the build still configures, and ctest fails one test that names
 what is missing.
 
