@@ -7375,13 +7375,26 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
     const int horizontalPadding = AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactMenuPadding : AdwaitaMetrics::MenuPadding;
     auto contentsRect(insideMargin(rect, horizontalPadding, Metrics::MenuItem_MarginHeight));
 
-    // define relevant rectangles
-    // checkbox
+    int iconMetric = 0;
+    int iconWidth = 0;
+    const bool showIcon(showIconsInMenuItems());
+    if (showIcon) {
+        iconMetric = pixelMetric(PM_SmallIconSize, option, widget);
+        iconWidth = isQtQuickControl(option) ? qMax(iconMetric, menuItemOption->maxIconWidth) : menuItemOption->maxIconWidth;
+    }
+
+    // The check indicator and the icon share one leading column, as wide as
+    // the wider of the two, which menuItemSizeFromContents() reserves.
+    const int indicatorSize = menuItemOption->menuHasCheckableItems ? AdwaitaMetrics::MenuIndicatorSize : 0;
+    QRect leadingRect;
+    if (const int leadingWidth = qMax(indicatorSize, iconWidth); leadingWidth > 0) {
+        leadingRect = QRect(contentsRect.left(), contentsRect.top(), leadingWidth, contentsRect.height());
+        contentsRect.setLeft(leadingRect.right() + Metrics::MenuItem_ItemSpacing + 1);
+    }
+
     QRect checkBoxRect;
-    if (menuItemOption->menuHasCheckableItems) {
-        const int indicatorSize = AdwaitaMetrics::MenuIndicatorSize;
-        checkBoxRect = QRect(contentsRect.left(), contentsRect.top() + (contentsRect.height() - indicatorSize) / 2, indicatorSize, indicatorSize);
-        contentsRect.setLeft(checkBoxRect.right() + Metrics::MenuItem_ItemSpacing + 1);
+    if (indicatorSize > 0) {
+        checkBoxRect = centerRect(leadingRect, indicatorSize, indicatorSize);
     }
 
     // render checkbox indicator
@@ -7433,29 +7446,15 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         _renderer->renderRadioButton(painter, checkBoxRect, palette, active ? RadioOn : RadioOff);
     }
 
-    // icon
-    int iconMetric = 0;
-    int iconWidth = 0;
-    const bool showIcon(showIconsInMenuItems());
-    if (showIcon) {
-        iconMetric = pixelMetric(PM_SmallIconSize, option, widget);
-        iconWidth = isQtQuickControl(option) ? qMax(iconMetric, menuItemOption->maxIconWidth) : menuItemOption->maxIconWidth;
-    }
-
+    // icon, left out where the indicator takes the shared column
     QRect iconRect;
     if (showIcon && iconWidth > 0) {
-        if (checkBoxRect.isValid()) {
-            iconRect = checkBoxRect;
-        } else {
-            iconRect = QRect(contentsRect.left(), contentsRect.top() + (contentsRect.height() - iconWidth) / 2, iconWidth, iconWidth);
-            contentsRect.setLeft(iconRect.right() + Metrics::MenuItem_ItemSpacing + 1);
-        }
-        const QSize iconSize(iconMetric, iconMetric);
-        iconRect = centerRect(iconRect, iconSize);
-    } else {
+        iconRect = centerRect(leadingRect, iconMetric, iconMetric);
     }
+    const bool drawsIndicator = (menuItemOption->checkType == QStyleOptionMenuItem::NonExclusive && menuItemOption->checked)
+        || menuItemOption->checkType == QStyleOptionMenuItem::Exclusive;
 
-    if (showIcon && !menuItemOption->icon.isNull()) {
+    if (iconRect.isValid() && !drawsIndicator && !menuItemOption->icon.isNull()) {
         iconRect = visualRect(option, iconRect);
 
         // icon mode
