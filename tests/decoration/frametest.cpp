@@ -6,7 +6,7 @@
 
 #include "breezeframe.h"
 
-#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace Big;
@@ -18,8 +18,10 @@ class FrameTest : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        // The desktop's own big-qt-themerc must not reach the defaults.
-        QStandardPaths::setTestModeEnabled(true);
+        // Neither the account's nor the system's big-qt-themerc may reach the defaults.
+        QVERIFY(m_config.isValid());
+        qputenv("XDG_CONFIG_HOME", m_config.path().toLocal8Bit());
+        qputenv("XDG_CONFIG_DIRS", m_config.path().toLocal8Bit());
     }
 
     void defaultsKeepAdwaitaShadow()
@@ -106,6 +108,9 @@ private Q_SLOTS:
 
         QVERIFY(titleBarShape(bar, 0).contains(QPointF(0.5, 0.5)));
     }
+
+private:
+    QTemporaryDir m_config;
 };
 
 QTEST_GUILESS_MAIN(FrameTest)

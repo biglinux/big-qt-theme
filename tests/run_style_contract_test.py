@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import xml.sax.saxutils
 from pathlib import Path
 
 # The [Style] keys of each button look BigStyle writes.
@@ -44,7 +45,7 @@ def private_bus_config(directory: Path) -> str:
     """Return the configuration of a session bus of the test's own, listening in `directory`."""
     template = Path(__file__).with_name("private-session-bus.conf.in")
     return template.read_text(encoding="utf-8").replace(
-        "@BUS_DIRECTORY@", str(directory)
+        "@BUS_DIRECTORY@", xml.sax.saxutils.escape(str(directory))
     )
 
 
@@ -137,6 +138,7 @@ def isolated_environment(
     environment.pop("QT_QPA_PLATFORMTHEME", None)
     if arguments.platform_theme:
         environment["QT_QPA_PLATFORMTHEME"] = arguments.platform_theme
+    environment.pop("BIG_QT_THEME_TEST_NO_BLUR", None)
     if arguments.no_blur:
         environment["BIG_QT_THEME_TEST_NO_BLUR"] = "1"
     # Unset, libdbus falls back to $XDG_RUNTIME_DIR/bus, the desktop's.

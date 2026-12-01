@@ -18,7 +18,12 @@ def big_application() -> QApplication:
     # Qt falls back to an installed Big style when the build's fails to load.
     styles = Path(os.environ["STYLE_PLUGIN_ROOT"], "styles")
     with open("/proc/self/maps", encoding="utf-8") as maps:
-        mapped = {Path(line.split()[5]) for line in maps if len(line.split()) == 6}
+        # The path, the sixth field, may itself contain spaces.
+        mapped = {
+            Path(fields[5])
+            for fields in (line.rstrip("\n").split(maxsplit=5) for line in maps)
+            if len(fields) == 6
+        }
     if not any(path.parent == styles for path in mapped):
         raise AssertionError(f"the Big style did not load from {styles}")
     return application

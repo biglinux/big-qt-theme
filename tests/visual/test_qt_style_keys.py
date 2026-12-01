@@ -306,6 +306,9 @@ class StyleKeysTest(unittest.TestCase):
                 "GetAllMatchRules",
             )
         )
+        # The statistics interface is optional in a bus daemon.
+        if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+            self.skipTest(f"no match rule statistics: {reply.errorMessage()}")
         rules = reply.arguments()[0][bus.baseService()]
 
         namespaces = [
