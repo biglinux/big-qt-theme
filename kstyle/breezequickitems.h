@@ -33,9 +33,6 @@ public:
 
     //* Schedules a repaint; a Qt Quick item redraws its texture in polish(), not update().
     virtual void polish(QObject *item) = 0;
-
-    //* True when item is in a window nobody sees, such as a minimized one.
-    virtual bool isInUnexposedWindow(QObject *item) = 0;
 };
 
 //* Whether object is a QQuickItem, read from its meta-object.

@@ -59,18 +59,6 @@ public:
         }
     }
 
-    bool isInUnexposedWindow(QObject *item) override
-    {
-        QQuickWindow *window = windowOf(item);
-        if (!window) {
-            return false;
-        }
-        // A QQuickWidget's window is offscreen and never exposed; its render
-        // window is the one on screen.
-        const QWindow *renderWindow = QQuickRenderControl::renderWindowFor(window);
-        return !(renderWindow ? renderWindow : window)->isExposed();
-    }
-
 private:
     static QQuickWindow *windowOf(QObject *item)
     {
