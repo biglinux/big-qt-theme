@@ -6264,8 +6264,12 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                                     : palette.color(colorGroup, isCompletionBox ? QPalette::Text : AccentRole);
     }
 
+    // Qt Quick delegates paint their own label in the color scheme's
+    // selection text, white in most schemes, which only reads on a full accent.
+    const bool quickSelection = selected && !hasCustomBackground && !isNavigationSidebar && isQtQuickControl(option);
+
     // change color to implement mouse over
-    if (!hasCustomBackground) {
+    if (!hasCustomBackground && !quickSelection) {
         if (selected) {
             const qreal opacity = isNavigationSidebar ? state.testFlag(State_Sunken) ? AdwaitaMetrics::SelectedPressedOverlayAlpha
                     : mouseOver                                                      ? AdwaitaMetrics::SelectedHoverOverlayAlpha

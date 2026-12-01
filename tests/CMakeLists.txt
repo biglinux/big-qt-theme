@@ -67,6 +67,7 @@ add_style_contract_test(depth-adwaita-elevated adwaita-elevated test_qt_adwaita_
 add_style_contract_test(frames-adwaita adwaita test_qt_adwaita_frames.py)
 add_style_contract_test(frames-adwaita-compact adwaita-compact test_qt_adwaita_frames.py)
 add_style_contract_test(menu-geometry-adwaita adwaita test_qt_menu_geometry.py)
+add_style_contract_test(quick-selection-adwaita adwaita test_qt_quick_selection.py)
 add_style_contract_test(navigation-adwaita adwaita test_qt_adwaita_navigation.py)
 add_style_contract_test(focus-adwaita adwaita test_qt_adwaita_focus.py)
 add_style_contract_test(navigation-adwaita-compact adwaita-compact test_qt_adwaita_navigation.py)
