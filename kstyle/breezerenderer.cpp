@@ -50,16 +50,16 @@ static const qreal highlightBackgroundAlpha = Metrics::Blend_Value;
 
 static const auto radioCheckSunkenDarkeningFactor = 110;
 
-//* text and marks on an accent fill: HighlightedText is chosen for Highlight,
-//* so on another accent it stays only where it can still be read
-static QColor accentForeground(const QPalette &palette, QPalette::ColorGroup group)
+QColor accentForeground(const QPalette &palette, QPalette::ColorGroup group)
 {
     const QColor text = palette.color(group, QPalette::HighlightedText);
     const QColor fill = palette.color(group, AccentRole);
     if (fill == palette.color(group, QPalette::Highlight) || KColorUtils::contrastRatio(text, fill) >= 3.0) {
         return text;
     }
-    return KColorUtils::luma(fill) > 0.5 ? QColor(Qt::black) : QColor(Qt::white);
+    const QColor black(Qt::black);
+    const QColor white(Qt::white);
+    return KColorUtils::contrastRatio(black, fill) >= KColorUtils::contrastRatio(white, fill) ? black : white;
 }
 
 //____________________________________________________________________

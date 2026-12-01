@@ -884,25 +884,25 @@ private:
 
 //* The default button is the dialog's primary action. It is filled
 //* with the accent, as GTK fills a suggested-action button, and its label
-//* takes the selection's text.
+//* takes the text that reads on the accent.
 QPalette defaultButtonPalette(const QPalette &palette)
 {
     QPalette accent(palette);
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
         accent.setColor(group, QPalette::Button, palette.color(group, Big::AccentRole));
-        accent.setColor(group, QPalette::ButtonText, palette.color(group, QPalette::HighlightedText));
+        accent.setColor(group, QPalette::ButtonText, Big::accentForeground(palette, group));
     }
     return accent;
 }
 
 //* A checked button under the tonal look is filled with the accent, as
 //* Renderer::renderButtonFrame draws it; its label and icons take the
-//* selection's text whichever role they are drawn in.
+//* text that reads on the accent, whichever role they are drawn in.
 QPalette checkedTonalButtonPalette(const QPalette &palette)
 {
     QPalette checked(defaultButtonPalette(palette));
     for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
-        checked.setColor(group, QPalette::WindowText, palette.color(group, QPalette::HighlightedText));
+        checked.setColor(group, QPalette::WindowText, Big::accentForeground(palette, group));
     }
     return checked;
 }

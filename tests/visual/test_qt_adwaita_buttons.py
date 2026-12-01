@@ -326,10 +326,13 @@ class AdwaitaButtonTest(unittest.TestCase):
                 self.assertFalse(any(color_distance(p, SELECTION) < 60 for p in pixels))
 
     def test_marks_stay_readable_on_a_light_accent(self) -> None:
-        """HighlightedText suits Highlight; on a yellow accent the mark turns dark."""
-        for control in (QCheckBox(), QRadioButton()):
+        """HighlightedText suits Highlight; on a yellow accent marks and labels turn dark."""
+        default_button = QPushButton("OK")
+        default_button.setDefault(True)
+        for control in (QCheckBox(), QRadioButton(), default_button):
             with self.subTest(control=type(control).__name__):
-                control.setChecked(True)
+                if control is not default_button:
+                    control.setChecked(True)
                 control.setProperty("_kde_no_animations", True)
                 palette = QPalette(control.palette())
                 palette.setColor(QPalette.ColorRole.Accent, QColor("#f6d32d"))
