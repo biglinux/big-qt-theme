@@ -112,11 +112,13 @@ void SettingsProvider::readPortalContrast()
     QDBusMessage read = QDBusMessage::createMethodCall(PortalService, PortalPath, PortalInterface, QStringLiteral("ReadOne"));
     read << AppearanceGroup << ContrastKey;
     auto call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(read), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+    const quint64 signalsBefore = m_contrastSignals;
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, signalsBefore](QDBusPendingCallWatcher *call) {
         call->deleteLater();
         const QDBusPendingReply<QDBusVariant> reply = *call;
-        // No portal, or one without the key, means stock contrast.
-        if (reply.isError()) {
+        // No portal, or one without the key, means stock contrast. A change
+        // signalled meanwhile is newer than this answer.
+        if (reply.isError() || m_contrastSignals != signalsBefore) {
             return;
         }
         setHighContrast(reply.value().variant().toUInt() == 1);
@@ -130,6 +132,7 @@ void SettingsProvider::portalContrastChanged(const QDBusMessage &message)
     if (message.service() != m_portal || arguments.size() != 3) {
         return;
     }
+    ++m_contrastSignals;
     setHighContrast(qvariant_cast<QDBusVariant>(arguments.at(2)).variant().toUInt() == 1);
 }
 

@@ -66,6 +66,8 @@ private:
     //* the portal's unique bus name, the sender its signals carry
     QString m_portal;
     bool m_highContrast = false;
+    //* counts the portal's contrast signals, so a read answered after one is dropped
+    quint64 m_contrastSignals = 0;
 };
 
 } // namespace Big
