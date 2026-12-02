@@ -24,6 +24,10 @@ Qt 5 style builds too, with the Frameworks 5 counterparts; `-DBUILD_QT5=OFF`
 skips it. [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) builds the
 `big-qt-theme` and `big-qt-theme-qt5` packages.
 
+Flatpak programs on the KDE runtime take the style from the
+`org.kde.KStyle.Big` extension, built once and published for each runtime
+version: [packaging/flatpak/README.md](packaging/flatpak/README.md).
+
 ## Use
 
 - Application style: `Big`, set as `widgetStyle=Big` under `[KDE]` in `kdeglobals`.
@@ -41,6 +45,22 @@ the text colour, widens the caret and makes windows, menus and bars opaque, the
 title bar too. Turning it off hands the program back its own palette. Reduced
 motion, from the same portal, stops every animation.
 
+## Platform theme
+
+`big` is the Qt platform theme: the part of Qt that takes a desktop's settings.
+Under it a Qt program gets the colours, fonts, icons and widget style that
+`kdeglobals` holds, follows them when BigStyle changes them, and opens the
+desktop's own file chooser through xdg-desktop-portal. A widget program loads
+neither Qt Quick nor GTK for it.
+
+- On the BigLinux desktops (`XDG_CURRENT_DESKTOP` is `big-compositor:big` or
+  `big:KDE`) Qt picks it with nothing set.
+- On any other desktop, export `QT_QPA_PLATFORMTHEME=big`.
+- On Plasma (`XDG_CURRENT_DESKTOP=KDE`) it steps aside even when the variable
+  names it, and Plasma's own theme stays in charge.
+
+Without a file chooser in the portal, Qt draws its own file dialog.
+
 ## Test
 
 With `BUILD_TESTING` on, `ctest` renders each surface of the style in five modes
@@ -56,7 +76,8 @@ ctest --test-dir build --no-tests=error
 The style tests need PyQt6. Configuring with `BUILD_TESTING` on needs Python 3
 and `dbus-run-session`, which the decoration's high-contrast mode runs under.
 Without PyQt6 the build still configures, and ctest fails one test that names
-what is missing.
+what is missing. The test of which desktops select the platform theme starts a
+headless `weston`, and fails by name without it.
 
 ## Origin
 

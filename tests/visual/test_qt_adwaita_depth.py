@@ -5,16 +5,20 @@
 
 from __future__ import annotations
 
-import math
 import os
 import unittest
 
+from color_metrics import color_distance, lightness
 from PyQt6.QtCore import QRect
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtWidgets import (
+    QAbstractSpinBox,
+    QLineEdit,
     QPushButton,
+    QSpinBox,
     QStyle,
     QStyleOptionButton,
+    QStyleOptionSpinBox,
     QStyleOptionTab,
     QTabBar,
 )
@@ -25,18 +29,8 @@ BUTTON = QColor("#ffffff")
 TEXT = QColor("#4c4f69")
 ACCENT = QColor("#1e66f5")
 ACCENT_TEXT = QColor("#eff1f5")
-
-
-def color_distance(left: QColor, right: QColor) -> float:
-    return math.sqrt(
-        (left.red() - right.red()) ** 2
-        + (left.green() - right.green()) ** 2
-        + (left.blue() - right.blue()) ** 2
-    )
-
-
-def lightness(color: QColor) -> float:
-    return 0.2126 * color.red() + 0.7152 * color.green() + 0.0722 * color.blue()
+# DepthWellTone, as run_style_contract_test.py sets it.
+WELL = QColor(40, 60, 80)
 
 
 class AdwaitaDepthTest(unittest.TestCase):
@@ -196,6 +190,53 @@ class AdwaitaDepthTest(unittest.TestCase):
         image = self.render_document_tab(selected=False)
         fill = image.pixelColor(image.width() // 2, image.height() // 2)
         self.assertLess(color_distance(fill, WINDOW), 2)
+
+    def test_hovered_spin_button_on_entry_fill(self) -> None:
+        entry = QLineEdit()
+        entry.setPalette(self.palette())
+        entry.resize(160, 38)
+        entry_fill = entry.grab().toImage().pixelColor(8, 19)
+        if self.has_depth:
+            self.assertLess(color_distance(entry_fill, WELL), 2, entry_fill.name())
+
+        spin_box = QSpinBox()
+        spin_box.setProperty("_kde_no_animations", True)
+        spin_box.setPalette(self.palette())
+        spin_box.resize(160, 38)
+        spin_box.ensurePolished()
+
+        option = QStyleOptionSpinBox()
+        option.initFrom(spin_box)
+        option.rect = QRect(spin_box.rect())
+        option.frame = True
+        option.subControls = QStyle.SubControl.SC_All
+        option.activeSubControls = QStyle.SubControl.SC_SpinBoxUp
+        option.state |= QStyle.StateFlag.State_MouseOver
+        option.stepEnabled = (
+            QAbstractSpinBox.StepEnabledFlag.StepUpEnabled
+            | QAbstractSpinBox.StepEnabledFlag.StepDownEnabled
+        )
+        image = QImage(spin_box.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(WINDOW)
+        painter = QPainter(image)
+        spin_box.style().drawComplexControl(
+            QStyle.ComplexControl.CC_SpinBox, option, painter, spin_box
+        )
+        painter.end()
+
+        up = spin_box.style().subControlRect(
+            QStyle.ComplexControl.CC_SpinBox,
+            option,
+            QStyle.SubControl.SC_SpinBoxUp,
+            spin_box,
+        )
+        # The entry's fill, under a hover overlay of a few percent of the text.
+        fill = image.pixelColor(up.left() + 4, up.center().y())
+        self.assertLess(
+            color_distance(fill, entry_fill),
+            40,
+            f"{fill.name()} on {entry_fill.name()}",
+        )
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import unittest
 
+from color_metrics import contrast_ratio
 from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtGui import (
     QColor,
@@ -35,23 +36,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from style_under_test import big_application
-
-
-def contrast_ratio(foreground: QColor, background: QColor) -> float:
-    def luminance(color: QColor) -> float:
-        channels = (color.redF(), color.greenF(), color.blueF())
-        linear = tuple(
-            channel / 12.92
-            if channel <= 0.04045
-            else ((channel + 0.055) / 1.055) ** 2.4
-            for channel in channels
-        )
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-    lighter, darker = sorted(
-        (luminance(foreground), luminance(background)), reverse=True
-    )
-    return (lighter + 0.05) / (darker + 0.05)
 
 
 def scrollbar_option(
@@ -205,7 +189,7 @@ class AdwaitaFrameTest(unittest.TestCase):
                 )
                 self.assertGreaterEqual(major_length, 170)
 
-    def test_adwaita_dock_resize_handle_is_visually_seamless(self) -> None:
+    def test_dock_resize_handle_is_seamless(self) -> None:
         style = self.application.style()
 
         def render_control(widget: QWidget, is_dock_handle: bool) -> QImage:

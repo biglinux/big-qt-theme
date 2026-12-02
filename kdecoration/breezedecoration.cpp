@@ -13,12 +13,15 @@
 #include "breezebutton.h"
 #include "breezeframe.h"
 #include "breezesettingsprovider.h"
+#include "portalappearance.h"
+#include "titlebaropacity.h"
 
 #include <KDecoration3/DecorationButtonGroup>
 #include <KDecoration3/DecorationShadow>
 #include <KDecoration3/ScaleHelpers>
 
 #include <KPluginFactory>
+#include <KWindowEffects>
 
 #include <QPainter>
 
@@ -95,17 +98,10 @@ qreal Decoration::buttonIcon() const
 int Decoration::titleBarAlpha() const
 {
     // High contrast promises the title over a plane of known color, which
-    // the desktop showing through would break.
-    if (SettingsProvider::self()->highContrast()) {
-        return 255;
-    }
-    // A maximised window drawn opaque wears an opaque bar; one that shows the
-    // desktop shows it through its bar too.
-    if (isMaximized() && m_internalSettings->opaqueMaximizedTitleBars() && m_internalSettings->windowOpacity() >= 100) {
-        return 255;
-    }
-    const int percent = window()->isActive() ? m_internalSettings->titleBarOpacityActive() : m_internalSettings->titleBarOpacityInactive();
-    return percent * 255 / 100;
+    // the desktop showing through would break; without blur the desktop
+    // would show sharp through the bar.
+    const bool opaqueSurfaces = PortalAppearance::self()->highContrast() || !m_blurAvailable;
+    return Big::titleBarAlpha(*m_internalSettings, window()->isActive(), isMaximized(), opaqueSurfaces);
 }
 
 QColor Decoration::titleBarColor() const
@@ -161,7 +157,15 @@ bool Decoration::init()
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, SettingsProvider::self(), &SettingsProvider::reconfigure, Qt::UniqueConnection);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
     connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::updateButtonsGeometryDelayed);
-    connect(SettingsProvider::self(), &SettingsProvider::highContrastChanged, this, [this]() {
+    connect(s.get(), &KDecoration3::DecorationSettings::alphaChannelSupportedChanged, this, [this]() {
+        updateTranslucency();
+        update();
+    });
+    connect(PortalAppearance::self(), &PortalAppearance::highContrastChanged, this, [this]() {
+        updateTranslucency();
+        update();
+    });
+    connect(SettingsProvider::self(), &SettingsProvider::kwinPluginsChanged, this, [this]() {
         updateTranslucency();
         update();
     });
@@ -180,6 +184,7 @@ bool Decoration::init()
         update(titleBar());
     });
     connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::recalculateBorders);
+    connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::updateTranslucency);
     connect(c, &KDecoration3::DecoratedWindow::maximizedHorizontallyChanged, this, &Decoration::recalculateBorders);
     connect(c, &KDecoration3::DecoratedWindow::maximizedVerticallyChanged, this, &Decoration::recalculateBorders);
     connect(c, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::recalculateBorders);
@@ -238,9 +243,13 @@ void Decoration::updateTitleBar()
 
 void Decoration::updateTranslucency()
 {
+    // Inside KWin this asks whether the blur effect is loaded. KWin tells
+    // decorations of no change to it, so every update reads it again.
+    m_blurAvailable = KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
     const bool translucent = titleBarAlpha() < 255;
-    // Rounded corners let the desktop through even on an opaque bar.
-    setOpaque(!translucent && isMaximized());
+    // Rounded corners let the desktop through even on an opaque bar; a tiled
+    // window and a screen without alpha have square ones (barShape).
+    setOpaque(!translucent && (isTiled() || !settings()->isAlphaChannelSupported()));
     if (translucent && m_internalSettings->blurTransparentTitleBars()) {
         setBlurRegion(QRegion(QRectF(0, 0, size().width(), borderTop()).toAlignedRect()));
     } else {
@@ -380,16 +389,7 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(c
                             box.top() - outer.top() - ShadowOverlap,
                             outer.right() - box.right() - ShadowOverlap,
                             outer.bottom() - box.bottom() - ShadowOverlap);
-    QRectF inner = outer - padding;
-    inner.adjust(2, 2, -2, -2);
-
-    QPainter painter(&texture);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(Qt::black);
-    painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-    painter.drawRoundedRect(inner, radius + 0.5, radius + 0.5);
-    painter.end();
+    BoxShadowRenderer::cutOutWindow(texture, (outer - padding).adjusted(2, 2, -2, -2), radius + 0.5);
 
     auto shadow = std::make_shared<KDecoration3::DecorationShadow>();
     shadow->setPadding(padding);

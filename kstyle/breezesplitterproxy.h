@@ -6,8 +6,8 @@
 
 #pragma once
 
-#include "breeze.h"
 #include "breezeaddeventfilter.h"
+#include "breezestyletypes.h"
 
 #include <QEvent>
 #include <QHoverEvent>

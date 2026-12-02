@@ -6,11 +6,9 @@
 
 #pragma once
 
-#include "breeze.h"
+#include "breezestyletypes.h"
 
 #include <QHash>
-#include <QObject>
-#include <QPaintDevice>
 
 namespace Big
 {

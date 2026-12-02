@@ -340,4 +340,14 @@ QSize BoxShadowRenderer::calculateMinimumShadowTextureSize(const QSize &boxSize,
     return boxSize + 2 * calculateBlurExtent(radius) + QSize(qAbs(offset.x()), qAbs(offset.y()));
 }
 
+void BoxShadowRenderer::cutOutWindow(QImage &shadow, const QRectF &window, qreal radius)
+{
+    QPainter painter(&shadow);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(Qt::black);
+    painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+    painter.drawRoundedRect(window, radius, radius);
+}
+
 } // namespace Big

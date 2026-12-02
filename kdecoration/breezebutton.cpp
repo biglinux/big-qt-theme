@@ -56,9 +56,12 @@ Button::Button(ButtonType type, Decoration *decoration, QObject *parent)
         update();
     });
 
-    connect(decoration->window(), &KDecoration3::DecoratedWindow::iconChanged, this, [this]() {
-        update();
-    });
+    // Only the menu button draws the window's icon.
+    if (type == ButtonType::Menu) {
+        connect(decoration->window(), &KDecoration3::DecoratedWindow::iconChanged, this, [this]() {
+            update();
+        });
+    }
     connect(this, &KDecoration3::DecorationButton::hoveredChanged, this, &Button::updateAnimationState);
 }
 

@@ -9,8 +9,6 @@
 
 #include "breezetabbardata.h"
 
-#include <QHoverEvent>
-
 namespace Big
 {
 

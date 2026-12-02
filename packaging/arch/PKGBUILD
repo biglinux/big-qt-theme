@@ -4,7 +4,7 @@ pkgbase=big-qt-theme
 pkgname=(big-qt-theme big-qt-theme-qt5)
 pkgver=1.0.0
 pkgrel=1
-pkgdesc='The Big Qt application style and KWin window decoration'
+pkgdesc='The Big Qt application style, platform theme and KWin window decoration'
 arch=(x86_64)
 url='https://github.com/biglinux/big-qt-theme'
 license=('GPL-2.0-only OR GPL-3.0-only OR LicenseRef-scancode-kde-accepted-gpl' 'GPL-2.0-or-later' 'MIT')
@@ -35,6 +35,7 @@ makedepends=(
 )
 checkdepends=(
   python-pyqt6
+  weston
 )
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
@@ -89,7 +90,7 @@ package_big-qt-theme() {
 }
 
 package_big-qt-theme-qt5() {
-  pkgdesc='The Big Qt application style, for Qt 5 applications'
+  pkgdesc='The Big Qt application style and platform theme, for Qt 5 applications'
   depends=(
     big-qt-theme
     frameworkintegration5

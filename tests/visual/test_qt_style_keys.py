@@ -39,7 +39,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from style_under_test import big_application
+from style_under_test import big_application, reload_style_settings
 
 CONFIG_HOME = Path(os.environ["XDG_CONFIG_HOME"])
 STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
@@ -71,17 +71,6 @@ def prepare_settings() -> str:
     )
     STYLE_CONFIG.write_text(settings, encoding="utf-8")
     return settings
-
-
-def reload_style_settings(
-    application: QApplication, stock: str, settings: str = ""
-) -> None:
-    """Load the stock settings with these [Style] keys added."""
-    STYLE_CONFIG.write_text(
-        stock.replace("[Style]\n", f"[Style]\n{settings}", 1), encoding="utf-8"
-    )
-    QMetaObject.invokeMethod(application.style(), "configurationChanged")
-    application.processEvents()
 
 
 def scroll_bar_handle_width(style: QStyle, *, hovered: bool) -> int:

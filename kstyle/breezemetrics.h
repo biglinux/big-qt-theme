@@ -13,11 +13,9 @@
 #include <KWindowEffects>
 
 #include <QColor>
-#include <QCoreApplication>
 #include <QMarginsF>
 #include <QPalette>
 #include <QSize>
-#include <QtGlobal>
 
 #include <algorithm>
 
@@ -61,6 +59,13 @@ static constexpr qreal SliderOutlineAlpha = 0.10;
 static constexpr qreal SliderShadowAlpha = 0.20;
 static constexpr qreal DisabledOpacity = 0.50;
 static constexpr qreal StrongDisabledOpacity = 0.30;
+
+//* The opacity a disabled button is painted at; a flat one at rest fades further.
+constexpr qreal disabledOpacity(bool flat, bool checked)
+{
+    return flat && !checked ? StrongDisabledOpacity : DisabledOpacity;
+}
+
 static constexpr qreal ToolTipBackgroundAlpha = 0.80;
 static constexpr qreal ToolTipBorderAlpha = 0.10;
 static constexpr qreal PopoverBorderAlpha = 0.14;
