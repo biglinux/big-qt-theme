@@ -21,7 +21,7 @@ sudo cmake --install build
 It needs Qt 6, KDecoration 3 and KDE Frameworks 6 (KColorScheme, KConfig,
 KCoreAddons, KGuiAddons, KIconThemes, KWindowSystem, FrameworkIntegration). The
 Qt 5 style builds too, with the Frameworks 5 counterparts; `-DBUILD_QT5=OFF`
-skips it. [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) builds the
+skips it. [pkgbuild/PKGBUILD](pkgbuild/PKGBUILD) builds the
 `big-qt-theme` and `big-qt-theme-qt5` packages.
 
 Flatpak programs on the KDE runtime take the style from the
