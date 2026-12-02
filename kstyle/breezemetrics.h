@@ -8,11 +8,14 @@
 
 #pragma once
 
+#include "breezesettings.h"
 #include "breezestyleconfigdata.h"
+#include <KWindowEffects>
 
 #include <QColor>
 #include <QCoreApplication>
 #include <QMarginsF>
+#include <QPalette>
 #include <QSize>
 #include <QtGlobal>
 
@@ -20,6 +23,13 @@
 
 namespace Big
 {
+
+//* The palette role controls are filled with; Qt 5 has no Accent and keeps it in Highlight.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+constexpr QPalette::ColorRole AccentRole = QPalette::Accent;
+#else
+constexpr QPalette::ColorRole AccentRole = QPalette::Highlight;
+#endif
 
 namespace AdwaitaMetrics
 {
@@ -36,6 +46,8 @@ static constexpr qreal ViewSelectedHoverOverlayAlpha = 0.32;
 static constexpr qreal ViewSelectedPressedOverlayAlpha = 0.39;
 static constexpr qreal DimmerOpacity = 0.30;
 static constexpr qreal SubtitleFontScale = 5.0 / 6.0;
+// A point larger at the usual 10 pt, as Breeze titles a flat group box.
+static constexpr qreal GroupBoxTitleFontScale = 1.1;
 static constexpr int AnimationDuration = 200;
 static constexpr int ToolButtonPopupDelay = 250;
 static constexpr int ToolTipWakeUpDelay = 350;
@@ -59,6 +71,10 @@ static constexpr qreal TreeExpanderOpacity = 0.70;
 static constexpr qreal TextSelectionAlpha = 0.30;
 static constexpr qreal TextSelectionInactiveAlpha = 0.10;
 static constexpr qreal CalendarOtherMonthTextAlpha = 0.30;
+// An entry's icon, and its side widget's margin: Qt's widget is 6 px wider
+// than the icon, so the icon sits at the entry's 9 px padding (_entries.scss).
+static constexpr int EntryIconSize = 16;
+static constexpr int EntryIconMargin = 6;
 static constexpr qreal EntryIconOpacity = 0.70;
 static constexpr qreal EntryIconPressedOpacity = 0.80;
 static constexpr qreal EntryFillMix = 0.10;
@@ -87,7 +103,6 @@ static constexpr qreal DepthShadowTopInset = 2.0;
 static constexpr qreal DepthShadowBottomInset = 5.0;
 // How far a toolbar's light falls before it is just its plane.
 static constexpr int DepthSweepReach = 44;
-static constexpr int DepthContentVerticalOffset = -1;
 static constexpr int DepthButtonHeight = 38;
 // A toolbar's moulded buttons keep the toolbar's height: their mould is at
 // most this short, so their face loses a pixel of height to it.
@@ -98,8 +113,6 @@ static constexpr qreal ScrollBarGrooveAlpha = 0.10;
 static constexpr qreal ScrollBarHandleAlpha = 0.12;
 static constexpr qreal ScrollBarHandleHoverAlpha = 0.40;
 static constexpr qreal ScrollBarHandlePressedAlpha = 0.60;
-static constexpr int ScrollBarHandleWidth = 8;
-static constexpr int ScrollBarHandleNarrowWidth = 3;
 static constexpr int ControlHeight = 34;
 static constexpr int SpinButtonExtent = 34;
 static constexpr int SpinButtonDiameter = 30;
@@ -196,6 +209,23 @@ inline bool &highContrastCache()
     return value;
 }
 
+//* Whether the compositor blurs behind a window (refreshBlurAvailability()).
+inline bool &blurAvailableCache()
+{
+    static bool value = false;
+    return value;
+}
+
+//* Reads whether the compositor blurs behind windows; true when that changed.
+//* A compositor may say so only after its first events reach the program.
+inline bool refreshBlurAvailability()
+{
+    const bool available = KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+    const bool changed = available != blurAvailableCache();
+    blurAvailableCache() = available;
+    return changed;
+}
+
 //* The elevated relief, opacities in 0-1.
 struct DepthRecipe {
     bool edgeLit = false;
@@ -256,13 +286,35 @@ inline qreal &windowOpacityCache()
     return value;
 }
 
+inline qreal &menuOpacityCache()
+{
+    static qreal value = 1.0;
+    return value;
+}
+
 inline qreal &highContrastEdgeCache()
 {
     static qreal value = 0.5;
     return value;
 }
 
-inline void refreshConfigurationCache()
+//* A scroll bar's sizes, in pixels.
+struct ScrollBarSizes {
+    int endMargin = 4;
+    int extent = 19;
+    int minSliderLength = 36;
+    //* The handle's width with the pointer over the bar, and at rest.
+    int handleWidth = 8;
+    int restingHandleWidth = 3;
+};
+
+inline ScrollBarSizes &scrollBarSizesCache()
+{
+    static ScrollBarSizes value;
+    return value;
+}
+
+inline void refreshConfigurationCache(const InternalSettings &decoration)
 {
     adwaitaCompactModeCache() = StyleConfigData::adwaitaCompactMode();
     depthCache() = StyleConfigData::depthMode() != 0;
@@ -299,9 +351,21 @@ inline void refreshConfigurationCache()
         .innerRadius = qreal(StyleConfigData::layoutInnerRadius()),
         .cast = StyleConfigData::layoutCast() / 100.0,
     };
-    frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : 9.0;
-    windowOpacityCache() = StyleConfigData::windowOpacity() / 100.0;
+    // libadwaita pairs 9 px controls with 15 px windows.
+    frameRadiusCache() = StyleConfigData::frameCornerRadius() ? StyleConfigData::frameCustomCornerRadius() : decoration.windowCornerRadius() * 9.0 / 15.0;
+    windowOpacityCache() = decoration.windowOpacity() / 100.0;
+    menuOpacityCache() = StyleConfigData::menuOpacity() / 100.0;
+    refreshBlurAvailability();
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
+    scrollBarSizesCache() = {
+        // LibreOffice's Qt renders scroll bars badly with margins at their ends.
+        .endMargin = qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins(),
+        .extent = StyleConfigData::scrollBarSliderThicknessMouseOver() + 2 * StyleConfigData::scrollBarSliderPadding() + 1,
+        .minSliderLength = StyleConfigData::scrollBarMinSliderHeight(),
+        .handleWidth = StyleConfigData::scrollBarSliderThicknessMouseOver(),
+        .restingHandleWidth =
+            qMax(1, qRound(StyleConfigData::scrollBarSliderThicknessMouseOver() * StyleConfigData::scrollBarSliderThicknessMouseNotOverPercent() / 100.0)),
+    };
 }
 
 inline bool isAdwaitaCompactMode()
@@ -387,9 +451,12 @@ inline QSize depthRoomGrowth(bool raised)
     return QSize(qRound(growth.left() + growth.right()), qRound(growth.top() + growth.bottom()));
 }
 
-inline int depthContentVerticalOffset(bool raised)
+//* A label is centred on the face, not on the widget: the face leaves more
+//* room below it than above.
+inline QRect depthContentRect(const QRect &rect, bool raised)
 {
-    return raised && mouldedDepth() ? 0 : DepthContentVerticalOffset;
+    const QMarginsF room = depthRoom(raised);
+    return rect.adjusted(0, 0, 0, qRound(room.top() - room.bottom()));
 }
 
 inline const LayoutRecipe &layoutRecipe()
@@ -402,9 +469,33 @@ inline qreal frameRadius()
     return frameRadiusCache();
 }
 
+inline const ScrollBarSizes &scrollBarSizes()
+{
+    return scrollBarSizesCache();
+}
+
+//* Windows, menus and bars are opaque under high contrast, and where nothing
+//* blurs the desktop behind them, whatever their opacity says.
+inline bool opaqueSurfaces()
+{
+    return highContrastCache() || !blurAvailableCache();
+}
+
 inline qreal windowOpacity()
 {
-    return windowOpacityCache();
+    return opaqueSurfaces() ? 1.0 : windowOpacityCache();
+}
+
+//* A window takes its alpha channel at creation, which can come before the
+//* compositor tells whether it blurs; it is painted opaque if it does not.
+inline bool windowsTakeAlphaChannel()
+{
+    return !highContrastCache() && windowOpacityCache() < 1.0;
+}
+
+inline qreal menuOpacity()
+{
+    return opaqueSurfaces() ? 1.0 : menuOpacityCache();
 }
 
 inline qreal checkBoxRadius()
@@ -444,7 +535,6 @@ namespace Metrics
 
 // frames
 static constexpr int Frame_FrameWidth = 2;
-extern qreal Frame_FrameRadius; // set in Renderer::loadConfig
 
 // layout
 static constexpr int Layout_TopLevelMarginWidth = 10;
@@ -488,27 +578,10 @@ static constexpr int MenuButton_IndicatorWidth = 20;
 static constexpr int CheckBox_Size = 20;
 static constexpr int CheckBox_FocusMarginWidth = 2;
 static constexpr int CheckBox_ItemSpacing = 4;
-extern qreal CheckBox_Radius; // set in Renderer::loadConfig
 
 // menubar items
 static constexpr int MenuBarItem_MarginWidth = 10;
 static constexpr int MenuBarItem_MarginHeight = 6;
-
-// scrollbars
-// Read on each use, so a configuration reload reaches them. LibreOffice's Qt
-// renders scroll bars badly with margins at their ends.
-inline int scrollBarTopBottomMargins()
-{
-    return qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins();
-}
-inline int scrollBarExtent()
-{
-    return StyleConfigData::scrollBarSliderThicknessMouseOver() + 2 * StyleConfigData::scrollBarSliderPadding() + 1;
-}
-inline int scrollBarMinSliderHeight()
-{
-    return StyleConfigData::scrollBarMinSliderHeight();
-}
 
 // toolbars
 static constexpr int ToolBar_FrameWidth = 0;

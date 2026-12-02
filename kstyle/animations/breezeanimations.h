@@ -7,14 +7,13 @@
 
 #include "breezebusyindicatorengine.h"
 #include "breezedialengine.h"
-#include "breezeheaderviewengine.h"
 #include "breezescrollbarengine.h"
 #include "breezespinboxengine.h"
 #include "breezestackedwidgetengine.h"
 #include "breezetabbarengine.h"
-#include "breezetoolboxengine.h"
 #include "breezewidgetstateengine.h"
 
+#include <QHeaderView>
 #include <QList>
 #include <QObject>
 
@@ -66,12 +65,6 @@ public:
         return *_busyIndicatorEngine;
     }
 
-    //* header view engine
-    [[nodiscard]] HeaderViewEngine &headerViewEngine() const
-    {
-        return *_headerViewEngine;
-    }
-
     //* scrollbar engine
     [[nodiscard]] ScrollBarEngine &scrollBarEngine() const
     {
@@ -96,12 +89,6 @@ public:
         return *_tabBarEngine;
     }
 
-    //* toolbox
-    [[nodiscard]] ToolBoxEngine &toolBoxEngine() const
-    {
-        return *_toolBoxEngine;
-    }
-
     //* setup engines
     void setupEngines();
 
@@ -116,9 +103,6 @@ private:
 
     //* busy indicator
     BusyIndicatorEngine *_busyIndicatorEngine = nullptr;
-
-    //* headerview hover effect
-    HeaderViewEngine *_headerViewEngine = nullptr;
 
     //* abstract button engine
     WidgetStateEngine *_widgetStateEngine = nullptr;
@@ -146,9 +130,6 @@ private:
 
     //* tabbar engine
     TabBarEngine *_tabBarEngine = nullptr;
-
-    //* toolbar engine
-    ToolBoxEngine *_toolBoxEngine = nullptr;
 
     //* keep list of existing engines
     QList<BaseEngine::Pointer> _engines;

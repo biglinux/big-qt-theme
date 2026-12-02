@@ -19,8 +19,19 @@ namespace Big
 // The common library has a DecorationButtonType of its own, a copy of
 // KDecoration's in the same order.
 using ButtonType = KDecoration3::DecorationButtonType;
-static_assert(int(ButtonType::Close) == int(DecorationButtonType::Close)
-              && int(ButtonType::ExcludeFromCapture) == int(DecorationButtonType::ExcludeFromCapture));
+static_assert(int(ButtonType::Menu) == int(DecorationButtonType::Menu));
+static_assert(int(ButtonType::ApplicationMenu) == int(DecorationButtonType::ApplicationMenu));
+static_assert(int(ButtonType::OnAllDesktops) == int(DecorationButtonType::OnAllDesktops));
+static_assert(int(ButtonType::Minimize) == int(DecorationButtonType::Minimize));
+static_assert(int(ButtonType::Maximize) == int(DecorationButtonType::Maximize));
+static_assert(int(ButtonType::Close) == int(DecorationButtonType::Close));
+static_assert(int(ButtonType::ContextHelp) == int(DecorationButtonType::ContextHelp));
+static_assert(int(ButtonType::Shade) == int(DecorationButtonType::Shade));
+static_assert(int(ButtonType::KeepBelow) == int(DecorationButtonType::KeepBelow));
+static_assert(int(ButtonType::KeepAbove) == int(DecorationButtonType::KeepAbove));
+static_assert(int(ButtonType::Custom) == int(DecorationButtonType::Custom));
+static_assert(int(ButtonType::Spacer) == int(DecorationButtonType::Spacer));
+static_assert(int(ButtonType::ExcludeFromCapture) == int(DecorationButtonType::ExcludeFromCapture));
 
 namespace
 {
@@ -48,10 +59,7 @@ Button::Button(ButtonType type, Decoration *decoration, QObject *parent)
     connect(decoration->window(), &KDecoration3::DecoratedWindow::iconChanged, this, [this]() {
         update();
     });
-    connect(decoration->settings().get(), &KDecoration3::DecorationSettings::reconfigured, this, &Button::reconfigure);
     connect(this, &KDecoration3::DecorationButton::hoveredChanged, this, &Button::updateAnimationState);
-
-    reconfigure();
 }
 
 Button::Button(QObject *parent, const QVariantList &args)
@@ -96,32 +104,34 @@ Button *Button::create(ButtonType type, KDecoration3::Decoration *decoration, QO
     return button;
 }
 
-void Button::reconfigure()
+QSizeF Button::preferredSize() const
 {
     auto d = qobject_cast<Decoration *>(decoration());
     if (!d) {
-        return;
+        return QSizeF();
     }
-    const qreal height = d->barHeight();
     const bool integrated = d->internalSettings()->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
     // An integrated button is a slot of the bar, as wide as two of its sides
     // less a little: 36, 44 or 52 pixels for the three sizes.
     const qreal slot = integrated ? 2 * d->internalSettings()->buttonSize() - 4 : d->buttonCircle() + 2 * CircleMargin;
     const qreal width = type() == ButtonType::Spacer ? d->buttonCircle() / 2 : slot;
-    m_preferredSize = QSizeF(width, height);
-    m_animation->setDuration(d->animationsDuration());
+    return QSizeF(width, d->barHeight());
 }
 
 void Button::updateAnimationState(bool hovered)
 {
     auto d = qobject_cast<Decoration *>(decoration());
     if (!d || d->animationsDuration() <= 0) {
+        // A hover animation started before animations were turned off would
+        // overwrite m_hover.
+        m_animation->stop();
         m_hover = hovered ? 1.0 : 0.0;
         update();
         return;
     }
     m_animation->setDirection(hovered ? QAbstractAnimation::Forward : QAbstractAnimation::Backward);
     if (m_animation->state() != QAbstractAnimation::Running) {
+        m_animation->setDuration(d->animationsDuration());
         m_animation->start();
     }
 }
@@ -162,6 +172,8 @@ void Button::paint(QPainter *painter, const QRectF &repaintRegion)
         if (isPressed() || toggledOn || m_hover > 0) {
             fill.setAlphaF(fill.alphaF() * (isPressed() || toggledOn ? 1.0 : m_hover));
             painter->setBrush(fill);
+            // The outer slots meet the bar's rounded corners.
+            painter->setClipPath(d->barShape(), Qt::IntersectClip);
             painter->drawRect(box);
         }
         break;

@@ -14,14 +14,12 @@
 #include <QComboBox>
 #include <QDial>
 #include <QGroupBox>
-#include <QHeaderView>
 #include <QLineEdit>
 #include <QProgressBar>
 #include <QRadioButton>
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QTextEdit>
-#include <QToolBox>
 #include <QToolButton>
 
 namespace Big
@@ -31,13 +29,11 @@ namespace Big
 Animations::Animations()
     : QObject()
 {
+    // The busy indicator follows its own settings, not the shared ones.
     _busyIndicatorEngine = new BusyIndicatorEngine(this);
-    _comboBoxEngine = new WidgetStateEngine(this);
-    _toolButtonEngine = new WidgetStateEngine(this);
-    _spinBoxEngine = new SpinBoxEngine(this);
-    _toolBoxEngine = new ToolBoxEngine(this);
-
-    registerEngine(_headerViewEngine = new HeaderViewEngine(this));
+    registerEngine(_comboBoxEngine = new WidgetStateEngine(this));
+    registerEngine(_toolButtonEngine = new WidgetStateEngine(this));
+    registerEngine(_spinBoxEngine = new SpinBoxEngine(this));
     registerEngine(_widgetStateEngine = new WidgetStateEngine(this));
     registerEngine(_inputWidgetEngine = new WidgetStateEngine(this));
     registerEngine(_scrollBarEngine = new ScrollBarEngine(this));
@@ -55,18 +51,6 @@ void Animations::setupEngines()
     const bool animationsEnabled(StyleConfigData::animationsEnabled());
     const int animationsDuration(StyleConfigData::animationsDuration());
 
-    _comboBoxEngine->setEnabled(animationsEnabled);
-    _toolButtonEngine->setEnabled(animationsEnabled);
-    _spinBoxEngine->setEnabled(animationsEnabled);
-    _toolBoxEngine->setEnabled(animationsEnabled);
-
-    _comboBoxEngine->setDuration(animationsDuration);
-    _toolButtonEngine->setDuration(animationsDuration);
-    _spinBoxEngine->setDuration(animationsDuration);
-    _stackedWidgetEngine->setDuration(animationsDuration);
-    _toolBoxEngine->setDuration(animationsDuration);
-
-    // registered engines
     for (const BaseEngine::Pointer &engine : std::as_const(_engines)) {
         engine.data()->setEnabled(animationsEnabled);
         engine.data()->setDuration(animationsDuration);
@@ -125,11 +109,6 @@ void Animations::registerWidget(QObject *widget) const
         _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
 
     } else if (auto button = qobject_cast<QAbstractButton *>(widget)) {
-        // register to toolbox engine if needed
-        if (auto toolBox = qobject_cast<QToolBox *>(widget->parent())) {
-            _toolBoxEngine->registerWidget(toolBox);
-        }
-
         _widgetStateEngine->registerWidget(button, AnimationHover | AnimationFocus);
 
     }
@@ -179,15 +158,9 @@ void Animations::registerWidget(QObject *widget) const
         _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
     }
 
-    // header views
-    // need to come before abstract item view, otherwise is skipped
-    else if (auto headerView = qobject_cast<QHeaderView *>(widget)) {
-        _headerViewEngine->registerWidget(headerView);
-    }
-
-    // lists
-    else if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
-        _inputWidgetEngine->registerWidget(itemView, AnimationHover | AnimationFocus);
+    // lists; header views draw no input frame
+    else if (qobject_cast<QAbstractItemView *>(widget) && !qobject_cast<QHeaderView *>(widget)) {
+        _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
     }
 
     // tabbar
@@ -215,16 +188,11 @@ void Animations::unregisterWidget(QObject *widget) const
         return;
     }
 
-    _spinBoxEngine->unregisterWidget(widget);
-    _comboBoxEngine->unregisterWidget(widget);
     _busyIndicatorEngine->unregisterWidget(widget);
-
-    // the following allows some optimization of widget unregistration
-    // it assumes that a widget can be registered atmost in one of the
-    // engines stored in the list.
+    // A widget can be registered in several engines.
     for (const BaseEngine::Pointer &engine : std::as_const(_engines)) {
-        if (engine && engine.data()->unregisterWidget(widget)) {
-            break;
+        if (engine) {
+            engine.data()->unregisterWidget(widget);
         }
     }
 }

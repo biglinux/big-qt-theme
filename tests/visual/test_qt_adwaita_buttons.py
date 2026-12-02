@@ -5,12 +5,13 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import os
 import unittest
 
 from PyQt6.QtCore import QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -18,6 +19,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QDialogButtonBox,
     QPushButton,
+    QRadioButton,
     QStyle,
     QStyleOptionButton,
     QStyleOptionComboBox,
@@ -25,12 +27,14 @@ from PyQt6.QtWidgets import (
     QToolButton,
     QWidget,
 )
-
+from style_under_test import big_application
 
 WINDOW = QColor("#f4f3f2")
 BUTTON = QColor("#deddda")
 TEXT = QColor("#202020")
-HIGHLIGHT = QColor("#3584e4")
+ACCENT = QColor("#3584e4")
+# The selection, which no control fill takes.
+SELECTION = QColor("#c061cb")
 HIGHLIGHTED_TEXT = QColor("#ffffff")
 ALIGNMENT_MARKER = QColor("#ff00ff")
 
@@ -56,10 +60,8 @@ class AdwaitaButtonTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
 
     def render_button(
         self,
@@ -93,7 +95,8 @@ class AdwaitaButtonTest(unittest.TestCase):
             palette.setColor(group, QPalette.ColorRole.Button, button_color)
             palette.setColor(group, QPalette.ColorRole.WindowText, TEXT)
             palette.setColor(group, QPalette.ColorRole.ButtonText, button_text_color)
-            palette.setColor(group, QPalette.ColorRole.Highlight, HIGHLIGHT)
+            palette.setColor(group, QPalette.ColorRole.Accent, ACCENT)
+            palette.setColor(group, QPalette.ColorRole.Highlight, SELECTION)
             palette.setColor(
                 group, QPalette.ColorRole.HighlightedText, HIGHLIGHTED_TEXT
             )
@@ -241,6 +244,32 @@ class AdwaitaButtonTest(unittest.TestCase):
             raise AssertionError("alignment marker text was not rendered")
         return (min(rows) + max(rows)) / 2
 
+    @classmethod
+    def face_centred_text_rows(cls, text: str, size: QSize) -> set[float]:
+        """Where the text's ink sits when its line is centred on a raised face.
+
+        The face leaves 2 pixels of room above it and 5 below. A line that
+        cannot be centred exactly may round either way.
+        """
+        face_top = 2
+        face_height = size.height() - face_top - 5
+        line_height = QFontMetrics(QApplication.font()).height()
+        ideal_top = face_top + (face_height - line_height) / 2
+        centres = set()
+        for top in {math.floor(ideal_top), math.ceil(ideal_top)}:
+            image = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(WINDOW)
+            painter = QPainter(image)
+            painter.setPen(ALIGNMENT_MARKER)
+            painter.drawText(
+                QRect(0, top, size.width(), line_height),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
+                text,
+            )
+            painter.end()
+            centres.add(cls.marker_vertical_center(image))
+        return centres
+
     @staticmethod
     def center_color(image: QImage) -> QColor:
         return image.pixelColor(image.width() // 2, image.height() // 2)
@@ -256,14 +285,70 @@ class AdwaitaButtonTest(unittest.TestCase):
                     )
         return max(samples, default=0.0)
 
+    def test_check_indicator_size(self) -> None:
+        # libadwaita's check and radio: 14 px plus 3 px of padding each side.
+        style = self.application.style()
+        for metric in (
+            QStyle.PixelMetric.PM_IndicatorWidth,
+            QStyle.PixelMetric.PM_IndicatorHeight,
+            QStyle.PixelMetric.PM_ExclusiveIndicatorWidth,
+            QStyle.PixelMetric.PM_ExclusiveIndicatorHeight,
+        ):
+            with self.subTest(metric=metric):
+                self.assertEqual(style.pixelMetric(metric, None, QCheckBox()), 20)
+
     def test_default_button_fills_with_the_accent(self) -> None:
         """The primary action is painted as GTK paints suggested-action."""
         neutral = self.render_button(default=False)
         default = self.render_button(default=True)
         default_fill = self.center_color(default)
 
-        self.assertLess(color_distance(default_fill, HIGHLIGHT), 24)
+        self.assertLess(color_distance(default_fill, ACCENT), 24)
         self.assertGreater(color_distance(default_fill, self.center_color(neutral)), 60)
+
+    def test_checked_marks_fill_with_the_accent(self) -> None:
+        for control in (QCheckBox(), QRadioButton()):
+            with self.subTest(control=type(control).__name__):
+                control.setChecked(True)
+                control.setProperty("_kde_no_animations", True)
+                palette = QPalette(control.palette())
+                palette.setColor(QPalette.ColorRole.Accent, ACCENT)
+                palette.setColor(QPalette.ColorRole.Highlight, SELECTION)
+                control.setPalette(palette)
+                control.resize(40, 40)
+                image = control.grab().toImage()
+                pixels = [
+                    image.pixelColor(x, y)
+                    for y in range(image.height())
+                    for x in range(image.width())
+                ]
+                self.assertTrue(any(color_distance(p, ACCENT) < 24 for p in pixels))
+                self.assertFalse(any(color_distance(p, SELECTION) < 60 for p in pixels))
+
+    def test_marks_stay_readable_on_a_light_accent(self) -> None:
+        """HighlightedText suits Highlight; on a yellow accent marks and labels turn dark."""
+        default_button = QPushButton("OK")
+        default_button.setDefault(True)
+        for control in (QCheckBox(), QRadioButton(), default_button):
+            with self.subTest(control=type(control).__name__):
+                if control is not default_button:
+                    control.setChecked(True)
+                control.setProperty("_kde_no_animations", True)
+                palette = QPalette(control.palette())
+                palette.setColor(QPalette.ColorRole.Accent, QColor("#f6d32d"))
+                palette.setColor(QPalette.ColorRole.Highlight, QColor("#1c71d8"))
+                palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+                control.setPalette(palette)
+                control.resize(40, 40)
+                image = control.grab().toImage()
+                pixels = [
+                    image.pixelColor(x, y)
+                    for y in range(image.height())
+                    for x in range(image.width())
+                ]
+                self.assertTrue(
+                    any(color_distance(p, QColor("#000000")) < 60 for p in pixels)
+                )
 
     def test_button_role_keeps_neutral_look(self) -> None:
         neutral = self.render_button(default=False)
@@ -278,13 +363,18 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         self.assertGreater(self.edge_difference(default, default_focused), 12)
         self.assertLess(
-            color_distance(self.center_color(default), self.center_color(default_focused)), 4
+            color_distance(
+                self.center_color(default), self.center_color(default_focused)
+            ),
+            4,
         )
 
     def test_disabled_default_keeps_its_accent_dimmed(self) -> None:
         neutral = self.render_button(default=False, enabled=False)
         default = self.render_button(default=True, enabled=False)
-        distance = color_distance(self.center_color(neutral), self.center_color(default))
+        distance = color_distance(
+            self.center_color(neutral), self.center_color(default)
+        )
         self.assertGreater(distance, 12)
         self.assertGreater(self.edge_difference(neutral, default), 4)
 
@@ -301,7 +391,9 @@ class AdwaitaButtonTest(unittest.TestCase):
             for y in range(10, default.height() - 10)
             for x in range(12, default.width() - 12)
         ]
-        self.assertLess(min(color_distance(pixel, HIGHLIGHTED_TEXT) for pixel in interior), 40)
+        self.assertLess(
+            min(color_distance(pixel, HIGHLIGHTED_TEXT) for pixel in interior), 40
+        )
         self.assertGreater(min(color_distance(pixel, TEXT) for pixel in interior), 60)
 
     def test_neutral_button_face_follows_the_mode(self) -> None:
@@ -309,10 +401,14 @@ class AdwaitaButtonTest(unittest.TestCase):
         flat = self.render_button(default=False, flat=True)
         # Under depth a resting face is the palette's button colour, which
         # BigStyle sets lighter than the plane; otherwise a tint of the plane.
-        expected_raised = BUTTON if self.has_depth else QColor(
-            round(WINDOW.red() * 0.90 + TEXT.red() * 0.10),
-            round(WINDOW.green() * 0.90 + TEXT.green() * 0.10),
-            round(WINDOW.blue() * 0.90 + TEXT.blue() * 0.10),
+        expected_raised = (
+            BUTTON
+            if self.has_depth
+            else QColor(
+                round(WINDOW.red() * 0.90 + TEXT.red() * 0.10),
+                round(WINDOW.green() * 0.90 + TEXT.green() * 0.10),
+                round(WINDOW.blue() * 0.90 + TEXT.blue() * 0.10),
+            )
         )
 
         self.assertLess(color_distance(self.center_color(raised), expected_raised), 4)
@@ -321,11 +417,11 @@ class AdwaitaButtonTest(unittest.TestCase):
     def test_explicit_semantic_button_surface_remains_opaque(self) -> None:
         semantic = self.render_button(
             default=False,
-            button_color=HIGHLIGHT,
+            button_color=ACCENT,
             button_text_color=HIGHLIGHTED_TEXT,
         )
         fill = self.center_color(semantic)
-        self.assertLess(color_distance(fill, HIGHLIGHT), 45)
+        self.assertLess(color_distance(fill, ACCENT), 45)
         self.assertGreater(color_distance(fill, WINDOW), 100)
 
     def test_elevated_button_uses_balanced_depth_height(self) -> None:
@@ -357,7 +453,10 @@ class AdwaitaButtonTest(unittest.TestCase):
             height=38,
         )
 
-        self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
+        self.assertIn(
+            self.marker_vertical_center(image),
+            self.face_centred_text_rows("Center", image.size()),
+        )
 
     def test_elevated_tool_button_text_centred(self) -> None:
         if not self.has_depth:
@@ -365,7 +464,10 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         image = self.render_text_tool_button(height=38)
 
-        self.assertAlmostEqual(self.marker_vertical_center(image), 18.0, delta=0.5)
+        self.assertIn(
+            self.marker_vertical_center(image),
+            self.face_centred_text_rows("Center", image.size()),
+        )
 
     def test_elevated_combo_text_centred_on_face(self) -> None:
         if not self.has_depth:
@@ -373,7 +475,12 @@ class AdwaitaButtonTest(unittest.TestCase):
 
         image = self.render_combo_box()
 
-        self.assertAlmostEqual(self.marker_vertical_center(image), 12.5, delta=0.25)
+        self.assertIn(
+            self.marker_vertical_center(image),
+            self.face_centred_text_rows(
+                "Pode ver e modificar o conteúdo", image.size()
+            ),
+        )
 
     def test_elevated_combo_arrow_centred_on_face(self) -> None:
         if not self.has_depth:
@@ -411,7 +518,7 @@ class AdwaitaButtonTest(unittest.TestCase):
             for y in range(image.height() - 4, image.height())
         ]
         self.assertGreater(profile[0], 2)
-        for upper, lower in zip(profile, profile[1:]):
+        for upper, lower in itertools.pairwise(profile):
             self.assertGreaterEqual(upper + 0.5, lower)
         self.assertLess(profile[-1], 2)
 

@@ -4,18 +4,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include "config-breeze.h"
-
 #include "breezebusyindicatorengine.h"
 
 #include "breezemetrics.h"
-
-#if BREEZE_HAVE_QTQUICK
-#include <QQuickItem>
-#endif
+#include "breezequickitems.h"
 
 #include <QVariant>
 #include <QWidget>
+#include <QWindow>
 
 namespace Big
 {
@@ -41,16 +37,9 @@ bool BusyIndicatorEngine::registerWidget(QObject *object)
         // connect destruction signal
         connect(object, &QObject::destroyed, this, &BusyIndicatorEngine::unregisterWidget, Qt::UniqueConnection);
 
-#if BREEZE_HAVE_QTQUICK
-        if (QQuickItem *item = qobject_cast<QQuickItem *>(object)) {
-            connect(item, &QQuickItem::visibleChanged, this, [this, item, object]() {
-                if (!item->isVisible()) {
-                    this->setAnimated(object, false);
-                }
-                // no need for the else {} branch, as its animation will be reset anyway
-            });
+        if (isQuickItem(object)) {
+            connect(object, SIGNAL(visibleChanged()), this, SLOT(stopHiddenQuickItem()));
         }
-#endif
     }
 
     return true;
@@ -74,6 +63,32 @@ void BusyIndicatorEngine::setDuration(int value)
     // restart timer with specified time
     if (_animation) {
         _animation.data()->setDuration(value);
+    }
+}
+
+//____________________________________________________________
+void BusyIndicatorEngine::setEnabled(bool value)
+{
+    if (enabled() == value) {
+        return;
+    }
+    BaseEngine::setEnabled(value);
+    stopAnimation();
+
+    // Each bar repaints: a disabled engine leaves it still, an enabled one
+    // starts it again from that paint.
+    for (DataMap<BusyIndicatorData>::iterator iter = _data.begin(); iter != _data.end(); ++iter) {
+        iter.value().data()->setAnimated(false);
+        QObject *object = const_cast<QObject *>(static_cast<const QObject *>(iter.key()));
+        if (isQuickItem(object)) {
+            if (auto quick = quickItemFunctions()) {
+                quick->polish(object);
+            }
+            continue;
+        }
+        if (auto widget = qobject_cast<QWidget *>(object)) {
+            widget->update();
+        }
     }
 }
 
@@ -129,26 +144,57 @@ void BusyIndicatorEngine::setValue(int value)
         if (iter.value().data()->isAnimated()) {
             const void *key = iter.key();
             QObject *obj = const_cast<QObject *>(static_cast<const QObject *>(key));
-#if BREEZE_HAVE_QTQUICK
-            if (QQuickItem *item = qobject_cast<QQuickItem *>(obj)) {
+            if (isQuickItem(obj)) {
+                // As for a widget, only a paint turns the flag on again. An item
+                // nobody draws, in a minimized window or a hidden QQuickWidget,
+                // gets none and stops; without the helper nothing repaints it.
+                iter.value().data()->setAnimated(false);
+                QuickItemFunctions *quick = quickItemFunctions();
+                if (!quick) {
+                    continue;
+                }
+                quick->polish(obj);
                 animated = true;
-                item->polish();
-            } else
-#endif
-                if (QWidget *widget = qobject_cast<QWidget *>(obj)) {
+            } else if (QWidget *widget = qobject_cast<QWidget *>(obj)) {
                 // Only a paint turns the flag on again; a hidden bar gets none
                 // and would otherwise keep the animation running for good.
                 if (!widget->isVisible()) {
                     iter.value().data()->setAnimated(false);
                     continue;
                 }
-                animated = true;
                 widget->update();
+                // In a window nobody sees, such as a minimized one, the update
+                // waits for the window's next exposure, whose paint starts the
+                // bar again.
+                const QWindow *window = widget->window()->windowHandle();
+                if (window && !window->isExposed()) {
+                    iter.value().data()->setAnimated(false);
+                    continue;
+                }
+                animated = true;
             }
         }
     }
 
-    if (_animation && !animated) {
+    if (!animated) {
+        stopAnimation();
+    }
+}
+
+//__________________________________________________________
+void BusyIndicatorEngine::stopHiddenQuickItem()
+{
+    // Its animation restarts from the paint that shows it again.
+    QObject *item = sender();
+    if (item && !item->property("visible").toBool()) {
+        setAnimated(item, false);
+    }
+}
+
+//__________________________________________________________
+void BusyIndicatorEngine::stopAnimation()
+{
+    if (_animation) {
         _animation.data()->stop();
         _animation.data()->deleteLater();
         _animation.clear();
@@ -159,10 +205,8 @@ void BusyIndicatorEngine::setValue(int value)
 bool BusyIndicatorEngine::unregisterWidget(QObject *object)
 {
     const bool removed(_data.unregisterWidget(object));
-    if (_animation && _data.isEmpty()) {
-        _animation.data()->stop();
-        _animation.data()->deleteLater();
-        _animation.clear();
+    if (_data.isEmpty()) {
+        stopAnimation();
     }
 
     return removed;

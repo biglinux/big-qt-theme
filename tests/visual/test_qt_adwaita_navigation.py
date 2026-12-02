@@ -1,17 +1,19 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Regression checks for Dolphin navigation controls and completion popups."""
+"""Regression checks for Dolphin navigation controls, completion popups and the wheel."""
 
 from __future__ import annotations
 
 import os
 import unittest
 
-from PyQt6.QtCore import QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
+from PyQt6.QtCore import QT_VERSION, QPoint, QPointF, QRect, QSize, Qt
+from PyQt6.QtGui import QColor, QImage, QPainter, QPalette, QWheelEvent
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFrame,
     QLineEdit,
     QListWidget,
@@ -20,10 +22,12 @@ from PyQt6.QtWidgets import (
     QStyleOptionFrame,
     QStyleOptionToolButton,
     QStyleOptionViewItem,
+    QTabBar,
     QToolBar,
     QToolButton,
     QWidget,
 )
+from style_under_test import big_application
 
 
 class KUrlNavigator(QWidget):
@@ -85,16 +89,65 @@ def rendered_down_arrow_bounds(button: QToolButton) -> QRect:
     return dark_pixel_bounds(image)
 
 
+def scroll_wheel_down(widget: QWidget) -> None:
+    center = QPointF(widget.rect().center())
+    event = QWheelEvent(
+        center,
+        QPointF(widget.mapToGlobal(center)),
+        QPoint(),
+        QPoint(0, -120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(widget, event)
+
+
 class AdwaitaNavigationTest(unittest.TestCase):
     """Verify Adwaita navigation widgets."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.is_compact = os.environ["EXPECTED_COMPACT"] == "1"
         cls.has_depth = os.environ["EXPECTED_DEPTH"] == "1"
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
+
+    def test_wheel_leaves_choice_alone(self) -> None:
+        # libadwaita's dropdowns and tab bars ignore the wheel.
+        combo_box = QComboBox()
+        combo_box.addItems(["One", "Two", "Three"])
+        tab_bar = QTabBar()
+        for title in ("One", "Two", "Three"):
+            tab_bar.addTab(title)
+        for widget in (combo_box, tab_bar):
+            with self.subTest(widget=type(widget).__name__):
+                widget.resize(200, 40)
+                widget.show()
+                scroll_wheel_down(widget)
+                self.assertEqual(widget.currentIndex(), 0)
+                widget.close()
+
+    @unittest.skipIf(QT_VERSION < 0x060C00, "Qt asks for the icons from 6.12")
+    def test_tab_scroll_buttons_show_symbolic_icons(self) -> None:
+        shapes = {
+            QTabBar.Shape.RoundedNorth: ["go-next-symbolic", "go-previous-symbolic"],
+            QTabBar.Shape.RoundedWest: ["go-down-symbolic", "go-up-symbolic"],
+        }
+        for shape, icons in shapes.items():
+            with self.subTest(shape=shape):
+                tab_bar = QTabBar()
+                tab_bar.setShape(shape)
+                for index in range(20):
+                    tab_bar.addTab(f"Tab {index}")
+                tab_bar.resize(120, 120)
+                tab_bar.show()
+                self.assertTrue(QTest.qWaitForWindowExposed(tab_bar))
+                buttons = tab_bar.findChildren(QToolButton)
+                self.assertEqual(
+                    sorted(button.icon().name() for button in buttons), icons
+                )
+                tab_bar.close()
 
     def test_dolphin_space_menu_fits_status_bar(self) -> None:
         space_info = StatusBarSpaceInfo()

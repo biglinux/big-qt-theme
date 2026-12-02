@@ -29,22 +29,34 @@ makedepends=(
   qt5-declarative
   qt6-base
   qt6-declarative
+  # The test configuration, which build() always runs, needs both.
+  dbus
+  python
+)
+checkdepends=(
+  python-pyqt6
 )
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
 
 build() {
   cmake -B build -S $pkgbase \
+    -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
-    -DBUILD_TESTING=OFF \
+    -DBUILD_TESTING=ON \
     -DBUILD_QT5=OFF
   cmake --build build
 
   CMAKE_PREFIX_PATH=/usr/lib/cmake/plasma5 cmake -B build5 -S $pkgbase \
+    -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBUILD_TESTING=OFF \
     -DBUILD_QT6=OFF
   cmake --build build5
+}
+
+check() {
+  ctest --test-dir build --no-tests=error --output-on-failure
 }
 
 _licenses() {
@@ -65,7 +77,10 @@ package_big-qt-theme() {
     kguiaddons
     kiconthemes
     kwindowsystem
+    libgcc
+    libglvnd
     libstdc++
+    libx11
     qt6-base
     qt6-declarative
   )
@@ -79,12 +94,18 @@ package_big-qt-theme-qt5() {
     big-qt-theme
     frameworkintegration5
     glibc
+    kauth5
+    kcodecs5
     kconfig5
     kconfigwidgets5
+    kcoreaddons5
     kguiaddons5
     kiconthemes5
+    kwidgetsaddons5
     kwindowsystem5
+    libgcc
     libstdc++
+    libx11
     qt5-base
     qt5-declarative
   )

@@ -1,7 +1,6 @@
 ################# includes #################
 include_directories(
   animations
-  debug
 )
 
 include_directories(${CMAKE_SOURCE_DIR}/libbreezecommon)
@@ -21,8 +20,6 @@ set(breeze_PART_SRCS
     animations/breezedialdata.cpp
     animations/breezedialengine.cpp
     animations/breezegenericdata.cpp
-    animations/breezeheaderviewdata.cpp
-    animations/breezeheaderviewengine.cpp
     animations/breezescrollbardata.cpp
     animations/breezescrollbarengine.cpp
     animations/breezespinboxengine.cpp
@@ -31,12 +28,10 @@ set(breeze_PART_SRCS
     animations/breezestackedwidgetengine.cpp
     animations/breezetabbarengine.cpp
     animations/breezetabbardata.cpp
-    animations/breezetoolboxengine.cpp
     animations/breezetransitiondata.cpp
     animations/breezetransitionwidget.cpp
     animations/breezewidgetstateengine.cpp
     animations/breezewidgetstatedata.cpp
-    debug/breezewidgetexplorer.cpp
     breezeaddeventfilter.cpp
     breezeblurregions.cpp
     breezeframeshadow.cpp
@@ -44,6 +39,7 @@ set(breeze_PART_SRCS
     breezemdiwindowshadow.cpp
     breezemnemonics.cpp
     breezepropertynames.cpp
+    breezequickitems.cpp
     breezewindowshadows.cpp
     breezesplitterproxy.cpp
     breezestyle.cpp
@@ -81,10 +77,14 @@ if(HAVE_QTDBUS)
     )
 endif()
 
+# Only this plugin links Qt Quick: the style loads it on the first QML control
+# it draws, so widget programs never map Qt Quick. Outside styles/, Qt never
+# offers it as a style.
 if( BREEZE_HAVE_QTQUICK )
-    target_link_libraries(bigqttheme${QT_MAJOR_VERSION}
-        Qt${QT_MAJOR_VERSION}::Quick
-    )
+    add_library(bigqtthemequick${QT_MAJOR_VERSION} MODULE breezequickitemsplugin.cpp)
+    set_target_properties(bigqtthemequick${QT_MAJOR_VERSION} PROPERTIES OUTPUT_NAME big-qt-theme${QT_MAJOR_VERSION}-quick)
+    target_link_libraries(bigqtthemequick${QT_MAJOR_VERSION} Qt${QT_MAJOR_VERSION}::Quick)
+    install(TARGETS bigqtthemequick${QT_MAJOR_VERSION} DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/big-qt-theme/)
 endif()
 
 target_link_libraries(bigqttheme${QT_MAJOR_VERSION}

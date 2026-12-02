@@ -5,13 +5,8 @@
  */
 #pragma once
 
-#include "config-breeze.h"
-
 #include "breezeanimation.h"
-
-#if BREEZE_HAVE_QTQUICK
-#include <QQuickItem>
-#endif
+#include "breezequickitems.h"
 
 #include <QEvent>
 #include <QObject>
@@ -84,13 +79,11 @@ protected:
     {
         if (auto widget = qobject_cast<QWidget *>(_target)) {
             widget->update();
+        } else if (isQuickItem(_target)) {
+            if (auto quick = quickItemFunctions()) {
+                quick->polish(_target);
+            }
         }
-#if BREEZE_HAVE_QTQUICK
-        else if (auto item = qobject_cast<QQuickItem *>(_target)) {
-            // A Qt Quick item repaints its texture in polish(), not update().
-            item->polish();
-        }
-#endif
     }
 
 private:

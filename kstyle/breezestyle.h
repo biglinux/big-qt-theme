@@ -52,7 +52,6 @@ class MdiWindowShadowFactory;
 class Mnemonics;
 class WindowShadows;
 class SplitterFactory;
-class WidgetExplorer;
 class WindowDrag;
 class BlurRegions;
 class ToolsArea;
@@ -178,6 +177,9 @@ protected:
 private:
     //* follow the portal's contrast
     void setHighContrast(bool on);
+    void setPortalReducedMotion(bool on);
+    //* whether the desktop asks for animations to stop
+    bool reducedMotion() const;
     //* lay the high-contrast scheme over the application, or take it off
     void applyContrastPalette();
 
@@ -475,6 +477,7 @@ private:
     bool _configurationLoaded = false;
     //* whether the application's palette is the high-contrast one this style set
     bool _contrastPaletteSet = false;
+    bool _portalReducedMotion = false;
 
     //* the compact and depth modes the widgets were last sized for
     int _sizingModes = -1;
@@ -492,7 +495,6 @@ private:
     std::unique_ptr<MdiWindowShadowFactory> _mdiWindowShadowFactory;
     std::unique_ptr<SplitterFactory> _splitterFactory;
     std::unique_ptr<ToolsArea> _toolsArea;
-    std::unique_ptr<WidgetExplorer> _widgetExplorer;
     std::unique_ptr<BigPrivate::TabBarData> _tabBarData;
 
     //* icon hash

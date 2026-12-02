@@ -15,8 +15,6 @@
 
 #include <QWidget>
 
-#include <cmath>
-
 namespace Big
 {
 
@@ -81,12 +79,6 @@ public:
         return (_animation) ? _animation.data()->duration() : 0;
     }
 
-    //* steps
-    static void setSteps(int value)
-    {
-        _steps = value;
-    }
-
     //*@name opacity
     //@{
 
@@ -97,7 +89,6 @@ public:
 
     void setOpacity(qreal value)
     {
-        value = digitize(value);
         if (_opacity == value) {
             return;
         }
@@ -183,16 +174,6 @@ protected:
     //* fade pixmap
     void fade(const QPixmap &source, QPixmap &target, qreal opacity, const QRect &) const;
 
-    //* apply step
-    qreal digitize(const qreal &value) const
-    {
-        if (_steps > 0) {
-            return std::floor(value * _steps) / _steps;
-        } else {
-            return value;
-        }
-    }
-
 private:
     //* Flags
     Flags _flags = None;
@@ -217,8 +198,5 @@ private:
 
     //* current state opacity
     qreal _opacity = 0;
-
-    //* steps
-    static int _steps;
 };
 }

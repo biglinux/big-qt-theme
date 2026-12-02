@@ -22,6 +22,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # would need KDEInstallDirs, which we can only include in the qt{5,6} builds
 # to get the correct installation dirs for each Qt version.
 option(BUILD_TESTING "Build the testing tree." ON)
+# The tests are registered below; ECM's own would add an AppStream test for
+# metadata this project does not ship.
+set(KDE_SKIP_TEST_SETTINGS ON)
 if(BUILD_TESTING)
     enable_testing()
 endif()
@@ -73,6 +76,7 @@ function(build_Qt5)
     add_subdirectory(kstyle kstyle5)
     add_subdirectory(libbreezecommon libbreezecommon5)
 
+    # ECM before 6 caches its Qt query tool; the other Qt build must find its own.
     unset(QUERY_EXECUTABLE CACHE)
 endfunction()
 if(BUILD_QT5)
@@ -118,6 +122,11 @@ function(build_Qt6)
     set(BREEZE_HAVE_KSTYLE ${KF6FrameworkIntegration_FOUND})
     set(BREEZE_HAVE_QTQUICK ${Qt6Quick_FOUND})
 
+    # Reaches only the Qt 6 directories added below; the Qt 5 ones came first.
+    # Held at QT_MIN_VERSION: a later version would push the code to
+    # replacements the oldest supported Qt lacks.
+    add_compile_definitions(QT_DISABLE_DEPRECATED_UP_TO=0x060A00)
+
     add_subdirectory(kstyle kstyle6)
     add_subdirectory(libbreezecommon libbreezecommon6)
 
@@ -131,6 +140,7 @@ function(build_Qt6)
         add_subdirectory(kdecoration)
     endif()
 
+    # ECM before 6 caches its Qt query tool; the other Qt build must find its own.
     unset(QUERY_EXECUTABLE CACHE)
 endfunction()
 if(BUILD_QT6)

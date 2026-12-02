@@ -1,10 +1,40 @@
 {
     "KPlugin": {
         "Description": "The window frame of the Big desktop",
+        "Description[bg]": "Рамката на прозорците в работната среда Big",
+        "Description[cs]": "Rámeček oken pracovní plochy Big",
+        "Description[da]": "Vinduesrammen i Big-skrivebordet",
+        "Description[de]": "Der Fensterrahmen des Big-Desktops",
+        "Description[el]": "Το πλαίσιο παραθύρων της επιφάνειας εργασίας Big",
+        "Description[es]": "El marco de las ventanas del escritorio Big",
+        "Description[et]": "Big töölaua aknaraam",
+        "Description[fi]": "Big-työpöydän ikkunakehys",
+        "Description[fr]": "Le cadre des fenêtres du bureau Big",
+        "Description[he]": "מסגרת החלונות של שולחן העבודה Big",
+        "Description[hr]": "Okvir prozora radne površine Big",
+        "Description[hu]": "A Big asztali környezet ablakkerete",
+        "Description[is]": "Gluggarammi Big-skjáborðsins",
+        "Description[it]": "La cornice delle finestre del desktop Big",
+        "Description[ja]": "Big デスクトップのウィンドウ枠",
+        "Description[ko]": "Big 데스크톱의 창 테두리",
+        "Description[nb]": "Vindusrammen til Big-skrivebordet",
+        "Description[nl]": "Het vensterkader van het Big-bureaublad",
+        "Description[pl]": "Obramowanie okien w środowisku Big",
+        "Description[pt]": "A moldura das janelas do ambiente de trabalho Big",
+        "Description[pt_BR]": "A moldura das janelas da área de trabalho Big",
+        "Description[ro]": "Rama ferestrelor din biroul Big",
+        "Description[ru]": "Рамка окон рабочей среды Big",
+        "Description[sk]": "Rám okien pracovnej plochy Big",
+        "Description[sv]": "Fönsterramen för Big-skrivbordet",
+        "Description[tr]": "Big masaüstünün pencere çerçevesi",
+        "Description[uk]": "Рамка вікон стільниці Big",
+        "Description[zh_CN]": "Big 桌面的窗口边框",
+        "Description[zh_TW]": "Big 桌面的視窗邊框",
         "EnabledByDefault": true,
         "Name": "Big"
     },
     "org.kde.kdecoration3": {
-        "recommendedBorderSize": "None"
+        "recommendedBorderSize": "None",
+        "styles": ["shadow", "titled"]
     }
 }

@@ -10,8 +10,11 @@ execute_process(
     ERROR_QUIET
 )
 
+# Without PyQt6 the build still configures, and ctest reports the missing
+# suites as one failing test rather than passing without them.
 if(NOT PYQT6_IMPORT_RESULT EQUAL 0)
-    message(STATUS "PyQt6 is unavailable; skipping the Qt widget contract tests")
+    message(WARNING "PyQt6 is unavailable; the Qt widget contract tests cannot run")
+    add_test(NAME style-contracts-need-pyqt6 COMMAND "${CMAKE_COMMAND}" -E false)
     return()
 endif()
 
@@ -26,6 +29,15 @@ add_custom_target(style-test-plugin ALL
     DEPENDS bigqttheme6
     VERBATIM
 )
+
+# The offscreen platform has no compositor; this plugin stands in for one
+# that blurs, or does not under --no-blur, so translucent windows can be tested.
+add_library(offscreen-window-effects MODULE offscreen_window_effects.cpp)
+target_link_libraries(offscreen-window-effects PRIVATE Qt6::Gui KF6::WindowSystem)
+set_target_properties(offscreen-window-effects PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${TEST_PLUGIN_ROOT}/kf6/kwindowsystem"
+)
+add_dependencies(style-test-plugin offscreen-window-effects)
 
 function(add_style_contract_test name mode script)
     add_test(
@@ -54,12 +66,38 @@ add_style_contract_test(frames-adwaita adwaita test_qt_adwaita_frames.py)
 add_style_contract_test(frames-adwaita-compact adwaita-compact test_qt_adwaita_frames.py)
 add_style_contract_test(menu-geometry-adwaita adwaita test_qt_menu_geometry.py)
 add_style_contract_test(navigation-adwaita adwaita test_qt_adwaita_navigation.py)
+add_style_contract_test(focus-adwaita adwaita test_qt_adwaita_focus.py)
 add_style_contract_test(navigation-adwaita-compact adwaita-compact test_qt_adwaita_navigation.py)
 add_style_contract_test(navigation-adwaita-elevated adwaita-elevated test_qt_adwaita_navigation.py)
 add_style_contract_test(paint-smoke-adwaita adwaita test_qt_widget_paint_smoke.py)
 add_style_contract_test(window-opacity-adwaita adwaita test_qt_window_opacity.py)
 add_style_contract_test(window-opacity-translucent adwaita-translucent test_qt_window_opacity.py)
+add_style_contract_test(window-opacity-no-blur adwaita-translucent test_qt_window_opacity.py --no-blur)
 add_style_contract_test(paint-smoke-adwaita-elevated adwaita-elevated test_qt_widget_paint_smoke.py)
 add_style_contract_test(lifecycle-adwaita adwaita test_qt_adwaita_lifecycle.py)
 add_style_contract_test(layout-integrated adwaita test_qt_layout.py)
 add_style_contract_test(layout-floating adwaita test_qt_layout.py --layout floating)
+add_style_contract_test(session-isolation adwaita test_qt_session_isolation.py)
+add_style_contract_test(contrast-adwaita adwaita test_qt_adwaita_contrast.py)
+add_style_contract_test(contrast-high adwaita-high-contrast test_qt_adwaita_contrast.py)
+add_style_contract_test(style-keys-adwaita adwaita test_qt_style_keys.py)
+add_style_contract_test(motion-adwaita adwaita test_qt_motion.py)
+add_style_contract_test(motion-portal-theme adwaita test_qt_motion.py --platform-theme xdgdesktopportal)
+add_style_contract_test(animation-speed-adwaita adwaita test_qt_animation_speed.py)
+add_style_contract_test(animation-speed-zero adwaita test_qt_animation_speed.py --animation-duration-factor 0)
+add_style_contract_test(quick-isolation adwaita test_qt_quick_isolation.py)
+
+# The style finds its Qt Quick helper in big-qt-theme/ under a Qt plugin path.
+if(TARGET bigqtthemequick6)
+    set(TEST_QUICK_HELPER_DIR "${TEST_PLUGIN_ROOT}/big-qt-theme")
+    add_custom_target(style-test-quick-helper ALL
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${TEST_QUICK_HELPER_DIR}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:bigqtthemequick6>"
+            "${TEST_QUICK_HELPER_DIR}/$<TARGET_FILE_NAME:bigqtthemequick6>"
+        DEPENDS bigqtthemequick6
+        VERBATIM
+    )
+    add_style_contract_test(quick-controls adwaita test_qt_quick_controls.py)
+    add_style_contract_test(quick-without-helper adwaita test_qt_quick_without_helper.py)
+endif()

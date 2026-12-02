@@ -13,7 +13,6 @@
 #include "breezestyle.h"
 #include "config-breeze.h"
 
-#include <KConfigWatcher>
 #include <KSharedConfig>
 #include <KStatefulBrush>
 
@@ -65,6 +64,11 @@ struct TabState {
     bool isRightOfSelected = false;
     bool reverseLayout = false;
 };
+
+//* Text and marks on an accent fill. HighlightedText is chosen for Highlight,
+//* so on another accent it stays only where it can still be read; otherwise
+//* black or white, whichever reads better.
+QColor accentForeground(const QPalette &palette, QPalette::ColorGroup group);
 
 //* The style's colours and the painting of its controls, shared by the
 //* style and its shadow, blur and tools area parts.
@@ -370,7 +374,7 @@ public:
     //* frame radius
     qreal frameRadius(const int penWidth = PenWidth::NoPen, const qreal bias = 0) const
     {
-        return qMax(Metrics::Frame_FrameRadius - (0.5 * penWidth) + bias, 0.0);
+        return qMax(AdwaitaMetrics::frameRadius() - (0.5 * penWidth) + bias, 0.0);
     }
 
     //* frame radius with new pen width
@@ -445,8 +449,6 @@ private:
     //@}
 
     qreal _contrastBias;
-
-    friend class ToolsArea;
 };
 
 }

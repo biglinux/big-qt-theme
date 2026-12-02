@@ -8,6 +8,7 @@
 #include "breezerenderer.h"
 
 #include "breeze.h"
+#include "breeze_logging.h"
 #include "breezepropertynames.h"
 #include "breezestyleconfigdata.h"
 
@@ -49,6 +50,18 @@ static const qreal highlightBackgroundAlpha = Metrics::Blend_Value;
 
 static const auto radioCheckSunkenDarkeningFactor = 110;
 
+QColor accentForeground(const QPalette &palette, QPalette::ColorGroup group)
+{
+    const QColor text = palette.color(group, QPalette::HighlightedText);
+    const QColor fill = palette.color(group, AccentRole);
+    if (fill == palette.color(group, QPalette::Highlight) || KColorUtils::contrastRatio(text, fill) >= 3.0) {
+        return text;
+    }
+    const QColor black(Qt::black);
+    const QColor white(Qt::white);
+    return KColorUtils::contrastRatio(black, fill) >= KColorUtils::contrastRatio(white, fill) ? black : white;
+}
+
 //____________________________________________________________________
 Renderer::Renderer(KSharedConfig::Ptr config)
     : QObject()
@@ -80,6 +93,11 @@ QString Renderer::contrastSchemePath() const
     if (!AdwaitaMetrics::highContrast() || name.isEmpty()) {
         return QString();
     }
+    // A name that is not a bare file name would reach outside color-schemes.
+    if (name.contains(QLatin1Char('/')) || QFileInfo(name).fileName() != name) {
+        qCWarning(BIG_QT_THEME) << "HighContrastColorScheme is not a file name, ignored:" << name;
+        return QString();
+    }
     return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/%1.colors").arg(name));
 }
 
@@ -88,11 +106,11 @@ void Renderer::loadConfig()
 {
     // Take a copy of the configuration flags the metrics header exposes, so
     // nothing on a paint or event path has to reach the config singleton.
-    AdwaitaMetrics::refreshConfigurationCache();
+    _decorationConfig->load();
+    AdwaitaMetrics::refreshConfigurationCache(*_decorationConfig);
     ++_cacheGeneration;
 
     _config->reparseConfiguration();
-    _decorationConfig->load();
 
     const QString contrastScheme = contrastSchemePath();
     const QString colorSchemePath = contrastScheme.isEmpty() ? qApp->property("KDE_COLOR_SCHEME_PATH").toString() : contrastScheme;
@@ -123,22 +141,12 @@ void Renderer::loadConfig()
         _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
         _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
     }
-    if (_activeTitleBarColor.alpha() == 255) {
+    if (_activeTitleBarColor.alpha() == 255 && !AdwaitaMetrics::opaqueSurfaces()) {
         _activeTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityActive() / 100.0);
     }
-    if (_inactiveTitleBarColor.alpha() == 255) {
+    if (_inactiveTitleBarColor.alpha() == 255 && !AdwaitaMetrics::opaqueSurfaces()) {
         _inactiveTitleBarColor.setAlphaF(_decorationConfig->titleBarOpacityInactive() / 100.0);
     }
-
-    Metrics::Frame_FrameRadius = AdwaitaMetrics::frameRadius();
-    Metrics::CheckBox_Radius = AdwaitaMetrics::checkBoxRadius();
-}
-
-QColor transparentize(const QColor &color, qreal amount)
-{
-    auto clone = color;
-    clone.setAlphaF(amount);
-    return clone;
 }
 
 //____________________________________________________________________
@@ -542,7 +550,7 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const bool compactToolBarButton = stateProperties.compactToolBarButton;
     const bool toolBarButton = flat && stateProperties.toolBarButton;
     // A tonal button is opaque in the palette's button colour, and in the
-    // selection's when checked, a flat one too.
+    // accent when checked, a flat one too.
     const bool tonal = AdwaitaMetrics::tonalButtons() && !defaultButton && (!flat || checked || toolBarButton);
 
     if (!enabled) {
@@ -584,8 +592,8 @@ void Renderer::renderButtonFrame(QPainter *painter,
     const QColor parentSurface = activePalette.window().color();
     const QColor parentTextColor = activePalette.windowText().color();
     const bool tonalChecked = tonal && checked;
-    const QColor buttonColor = tonalChecked ? activePalette.highlight().color() : activePalette.button().color();
-    const QColor buttonTextColor = tonalChecked ? activePalette.highlightedText().color() : activePalette.buttonText().color();
+    const QColor buttonColor = tonalChecked ? activePalette.color(AccentRole) : activePalette.button().color();
+    const QColor buttonTextColor = tonalChecked ? accentForeground(activePalette, QPalette::Active) : activePalette.buttonText().color();
     const auto colorDifference = [](const QColor &left, const QColor &right) {
         return qAbs(left.red() - right.red()) + qAbs(left.green() - right.green()) + qAbs(left.blue() - right.blue());
     };
@@ -1294,14 +1302,14 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
     QRectF frameRect(rect);
     frameRect = strokedRect(frameRect);
 
-    auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
+    auto transparent = neutalHighlight ? neutralText(palette) : palette.color(AccentRole);
     transparent.setAlphaF(highlightBackgroundAlpha);
 
     QBrush penBrush;
     if (neutalHighlight) {
         penBrush = neutralText(palette);
     } else if (state == CheckOn || state == CheckPartial) {
-        penBrush = palette.highlight().color();
+        penBrush = palette.color(AccentRole);
     } else {
         auto trough = palette.color(QPalette::WindowText);
         trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
@@ -1311,8 +1319,8 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
     }
     painter->setPen(sunken && state == CheckOff ? Qt::NoPen : QPen(penBrush, 2));
 
-    const auto radius = Metrics::CheckBox_Radius;
-    QColor adwaitaAccent = palette.color(QPalette::Active, QPalette::Highlight);
+    const auto radius = AdwaitaMetrics::checkBoxRadius();
+    QColor adwaitaAccent = palette.color(QPalette::Active, AccentRole);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
@@ -1395,7 +1403,7 @@ void Renderer::renderCheckBox(QPainter *painter, const QRectF &rect, const QPale
     painter->setPen(Qt::transparent);
     painter->setBrush(Qt::transparent);
 
-    QColor adwaitaMark = palette.color(QPalette::Active, QPalette::HighlightedText);
+    QColor adwaitaMark = accentForeground(palette, QPalette::Active);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaMark.setAlphaF(0.5);
     }
@@ -1462,9 +1470,9 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
     QRectF frameRect(rect);
     frameRect.adjust(0.5, 0.5, -0.5, -0.5);
 
-    auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
+    auto transparent = neutalHighlight ? neutralText(palette) : palette.color(AccentRole);
     transparent.setAlphaF(highlightBackgroundAlpha);
-    QColor adwaitaAccent = palette.color(QPalette::Active, QPalette::Highlight);
+    QColor adwaitaAccent = palette.color(QPalette::Active, AccentRole);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
@@ -1473,7 +1481,7 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
     if (neutalHighlight) {
         penBrush = neutralText(palette);
     } else if (state == RadioOn) {
-        penBrush = palette.highlight().color();
+        penBrush = palette.color(AccentRole);
     } else {
         auto trough = palette.color(QPalette::WindowText);
         trough.setAlphaF(sunken          ? AdwaitaMetrics::TroughPressedOverlayAlpha
@@ -1531,7 +1539,7 @@ void Renderer::renderRadioButton(QPainter *painter, const QRectF &rect, const QP
     QRectF frameRect(rect);
     frameRect.adjust(1, 1, -1, -1);
 
-    QColor adwaitaMark = palette.color(QPalette::Active, QPalette::HighlightedText);
+    QColor adwaitaMark = accentForeground(palette, QPalette::Active);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaMark.setAlphaF(0.5);
     }
@@ -1567,7 +1575,7 @@ void Renderer::renderSliderGroove(QPainter *painter, const QRectF &rect, const Q
     QRectF baseRect(rect);
     baseRect.adjust(0.5, 0.5, -0.5, -0.5);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * AdwaitaMetrics::SliderGrooveThickness;
@@ -1685,7 +1693,7 @@ void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, co
     QRectF baseRect(rect);
     baseRect.adjust(0.5, 0.5, -0.5, -0.5);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * Metrics::ProgressBar_Thickness;
@@ -1693,7 +1701,9 @@ void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, co
 
     // content
     if (fg.isValid()) {
-        painter->setPen(QPen(transparentize(fg, frameIntensityBias()), PenWidth::Frame));
+        QColor outline(fg);
+        outline.setAlphaF(frameIntensityBias());
+        painter->setPen(QPen(outline, PenWidth::Frame));
         painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
         painter->drawRoundedRect(baseRect, radius, radius);
     }
@@ -1713,7 +1723,7 @@ void Renderer::renderProgressBarBusyContents(QPainter *painter,
 
     const QRectF baseRect(rect);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * Metrics::ProgressBar_Thickness;
@@ -1765,7 +1775,7 @@ void Renderer::renderScrollBarHandle(QPainter *painter, const QRectF &rect, cons
     const QRectF baseRect(rect);
 
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * std::min({baseRect.width(), baseRect.height()});
@@ -1791,7 +1801,7 @@ void Renderer::renderScrollBarGroove(QPainter *painter, const QRectF &rect, cons
 
     const QRectF baseRect(rect);
     qreal radius;
-    if (Metrics::Frame_FrameRadius < 0.4) {
+    if (AdwaitaMetrics::frameRadius() < 0.4) {
         radius = 0;
     } else {
         radius = 0.5 * std::min({baseRect.width(), baseRect.height()});

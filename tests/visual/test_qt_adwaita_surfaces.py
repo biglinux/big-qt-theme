@@ -11,9 +11,8 @@ import unittest
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette, QRegion
 from PyQt6.QtWidgets import (
-    QApplication,
-    QFrame,
     QDockWidget,
+    QFrame,
     QLineEdit,
     QListView,
     QListWidget,
@@ -31,6 +30,7 @@ from PyQt6.QtWidgets import (
     QToolButton,
     QWidget,
 )
+from style_under_test import big_application
 
 
 def color_distance(left: QColor, right: QColor) -> float:
@@ -85,11 +85,9 @@ class AdwaitaSurfaceTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.application = QApplication.instance() or QApplication([])
+        cls.application = big_application()
         cls.current_tint = int(os.environ["EXPECTED_SIDEBAR_CURRENT_TINT"])
         cls.is_compact = os.environ.get("EXPECTED_COMPACT", "0") == "1"
-        if cls.application.style().objectName().lower() != "big":
-            raise AssertionError("test requires the style plugin under validation")
 
     def test_menu_density_follows_compact_mode(self) -> None:
         style = self.application.style()
@@ -228,7 +226,9 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         side_panel = KFilePlacesView()
         side_panel.resize(160, 120)
         palette = side_panel.viewport().palette()
-        palette.setColor(side_panel.viewport().backgroundRole(), Qt.GlobalColor.transparent)
+        palette.setColor(
+            side_panel.viewport().backgroundRole(), Qt.GlobalColor.transparent
+        )
         side_panel.viewport().setPalette(palette)
         side_panel.ensurePolished()
 
@@ -244,9 +244,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         dock.show()
         self.application.processEvents()
 
-        self.assertTrue(
-            dock.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        )
+        self.assertTrue(dock.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
         self.assertTrue(dock.mask().isEmpty())
 
         dock.style().unpolish(dock)
@@ -558,14 +556,24 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         )
         center_y = option.rect.center().y()
 
-        image = rendered_item_view_image(side_panel, option, QStyle.StateFlag.State_Selected)
-        self.assertLess(color_distance(image.pixelColor(option.rect.center()), expected), 3)
+        image = rendered_item_view_image(
+            side_panel, option, QStyle.StateFlag.State_Selected
+        )
+        self.assertLess(
+            color_distance(image.pixelColor(option.rect.center()), expected), 3
+        )
         self.assertEqual(image.pixelColor(0, center_y), QColor("#1b6acb"))
-        self.assertNotEqual(image.pixelColor(image.width() - 1, center_y), QColor("#1b6acb"))
+        self.assertNotEqual(
+            image.pixelColor(image.width() - 1, center_y), QColor("#1b6acb")
+        )
 
         option.direction = Qt.LayoutDirection.RightToLeft
-        mirrored = rendered_item_view_image(side_panel, option, QStyle.StateFlag.State_Selected)
-        self.assertEqual(mirrored.pixelColor(mirrored.width() - 1, center_y), QColor("#1b6acb"))
+        mirrored = rendered_item_view_image(
+            side_panel, option, QStyle.StateFlag.State_Selected
+        )
+        self.assertEqual(
+            mirrored.pixelColor(mirrored.width() - 1, center_y), QColor("#1b6acb")
+        )
         self.assertNotEqual(mirrored.pixelColor(0, center_y), QColor("#1b6acb"))
 
 
