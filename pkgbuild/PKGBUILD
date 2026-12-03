@@ -35,6 +35,7 @@ makedepends=(
 )
 checkdepends=(
   python-pyqt6
+  qqc2-desktop-style
   weston
 )
 source=("git+$url.git#branch=main")
