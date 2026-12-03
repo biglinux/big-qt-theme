@@ -62,6 +62,16 @@ public:
         Q_EMIT window()->adjacentScreenEdgesChanged(edges);
     }
 
+    void setActive(bool active)
+    {
+        m_active = active;
+    }
+
+    void setWindowColor(const QColor &color)
+    {
+        m_palette.setColor(QPalette::Window, color);
+    }
+
     void announceIconChange()
     {
         Q_EMIT window()->iconChanged(icon());
@@ -69,7 +79,7 @@ public:
 
     bool isActive() const override
     {
-        return true;
+        return m_active;
     }
     QString caption() const override
     {
@@ -153,7 +163,7 @@ public:
     }
     QPalette palette() const override
     {
-        return QPalette();
+        return m_palette;
     }
     Qt::Edges adjacentScreenEdges() const override
     {
@@ -229,6 +239,8 @@ private:
     bool m_maximizedHorizontally = false;
     bool m_maximizedVertically = false;
     Qt::Edges m_edges;
+    QPalette m_palette;
+    bool m_active = true;
 };
 
 //* KWin's decoration settings: the title font and the button layout.
@@ -489,6 +501,28 @@ private Q_SLOTS:
 
         frame.window().setMaximized(true, false);
         QCOMPARE(frame.decoration->resizeOnlyBorderTop(), reach);
+    }
+
+    void separatorOnlyWhereWindowColorDiffers()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const int foot = int(frame.decoration->borderTop()) - 1;
+        const auto separated = [&frame, foot] {
+            const QImage image = paintedFrame(frame);
+            return image.pixelColor(100, foot) != image.pixelColor(100, foot - 2);
+        };
+
+        frame.window().setWindowColor(Qt::white);
+        QVERIFY(separated());
+
+        frame.window().setActive(false);
+        QVERIFY(!separated());
+        frame.window().setActive(true);
+
+        // The bar is (30, 30, 30): a toolbar of that color continues it.
+        frame.window().setWindowColor(QColor(30, 30, 30));
+        QVERIFY(!separated());
     }
 
     void tiledWindowSquaresEveryCorner_data()
