@@ -55,7 +55,12 @@ class SelectionTest(unittest.TestCase):
     def probe(self, desktop: str, theme_variable: str | None) -> dict:
         """Run a widget program on `desktop` and return what it reports."""
         environment = os.environ.copy()
-        for inherited in ("DISPLAY", "QT_QPA_PLATFORMTHEME", "QT_STYLE_OVERRIDE"):
+        for inherited in (
+            "DISPLAY",
+            "KDE_SESSION_VERSION",
+            "QT_QPA_PLATFORMTHEME",
+            "QT_STYLE_OVERRIDE",
+        ):
             environment.pop(inherited, None)
         environment.update(
             {
@@ -65,6 +70,9 @@ class SelectionTest(unittest.TestCase):
                 "XDG_CURRENT_DESKTOP": desktop,
             }
         )
+        if desktop == "KDE":
+            # Plasma sets it, and Qt picks its own KDE theme only when it is set.
+            environment["KDE_SESSION_VERSION"] = "6"
         if theme_variable:
             environment["QT_QPA_PLATFORMTHEME"] = theme_variable
         completed = subprocess.run(
