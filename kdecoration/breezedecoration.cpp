@@ -311,7 +311,12 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
     painter->setBrush(titleBarColor());
     painter->drawPath(barShape());
 
-    if (m_internalSettings->drawTitleBarSeparator() && !window()->isShaded()) {
+    // KWin gives the decoration the color scheme's palette, not the program's.
+    // Where the scheme paints windows in the bar's color, toolbars continue the
+    // header and a line would split it. Inactive windows get no line either, as
+    // on the style's MDI title bars.
+    if (m_internalSettings->drawTitleBarSeparator() && !window()->isShaded() && window()->isActive()
+        && titleBarColor().rgb() != window()->color(QPalette::Active, QPalette::Window).rgb()) {
         // libadwaita's header shade: faint on a light bar, deeper on a dark one.
         const bool dark = qGray(titleBarColor().rgb()) < 128;
         const qreal line = KDecoration3::pixelSize(window()->scale());
