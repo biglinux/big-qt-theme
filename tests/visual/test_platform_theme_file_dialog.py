@@ -15,7 +15,6 @@ from private_portal import (
     PORTAL_SERVICE,
     bus_round_trip,
     main_on_private_bus,
-    portal_connection,
     wait_until,
 )
 from process_maps import mapped_files
@@ -163,7 +162,12 @@ class FileDialogTest(unittest.TestCase):
 
     def start_portal(self, version: int = 4) -> FileChooser:
         """Serve the file chooser until the test ends, known to the theme."""
-        portal = portal_connection(self, PORTAL_CONNECTION)
+        # The object before the name: the theme asks the version as soon as the
+        # name appears, and a name with no chooser behind it answers no portal.
+        portal = QDBusConnection.connectToBus(
+            QDBusConnection.BusType.SessionBus, PORTAL_CONNECTION
+        )
+        self.addCleanup(QDBusConnection.disconnectFromBus, PORTAL_CONNECTION)
         desktop = QObject()
         self.addCleanup(desktop.deleteLater)
         chooser = FileChooser(desktop, version)
@@ -172,6 +176,7 @@ class FileDialogTest(unittest.TestCase):
                 PORTAL_PATH, desktop, QDBusConnection.RegisterOption.ExportAdaptors
             )
         )
+        self.assertTrue(portal.registerService(PORTAL_SERVICE))
         self.assertTrue(self.wait_for(lambda: chooser.version_asked))
         self.let_theme_hear()
         return chooser
