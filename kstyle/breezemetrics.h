@@ -60,7 +60,6 @@ static constexpr qreal MarkRingAlpha = 0.55;
 static constexpr qreal MarkRingHoverAlpha = 0.60;
 static constexpr qreal MarkRingPressedAlpha = 0.65;
 static constexpr qreal SliderSurfaceMix = 0.80;
-static constexpr qreal SliderOutlineAlpha = 0.10;
 static constexpr qreal SliderShadowAlpha = 0.20;
 static constexpr qreal DisabledOpacity = 0.50;
 static constexpr qreal StrongDisabledOpacity = 0.30;

@@ -9176,7 +9176,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
 
         // define colors
         const auto background = BigPrivate::sliderKnobColor(palette, mouseOver || sunken);
-        auto outline = _renderer->shadowColor(palette, AdwaitaMetrics::SliderOutlineAlpha);
+        const auto outline = _renderer->markRingColor(palette, false, mouseOver, false, sunken);
         const auto shadow(_renderer->shadowColor(palette, AdwaitaMetrics::SliderShadowAlpha));
 
         // render
@@ -9264,7 +9264,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
 
         // define colors
         const auto background = BigPrivate::sliderKnobColor(palette, handleActive && mouseOver);
-        const auto outline = _renderer->shadowColor(palette, AdwaitaMetrics::SliderOutlineAlpha);
+        const auto outline = _renderer->markRingColor(palette, false, handleActive && mouseOver, false, false);
         const auto shadow(_renderer->shadowColor(palette, AdwaitaMetrics::SliderShadowAlpha));
 
         // render

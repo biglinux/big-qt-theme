@@ -342,22 +342,19 @@ class AdwaitaFrameTest(unittest.TestCase):
         self.assertEqual(len(widths), 13)
         self.assertEqual(set(widths), {1}, widths)
 
-    def test_slider_handle_stays_light_under_a_light_accent(self) -> None:
-        # BigStyle's dark schemes pair a light accent with dark text on it.
+    def render_slider(
+        self, colors: dict[QPalette.ColorRole, str]
+    ) -> tuple[QImage, QRect]:
+        """A horizontal slider at its start, and its handle's rectangle."""
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.resize(200, 30)
         palette = slider.palette()
-        for role, color in (
-            (QPalette.ColorRole.Window, "#282e3a"),
-            (QPalette.ColorRole.Base, "#1e2430"),
-            (QPalette.ColorRole.Highlight, "#84afff"),
-            (QPalette.ColorRole.HighlightedText, "#09152c"),
-        ):
+        for role, color in colors.items():
             palette.setColor(role, QColor(color))
         slider.setPalette(palette)
         slider.ensurePolished()
         image = QImage(slider.size(), QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(QColor("#282e3a"))
+        image.fill(QColor(colors[QPalette.ColorRole.Window]))
         slider.render(image)
 
         option = QStyleOptionSlider()
@@ -368,11 +365,45 @@ class AdwaitaFrameTest(unittest.TestCase):
             QStyle.SubControl.SC_SliderHandle,
             slider,
         )
+        return image, handle
+
+    def test_slider_handle_stays_light_under_a_light_accent(self) -> None:
+        # BigStyle's dark schemes pair a light accent with dark text on it.
+        image, handle = self.render_slider(
+            {
+                QPalette.ColorRole.Window: "#282e3a",
+                QPalette.ColorRole.Base: "#1e2430",
+                QPalette.ColorRole.Highlight: "#84afff",
+                QPalette.ColorRole.HighlightedText: "#09152c",
+            }
+        )
         knob = image.pixelColor(handle.center())
 
         self.assertGreaterEqual(
             contrast_ratio(knob, QColor("#282e3a")), 3.0, knob.name()
         )
+
+    def test_slider_handle_edge_meets_non_text_contrast(self) -> None:
+        # WCAG 1.4.11: a white knob on a near-white window shows only by its edge.
+        window = QColor("#f4f7fc")
+        image, handle = self.render_slider(
+            {
+                QPalette.ColorRole.Window: window.name(),
+                QPalette.ColorRole.Base: "#ffffff",
+                QPalette.ColorRole.WindowText: "#202733",
+                QPalette.ColorRole.Text: "#202733",
+            }
+        )
+        row = handle.center().y()
+        edge = max(
+            (
+                image.pixelColor(x, row)
+                for x in range(handle.left(), handle.right() + 1)
+            ),
+            key=lambda pixel: contrast_ratio(pixel, window),
+        )
+
+        self.assertGreaterEqual(contrast_ratio(edge, window), 3.0, edge.name())
 
 
 if __name__ == "__main__":
