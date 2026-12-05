@@ -342,6 +342,38 @@ class AdwaitaFrameTest(unittest.TestCase):
         self.assertEqual(len(widths), 13)
         self.assertEqual(set(widths), {1}, widths)
 
+    def test_slider_handle_stays_light_under_a_light_accent(self) -> None:
+        # BigStyle's dark schemes pair a light accent with dark text on it.
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.resize(200, 30)
+        palette = slider.palette()
+        for role, color in (
+            (QPalette.ColorRole.Window, "#282e3a"),
+            (QPalette.ColorRole.Base, "#1e2430"),
+            (QPalette.ColorRole.Highlight, "#84afff"),
+            (QPalette.ColorRole.HighlightedText, "#09152c"),
+        ):
+            palette.setColor(role, QColor(color))
+        slider.setPalette(palette)
+        slider.ensurePolished()
+        image = QImage(slider.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#282e3a"))
+        slider.render(image)
+
+        option = QStyleOptionSlider()
+        slider.initStyleOption(option)
+        handle = slider.style().subControlRect(
+            QStyle.ComplexControl.CC_Slider,
+            option,
+            QStyle.SubControl.SC_SliderHandle,
+            slider,
+        )
+        knob = image.pixelColor(handle.center())
+
+        self.assertGreaterEqual(
+            contrast_ratio(knob, QColor("#282e3a")), 3.0, knob.name()
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

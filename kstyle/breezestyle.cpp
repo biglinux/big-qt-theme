@@ -939,6 +939,13 @@ ToolButtonMenuArrowStyle toolButtonMenuArrowStyle(const QStyleOption *option)
     return ToolButtonMenuArrowStyle::None;
 }
 
+// Adwaita's knob is white in both schemes. HighlightedText is not: BigStyle's
+// dark schemes write dark text on their light accent.
+QColor sliderKnobColor(const QPalette &palette, bool active)
+{
+    const QColor white(Qt::white);
+    return active ? white : KColorUtils::mix(palette.color(QPalette::Base), white, Big::AdwaitaMetrics::SliderSurfaceMix);
+}
 }
 
 namespace Big
@@ -9165,9 +9172,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         // handle state
 
         // define colors
-        const auto background =
-            (mouseOver || sunken ? palette.color(QPalette::HighlightedText)
-                                 : KColorUtils::mix(palette.color(QPalette::Base), palette.color(QPalette::HighlightedText), AdwaitaMetrics::SliderSurfaceMix));
+        const auto background = BigPrivate::sliderKnobColor(palette, mouseOver || sunken);
         auto outline = _renderer->shadowColor(palette, AdwaitaMetrics::SliderOutlineAlpha);
         const auto shadow(_renderer->shadowColor(palette, AdwaitaMetrics::SliderShadowAlpha));
 
@@ -9255,10 +9260,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
         _animations->dialEngine().setHandleRect(widget, handleRect);
 
         // define colors
-        const auto background =
-            (handleActive && mouseOver
-                 ? palette.color(QPalette::HighlightedText)
-                 : KColorUtils::mix(palette.color(QPalette::Base), palette.color(QPalette::HighlightedText), AdwaitaMetrics::SliderSurfaceMix));
+        const auto background = BigPrivate::sliderKnobColor(palette, handleActive && mouseOver);
         const auto outline = _renderer->shadowColor(palette, AdwaitaMetrics::SliderOutlineAlpha);
         const auto shadow(_renderer->shadowColor(palette, AdwaitaMetrics::SliderShadowAlpha));
 
