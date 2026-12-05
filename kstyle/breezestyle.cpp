@@ -2086,6 +2086,12 @@ QRect Style::subElementRect(SubElement element, const QStyleOption *option, cons
         if (const auto card = BigPrivate::layoutCard(widget)) {
             return option->rect.marginsRemoved(card->margins);
         }
+        // libadwaita's sidebar rows sit in from the pane's edges; the pane's
+        // fill, painted on the frame, shows in the gutter.
+        if (qobject_cast<const QAbstractScrollArea *>(widget) && widget->property(PropertyNames::sidePanelView).toBool() && widget->styleSheet().isEmpty()) {
+            const int gutter = AdwaitaMetrics::NavigationSidebarGutter;
+            return option->rect.adjusted(gutter, 0, -gutter, 0);
+        }
         return ParentStyleClass::subElementRect(element, option, widget);
     case SE_HeaderArrow:
         return headerArrowRect(option, widget);

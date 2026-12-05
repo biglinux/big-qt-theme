@@ -364,6 +364,19 @@ class StyleKeysTest(unittest.TestCase):
                 sidebar.close()
                 self.assertEqual(fill.rgb(), header.rgb(), fill.name())
 
+    def test_sidebar_keeps_a_gutter_around_its_rows(self) -> None:
+        # libadwaita's sidebar rows sit 6 px in from the pane's edges.
+        sidebar = QListWidget()
+        sidebar.setProperty("_kde_side_panel_view", True)
+        sidebar.addItem("Home")
+        sidebar.resize(160, 120)
+        sidebar.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(sidebar))
+        viewport = sidebar.viewport().geometry()
+        sidebar.close()
+        self.assertEqual(viewport.left(), 6)
+        self.assertEqual(sidebar.width() - 1 - viewport.right(), 6)
+
     def test_high_contrast_surfaces_opaque(self) -> None:
         # Every opacity key, and the sidebar's alpha, at 60 %: alpha 153.
         translucent = self.stock_settings.replace("=100\n", "=60\n").replace(

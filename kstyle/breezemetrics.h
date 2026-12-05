@@ -156,6 +156,7 @@ static constexpr int TabCloseButtonExtent = 24;
 static constexpr int TabIconOpticalOffset = 1;
 static constexpr int ItemViewHeight = 30;
 static constexpr int NavigationSidebarItemHeight = 32;
+static constexpr int NavigationSidebarGutter = 6;
 static constexpr int CompactNavigationSidebarItemHeight = 28;
 static constexpr int SliderGrooveThickness = 4;
 static constexpr int SelectionHorizontalInset = 4;
