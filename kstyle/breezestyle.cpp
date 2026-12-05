@@ -1869,7 +1869,10 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
     case PM_ToolBarItemMargin:
         return AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactToolBarMargin : Metrics::ToolBar_ItemMargin;
     case PM_ToolBarItemSpacing:
-        return AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactToolBarSpacing : AdwaitaMetrics::ToolBarSpacing;
+        if (AdwaitaMetrics::isAdwaitaCompactMode()) {
+            return AdwaitaMetrics::CompactToolBarSpacing;
+        }
+        return AdwaitaMetrics::raisedRoom() ? AdwaitaMetrics::RaisedToolBarSpacing : AdwaitaMetrics::ToolBarSpacing;
 
     // tabbars
     case PM_TabBarTabShiftVertical:

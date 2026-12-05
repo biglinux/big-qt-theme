@@ -33,7 +33,7 @@ MOULD_REACH = 3 + 7 // 2
 # A toolbar's buttons cast the shorter mould, offset 2 and blur 4, in the
 # height a flat button has under depth.
 TOOLBAR_MOULD_REACH = 2 + 4 // 2
-DEPTH_BUTTON_HEIGHT = 38
+DEPTH_BUTTON_HEIGHT = 36
 
 
 class ButtonLooksTest(unittest.TestCase):

@@ -83,7 +83,7 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | `ScrollBarTopBottomMargins` | 0-20 px | `4` | Space at both ends of the groove |
 | `ScrollBarSliderThicknessMouseOver` | 1-50 px | `8` | Handle width under the pointer |
 | `ScrollBarSliderThicknessMouseNotOverPercent` | 1-100 % | `38` | Handle width at rest, as a share of the width above |
-| `ScrollBarSliderPadding` | 0-20 px | `5` | Space beside the handle |
+| `ScrollBarSliderPadding` | 0-20 px | `3` | Space beside the handle |
 | `ScrollBarMinSliderHeight` | 5-80 px | `36` | Shortest handle |
 | `MnemonicsMode` | `MN_NEVER`, `MN_AUTO`, `MN_ALWAYS` | `MN_AUTO` | Underlined accelerator letters: never, while Alt is held, always |
 | `ToolBarDrawItemSeparator` | bool | `true` | Separators between tool bar items |

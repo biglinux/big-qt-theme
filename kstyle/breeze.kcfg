@@ -317,7 +317,7 @@
     </entry>
     
     <entry name="ScrollBarSliderPadding" type = "Int">
-       <default>5</default>
+       <default>3</default>
        <min>0</min>
        <max>20</max>
     </entry>

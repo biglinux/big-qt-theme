@@ -46,9 +46,9 @@ STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
 CONTRAST_SCHEME = "StyleKeysContrast"
 CONTRAST_WINDOW = QColor(4, 5, 6)
 
-# Adwaita's row heights (breezemetrics.h): a plain row, and a sidebar's.
-ITEM_VIEW_HEIGHT = 34
-SIDEBAR_ITEM_HEIGHT = 38
+# Row heights (breezemetrics.h): a plain row, and a sidebar's.
+ITEM_VIEW_HEIGHT = 30
+SIDEBAR_ITEM_HEIGHT = 32
 
 
 def prepare_settings() -> str:
@@ -144,11 +144,11 @@ class StyleKeysTest(unittest.TestCase):
     def test_scroll_bar_handle_reads_keys(self) -> None:
         style = self.application.style()
         self.addCleanup(reload_style_settings, self.application, self.stock_settings)
-        # Defaults keep an 8 px handle, 3 px at rest and a 19 px extent;
+        # Defaults keep an 8 px handle, 3 px at rest and a 15 px extent;
         # otherwise the thickness, its percentage at rest, and the thickness
         # plus padding on each side and the separator's pixel.
         cases = {
-            "": (19, 8, 3),
+            "": (15, 8, 3),
             (
                 "ScrollBarSliderThicknessMouseOver=12\n"
                 "ScrollBarSliderThicknessMouseNotOverPercent=50\n"

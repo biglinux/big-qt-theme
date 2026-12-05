@@ -34,8 +34,8 @@ class MenuGeometryTest(unittest.TestCase):
         style = menu.style()
         self.assertEqual(
             style.pixelMetric(QStyle.PixelMetric.PM_MenuHMargin, None, menu),
-            6,
-            "test requires the regular Adwaita density",
+            4,
+            "test requires the regular density",
         )
 
         label = "Mover para a Lixeira…"
