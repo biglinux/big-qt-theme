@@ -7598,7 +7598,8 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             QString accelerator(text.mid(tabPosition + 1));
             text = text.left(tabPosition);
             auto acceleratorPalette = palette;
-            const QColor acceleratorColor = _renderer->alphaColor(palette.color(QPalette::WindowText), dimmedOpacity());
+            // Dimmed beside the label, but text all the same: 4.5:1 on the menu's plane.
+            const QColor acceleratorColor = BigPrivate::readableDimmedText(palette.color(QPalette::WindowText), palette.color(QPalette::Button));
             for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
                 acceleratorPalette.setColor(group, role, acceleratorColor);
             }
