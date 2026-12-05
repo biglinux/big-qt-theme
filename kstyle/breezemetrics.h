@@ -54,6 +54,11 @@ static constexpr qreal DocumentTabAnimationDurationRatio = 0.75;
 static constexpr qreal TroughOverlayAlpha = 0.15;
 static constexpr qreal TroughHoverOverlayAlpha = 0.20;
 static constexpr qreal TroughPressedOverlayAlpha = 0.25;
+// The edge is all that shows an unchecked box or radio, so it takes WCAG's
+// 3:1 for controls in light and dark schemes; Adwaita's trough tone gives 1.3:1.
+static constexpr qreal MarkRingAlpha = 0.55;
+static constexpr qreal MarkRingHoverAlpha = 0.60;
+static constexpr qreal MarkRingPressedAlpha = 0.65;
 static constexpr qreal SliderSurfaceMix = 0.80;
 static constexpr qreal SliderOutlineAlpha = 0.10;
 static constexpr qreal SliderShadowAlpha = 0.20;

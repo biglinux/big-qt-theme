@@ -1300,15 +1300,15 @@ QColor Renderer::markRingColor(const QPalette &palette, bool on, bool mouseOver,
     if (on) {
         return palette.color(AccentRole);
     }
-    qreal alpha = AdwaitaMetrics::TroughOverlayAlpha;
+    qreal alpha = AdwaitaMetrics::MarkRingAlpha;
     if (sunken) {
-        alpha = AdwaitaMetrics::TroughPressedOverlayAlpha;
+        alpha = AdwaitaMetrics::MarkRingPressedAlpha;
     } else if (mouseOver) {
-        alpha = AdwaitaMetrics::TroughHoverOverlayAlpha;
+        alpha = AdwaitaMetrics::MarkRingHoverAlpha;
     }
-    auto trough = palette.color(QPalette::WindowText);
-    trough.setAlphaF(AdwaitaMetrics::edgeAlpha(alpha));
-    return trough;
+    auto ring = palette.color(QPalette::WindowText);
+    ring.setAlphaF(AdwaitaMetrics::edgeAlpha(alpha));
+    return ring;
 }
 
 //______________________________________________________________________________
