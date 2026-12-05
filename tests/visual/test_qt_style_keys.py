@@ -337,6 +337,33 @@ class StyleKeysTest(unittest.TestCase):
             )
         )
 
+    def test_sidebar_takes_the_tools_area_tone_without_a_set_color(self) -> None:
+        # The sidebar and the toolbars above it frame the view in one tone, as
+        # libadwaita's sidebar and header bar do. Dolphin's places view is
+        # styled apart, its Window shifted for its section titles.
+        class KFilePlacesView(QListView):
+            pass
+
+        unset = self.stock_settings.replace("SidebarBackground=200,210,230\n", "")
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        reload_style_settings(self.application, unset)
+        # prepare_settings() gives the scheme's header this color.
+        header = QColor(200, 210, 230)
+        for kind in (QListWidget, KFilePlacesView):
+            with self.subTest(view=kind.__name__):
+                sidebar = kind()
+                sidebar.setProperty("_kde_side_panel_view", True)
+                palette = sidebar.palette()
+                palette.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
+                sidebar.setPalette(palette)
+                sidebar.resize(160, 120)
+                sidebar.show()
+                sidebar.activateWindow()
+                self.assertTrue(QTest.qWaitForWindowActive(sidebar))
+                fill = sidebar.grab().toImage().pixelColor(80, 100)
+                sidebar.close()
+                self.assertEqual(fill.rgb(), header.rgb(), fill.name())
+
     def test_high_contrast_surfaces_opaque(self) -> None:
         # Every opacity key, and the sidebar's alpha, at 60 %: alpha 153.
         translucent = self.stock_settings.replace("=100\n", "=60\n").replace(

@@ -57,7 +57,7 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | `DepthSweepLit` | 0-100 % | `21` | Light at the top of a tool bar |
 | `DepthSweepShade` | 0-100 % | `3` | Shade where a tool bar's light ends |
 | `DepthFoldAlpha` | 0-100 % | `29` | Edge between a tool bar and the content |
-| `SidebarBackground` | colour | `0,0,0,0` | Fill of a navigation sidebar; its alpha is the sidebar's opacity, transparent keeps the window's |
+| `SidebarBackground` | colour | `0,0,0,0` | Fill of a navigation sidebar; its alpha is the sidebar's opacity, transparent takes the tools area's, so sidebar and toolbars frame the view in one tone |
 | `SidebarCurrentTint` | 0-100 % | `0` | Accent tint of the sidebar's current row, which then gets an accent bar and bold text |
 | `Layout` | `integrated`, `floating`, `layers` | `integrated` | Content as part of the window, as floating cards, or as stacked layers |
 | `LayoutPlane` | colour | `207,211,218` | What lies around the cards: the window, its bars and the gaps |

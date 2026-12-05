@@ -165,7 +165,7 @@
     </entry>
 
     <entry name="SidebarBackground" type="Color">
-      <label>Fill of a navigation sidebar, its alpha the sidebar's opacity; a transparent colour keeps the window's</label>
+      <label>Fill of a navigation sidebar, its alpha the sidebar's opacity; a transparent colour takes the tools area's</label>
       <default>0,0,0,0</default>
     </entry>
 
