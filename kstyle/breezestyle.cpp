@@ -103,6 +103,8 @@ constexpr auto CalendarForegroundRoleProperty = "_bigCalendarNavigationForegroun
 constexpr auto CalendarFramePaletteProperty = "_bigAdwaitaCalendarFramePalette";
 constexpr auto CalendarFrameBackgroundRoleProperty = "_bigAdwaitaCalendarFrameBackgroundRole";
 constexpr auto CalendarFrameAutoFillProperty = "_bigAdwaitaCalendarFrameAutoFill";
+constexpr auto StatusBarAutoFillProperty = "_bigAdwaitaStatusBarAutoFill";
+constexpr auto StatusBarBackgroundRoleProperty = "_bigAdwaitaStatusBarBackgroundRole";
 constexpr auto CalendarFrameMarginsProperty = "_bigAdwaitaCalendarFrameMargins";
 constexpr auto CalendarFrameSpacingProperty = "_bigAdwaitaCalendarFrameSpacing";
 constexpr auto ItemViewHoveredIndexProperty = "_bigAdwaitaHoveredIndex";
@@ -1155,6 +1157,17 @@ void Style::polish(QWidget *widget)
 
     BigPrivate::updateTextSelectionPalette(widget, widget->hasFocus());
 
+    if (widget->inherits("DolphinStatusBar")) {
+        // The status bar sits at the foot of the file view: it continues the
+        // view's plane instead of drawing a chrome band under it.
+        if (!widget->property(StatusBarAutoFillProperty).isValid()) {
+            widget->setProperty(StatusBarAutoFillProperty, widget->autoFillBackground());
+            widget->setProperty(StatusBarBackgroundRoleProperty, int(widget->backgroundRole()));
+        }
+        widget->setAutoFillBackground(true);
+        widget->setBackgroundRole(QPalette::Base);
+    }
+
     if (qobject_cast<QCalendarWidget *>(widget) && widget->styleSheet().isEmpty() && widget->layout()) {
         if (!widget->property(CalendarFramePaletteProperty).isValid()) {
             widget->setProperty(CalendarFramePaletteProperty, widget->palette());
@@ -1537,6 +1550,14 @@ void Style::unpolish(QWidget *widget)
             scrollArea->setFrameShape(static_cast<QFrame::Shape>(sidePanelFrameShape.toInt()));
         }
         widget->setProperty(SidePanelFrameShapeProperty, QVariant());
+    }
+
+    const QVariant statusBarAutoFill = widget->property(StatusBarAutoFillProperty);
+    if (statusBarAutoFill.isValid()) {
+        widget->setAutoFillBackground(statusBarAutoFill.toBool());
+        widget->setBackgroundRole(static_cast<QPalette::ColorRole>(widget->property(StatusBarBackgroundRoleProperty).toInt()));
+        widget->setProperty(StatusBarAutoFillProperty, QVariant());
+        widget->setProperty(StatusBarBackgroundRoleProperty, QVariant());
     }
 
     if (widget->property(ItemListPaletteProperty).toBool()) {

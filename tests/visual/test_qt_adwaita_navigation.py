@@ -337,6 +337,17 @@ class AdwaitaNavigationTest(unittest.TestCase):
         image = window.grab().toImage()
         self.assertEqual(image.pixelColor(100, 26), backdrop)
 
+    def test_dolphin_status_bar_continues_the_view(self) -> None:
+        # Dolphin's status bar sits at the foot of the file view: it takes the
+        # view's plane, as libadwaita keeps a content column in one tone.
+        class DolphinStatusBar(QWidget):
+            pass
+
+        status = DolphinStatusBar()
+        status.ensurePolished()
+        self.assertTrue(status.autoFillBackground())
+        self.assertEqual(status.backgroundRole(), QPalette.ColorRole.Base)
+
     def test_completion_popup_selection_is_neutral(self) -> None:
         completion = KCompletionBox()
         self.assertTrue(completion.inherits("KCompletionBox"))
