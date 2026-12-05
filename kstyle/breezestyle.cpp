@@ -45,6 +45,7 @@
 #include <QGraphicsItem>
 #include <QGraphicsOpacityEffect>
 #include <QGraphicsProxyWidget>
+#include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QGroupBox>
 #include <QHoverEvent>
@@ -106,6 +107,7 @@ constexpr auto CalendarFrameMarginsProperty = "_bigAdwaitaCalendarFrameMargins";
 constexpr auto CalendarFrameSpacingProperty = "_bigAdwaitaCalendarFrameSpacing";
 constexpr auto ItemViewHoveredIndexProperty = "_bigAdwaitaHoveredIndex";
 constexpr auto SidePanelPaletteProperty = "_bigAdwaitaSidePanelPalette";
+constexpr auto ItemListPaletteProperty = "_bigItemListPalette";
 constexpr auto SidePanelFrameShapeProperty = "_bigAdwaitaSidePanelFrameShape";
 constexpr auto SidePanelViewOwnedProperty = "_bigAdwaitaSidePanelViewOwned";
 constexpr auto SidePanelViewValueProperty = "_bigAdwaitaSidePanelViewValue";
@@ -143,6 +145,26 @@ void setStylePalette(QWidget *widget, const QPalette &palette)
     ++stylePaletteChanges;
     widget->setPalette(palette);
     --stylePaletteChanges;
+}
+
+//* Dolphin labels a selected item in the selection text colour, white in most
+//* schemes, which does not read on the light accent tint the style selects
+//* with; its view takes the view's own text there. Dolphin reads the palette
+//* from the viewport, a QGraphicsView, once, and from its scene afterwards.
+void updateItemListPalette(QWidget *viewport)
+{
+    QPalette palette = viewport->palette();
+    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
+        palette.setColor(group, QPalette::HighlightedText, palette.color(group, QPalette::Text));
+    }
+    setStylePalette(viewport, palette);
+    if (const auto graphicsView = qobject_cast<QGraphicsView *>(viewport); graphicsView && graphicsView->scene()) {
+        QPalette scenePalette = graphicsView->scene()->palette();
+        for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive}) {
+            scenePalette.setColor(group, QPalette::HighlightedText, palette.color(group, QPalette::Text));
+        }
+        graphicsView->scene()->setPalette(scenePalette);
+    }
 }
 
 class PainterStateSaver
@@ -1356,9 +1378,15 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         scrollArea->setAttribute(Qt::WA_Hover);
     }
 
-    if (scrollArea->viewport() && scrollArea->inherits("KItemListContainer") && scrollArea->frameShape() == QFrame::NoFrame) {
-        scrollArea->viewport()->setBackgroundRole(QPalette::Base);
-        scrollArea->viewport()->setForegroundRole(QPalette::Text);
+    if (scrollArea->viewport() && scrollArea->inherits("KItemListContainer")) {
+        if (scrollArea->frameShape() == QFrame::NoFrame) {
+            scrollArea->viewport()->setBackgroundRole(QPalette::Base);
+            scrollArea->viewport()->setForegroundRole(QPalette::Text);
+        }
+        // Dolphin reads its items' palette from the viewport, a QGraphicsView.
+        scrollArea->viewport()->setProperty(ItemListPaletteProperty, true);
+        scrollArea->viewport()->installEventFilter(this);
+        BigPrivate::updateItemListPalette(scrollArea->viewport());
     }
 
     if (BigPrivate::isTranslucentContentView(scrollArea)) {
@@ -1505,6 +1533,12 @@ void Style::unpolish(QWidget *widget)
             scrollArea->setFrameShape(static_cast<QFrame::Shape>(sidePanelFrameShape.toInt()));
         }
         widget->setProperty(SidePanelFrameShapeProperty, QVariant());
+    }
+
+    if (widget->property(ItemListPaletteProperty).toBool()) {
+        // Dolphin sets no palette of its own on the view: it inherits again.
+        BigPrivate::setStylePalette(widget, QPalette());
+        widget->setProperty(ItemListPaletteProperty, QVariant());
     }
 
     const QVariant sidePanelPalette = widget->property(SidePanelPaletteProperty);
@@ -2934,6 +2968,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                 if (auto spinBox = qobject_cast<QAbstractSpinBox *>(widget->parentWidget())) {
                     updateSpinBoxEditorPalette(spinBox);
                 }
+            }
+            if (widget->property(ItemListPaletteProperty).toBool()) {
+                BigPrivate::updateItemListPalette(widget);
             }
             if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget); scrollArea && scrollArea->property(SidePanelPaletteProperty).isValid()) {
                 scrollArea->setProperty(SidePanelPaletteProperty, QVariant());

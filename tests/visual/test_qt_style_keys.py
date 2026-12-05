@@ -22,9 +22,13 @@ from PyQt6.QtDBus import QDBusConnection, QDBusMessage
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
+    QAbstractScrollArea,
     QApplication,
     QDialog,
     QDockWidget,
+    QFrame,
+    QGraphicsScene,
+    QGraphicsView,
     QHBoxLayout,
     QLabel,
     QListView,
@@ -376,6 +380,37 @@ class StyleKeysTest(unittest.TestCase):
         sidebar.close()
         self.assertEqual(viewport.left(), 6)
         self.assertEqual(sidebar.width() - 1 - viewport.right(), 6)
+
+    def test_dolphin_labels_selection_in_its_text_color(self) -> None:
+        # Dolphin labels a selected item in the selection text color; on the
+        # light tint the style selects with, white would not read. It reads
+        # the palette from its viewport, a QGraphicsView, then from its scene.
+        class KItemListContainer(QAbstractScrollArea):
+            pass
+
+        container = KItemListContainer()
+        scene = QGraphicsScene(container)
+        container.setViewport(QGraphicsView(scene))
+        container.setFrameShape(QFrame.Shape.NoFrame)
+        container.ensurePolished()
+        role = QPalette.ColorRole
+
+        def labels() -> tuple[str, str]:
+            return (
+                container.viewport().palette().color(role.HighlightedText).name(),
+                scene.palette().color(role.HighlightedText).name(),
+            )
+
+        text = container.viewport().palette().color(role.Text).name()
+        self.assertEqual(labels(), (text, text))
+
+        stock = QPalette(self.application.palette())
+        self.addCleanup(self.application.setPalette, stock)
+        changed = QPalette(stock)
+        changed.setColor(role.Text, QColor("#123456"))
+        self.application.setPalette(changed)
+        QTest.qWait(10)
+        self.assertEqual(labels(), ("#123456", "#123456"))
 
     def test_high_contrast_surfaces_opaque(self) -> None:
         # Every opacity key, and the sidebar's alpha, at 60 %: alpha 153.
