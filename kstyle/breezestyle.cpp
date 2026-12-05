@@ -778,15 +778,6 @@ void restoreLayoutCardView(QAbstractScrollArea *scrollArea)
     }
 }
 
-bool isFlatUrlNavigatorSurface(const QWidget *widget)
-{
-    if (!widget || !widget->inherits("KUrlNavigator")) {
-        return false;
-    }
-    const auto editor = widget->findChild<QLineEdit *>();
-    return !editor || !editor->isVisibleTo(widget);
-}
-
 bool usesTextSelectionPalette(const QWidget *widget)
 {
     if (qobject_cast<const QTextEdit *>(widget)) {
@@ -2339,9 +2330,9 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
     case PE_PanelLineEdit: {
         const auto frameOption = qstyleoption_cast<const QStyleOptionFrame *>(option);
         const bool isQuickControl = isQtQuickControl(option);
-        // Composite controls such as KUrlNavigator own the shared entry surface.
-        // Their frameless editor must not paint a second background or focus ring.
-        if (!isQuickControl && widget && (BigPrivate::isFlatUrlNavigatorSurface(widget) || (frameOption && frameOption->lineWidth == 0))) {
+        // A frameless editor inside a composite control, such as KUrlNavigator's,
+        // must not paint a second background or focus ring over the control's.
+        if (!isQuickControl && widget && frameOption && frameOption->lineWidth == 0) {
             return;
         }
         fcn = &Style::drawFrameLineEditPrimitive;
@@ -2926,6 +2917,22 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             auto widget = static_cast<QWidget *>(object);
             widget->setProperty(property, visualFocus);
             widget->update();
+        }
+    }
+
+    // Dolphin turns KUrlNavigator's own background off in its toolbar; as GTK's
+    // path bar, the location sits in one field, laid under the path's buttons.
+    // The editor, when shown, draws its own.
+    if (event->type() == QEvent::Paint && object->inherits("KUrlNavigator")) {
+        auto navigator = static_cast<QWidget *>(object);
+        const auto editor = navigator->findChild<QLineEdit *>();
+        if (!editor || !editor->isVisibleTo(navigator)) {
+            QPainter painter(navigator);
+            QStyleOptionFrame option;
+            option.initFrom(navigator);
+            option.lineWidth = 1;
+            option.state &= ~State_HasFocus;
+            drawFrameLineEditPrimitive(&option, &painter, navigator);
         }
     }
 
@@ -5603,10 +5610,6 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     // copy palette and rect
     const auto &palette(option->palette);
     const auto &rect(option->rect);
-
-    if (BigPrivate::isFlatUrlNavigatorSurface(widget)) {
-        return true;
-    }
 
     // make sure there is enough room to render frame
     // copy state
