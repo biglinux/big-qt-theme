@@ -2504,11 +2504,16 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
             const bool enabled = option->state.testFlag(State_Enabled);
             const bool active = enabled && option->state.testFlag(State_Sunken);
             const bool hovered = enabled && option->state.testFlag(State_MouseOver);
-            qreal opacity = active ? 1.0 : hovered ? (1.0 + dimmedOpacity()) / 2 : dimmedOpacity();
-            if (!enabled) {
-                opacity *= AdwaitaMetrics::DisabledOpacity;
+            // Dimmed until hovered or pressed, but text: 4.5:1 on the window, which is
+            // the darker plane under light text and the lighter under dark text.
+            const QColor text = option->palette.color(QPalette::WindowText);
+            QColor headerText = active ? text : BigPrivate::readableDimmedText(text, option->palette.color(QPalette::Window));
+            if (hovered && !active) {
+                headerText = KColorUtils::mix(headerText, text, 0.5);
             }
-            const auto headerText = _renderer->alphaColor(option->palette.color(QPalette::WindowText), opacity);
+            if (!enabled) {
+                headerText = _renderer->alphaColor(headerText, AdwaitaMetrics::DisabledOpacity);
+            }
             for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
                 adjustedOption.palette.setColor(group, QPalette::ButtonText, headerText);
                 adjustedOption.palette.setColor(group, QPalette::WindowText, headerText);
@@ -3680,7 +3685,8 @@ bool Style::eventFilterCommandLinkButton(QCommandLinkButton *button, QEvent *eve
             if (isAdwaitaFlat) {
                 const QFont descriptionFont = BigPrivate::scaledFont(button->font(), AdwaitaMetrics::SubtitleFontScale);
                 painter.setFont(descriptionFont);
-                descriptionPalette.setColor(QPalette::ButtonText, _renderer->alphaColor(paintPalette.color(QPalette::ButtonText), dimmedOpacity()));
+                descriptionPalette.setColor(QPalette::ButtonText,
+                                            BigPrivate::readableDimmedText(paintPalette.color(QPalette::ButtonText), paintPalette.color(QPalette::Button)));
             }
             drawItemText(&painter,
                          textRect,
@@ -7405,9 +7411,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             const auto &labelColor = palette.color(QPalette::Current, QPalette::WindowText);
             painter->setFont(font);
             painter->setBrush(Qt::NoBrush);
-            // 0.7 is from Kirigami ListSectionHeader.
-            // Not using painter->setOpacity() because it disables text antialiasing.
-            painter->setPen(_renderer->alphaColor(labelColor, dimmedOpacity()));
+            painter->setPen(BigPrivate::readableDimmedText(labelColor, palette.color(QPalette::Button)));
             painter->drawText(textRect, flags, menuItemOption->text);
             // Make spacing between label and line the same as
             // the margin from the label to the left menu outline.

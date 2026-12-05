@@ -23,6 +23,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QFrame,
     QGroupBox,
+    QHeaderView,
     QLineEdit,
     QListView,
     QMainWindow,
@@ -32,6 +33,7 @@ from PyQt6.QtWidgets import (
     QStyle,
     QStyleOption,
     QStyleOptionGroupBox,
+    QStyleOptionHeader,
     QStyleOptionSlider,
     QWidget,
 )
@@ -258,6 +260,41 @@ class AdwaitaFrameTest(unittest.TestCase):
             # Text takes 4.5:1; a disabled field is exempt, kept at 3:1.
             4.5 if is_enabled else 3.0,
         )
+
+    def test_header_label_reads_at_text_contrast(self) -> None:
+        # A column header's label is dimmed at rest, but it is text: 4.5:1.
+        for window, base, text in (
+            ("#efefef", "#ffffff", "#1f1f1f"),
+            ("#2e2e32", "#222227", "#ffffff"),
+        ):
+            with self.subTest(window=window):
+                header = QHeaderView(Qt.Orientation.Horizontal)
+                option = QStyleOptionHeader()
+                option.initFrom(header)
+                option.rect = QRect(0, 0, 160, 26)
+                option.text = "Name"
+                option.state = QStyle.StateFlag.State_Enabled
+                for role, color in (
+                    (QPalette.ColorRole.Window, window),
+                    (QPalette.ColorRole.Base, base),
+                    (QPalette.ColorRole.WindowText, text),
+                ):
+                    option.palette.setColor(role, QColor(color))
+                for surface in (window, base):
+                    image = QImage(160, 26, QImage.Format.Format_ARGB32_Premultiplied)
+                    image.fill(QColor(surface))
+                    painter = QPainter(image)
+                    header.style().drawControl(
+                        QStyle.ControlElement.CE_HeaderLabel, option, painter, header
+                    )
+                    painter.end()
+                    label = max(
+                        (image.pixelColor(x, y) for y in range(26) for x in range(160)),
+                        key=lambda pixel: contrast_ratio(pixel, QColor(surface)),
+                    )
+                    self.assertGreaterEqual(
+                        contrast_ratio(label, QColor(surface)), 4.5, label.name()
+                    )
 
     def test_entry_icon_sits_at_entry_padding(self) -> None:
         # libadwaita's entry: padding-left 9px, a 16px icon (_entries.scss).
