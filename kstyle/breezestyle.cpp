@@ -9373,16 +9373,6 @@ bool Style::drawTitleBarComplexControl(const QStyleOptionComplex *option, QPaint
         const auto background(titleBarColor);
         _renderer->renderTabWidgetFrame(painter, rect.adjusted(-1, -1, 1, 3), background, outline, CornersTop);
 
-        const bool useSeparator(_renderer->decorationConfig()->drawTitleBarSeparator() && active && titleBarColor != palette.color(QPalette::Window)
-                                && !(titleBarOption->titleBarState & Qt::WindowMinimized));
-
-        if (useSeparator) {
-            painter->setRenderHint(QPainter::Antialiasing, false);
-            painter->setBrush(Qt::NoBrush);
-            QPen pen(_renderer->buttonFocusColor(palette));
-            painter->setPen(pen);
-            painter->drawLine(QPoint(rect.left(), rect.top() + rect.height()), QPoint(rect.left() + rect.width(), rect.top() + rect.height()));
-        }
 
         // render text
         palette.setColor(QPalette::WindowText, palette.color(QPalette::ButtonText));

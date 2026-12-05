@@ -106,7 +106,6 @@ read by the decoration and, where the style draws next to the bar, by the style.
 
 | Key | Type, range | Default | Effect |
 |---|---|---|---|
-| `DrawTitleBarSeparator` | bool | `true` | Line between the title bar and the window |
 | `BoldTitle` | bool | `true` | Bold window title |
 | `WindowCornerRadius` | 0-24 px | `15` | Corner radius of the window, libadwaita's by default |
 | `ButtonShape` | `circle`, `square`, `icon`, `integrated` | `circle` | Minimise, maximise and close as a circle, a rounded square, the glyph alone with its shape under the pointer, or slots laid into the bar |
