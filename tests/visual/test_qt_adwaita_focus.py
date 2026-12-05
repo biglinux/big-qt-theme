@@ -164,6 +164,15 @@ class AdwaitaFocusTest(unittest.TestCase):
                 )
                 self.assertEqual(painted_pixels(image) > 0, rings)
 
+    def test_selected_current_row_rings_after_keyboard_focus(self) -> None:
+        # The selection alone does not tell whether the view has the focus, so
+        # once the keyboard moved it, as GTK's focus-visible, the row rings.
+        view = QListWidget()
+        option = self.item_focus_option(view, selected=True)
+        option.state |= QStyle.StateFlag.State_KeyboardFocusChange
+        image = rendered_focus_rect(option, view)
+        self.assertGreater(painted_pixels(image), 0)
+
     def test_item_views_share_one_ring(self) -> None:
         view = QListWidget()
         view_ring = rendered_focus_rect(

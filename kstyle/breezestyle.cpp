@@ -5618,10 +5618,11 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     const auto itemView = qobject_cast<const QAbstractItemView *>(widget ? widget : option->styleObject);
     // Dolphin's item views are graphics widgets, and select several rows.
     if (itemView || qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
-        // Selection already marks the current row of a single-selection view, such as a sidebar;
-        // where several rows can be selected, the ring tells which of them is current.
+        // Selection marks the current row of a single-selection view, such as a sidebar, but not
+        // whether the view has the focus: that row rings once the keyboard moved the focus, as
+        // GTK's focus-visible. Where several rows can be selected, the ring tells which is current.
         const bool selectsSeveral = !itemView || itemView->selectionMode() != QAbstractItemView::SingleSelection;
-        if ((state & State_Selected) && !selectsSeveral) {
+        if ((state & State_Selected) && !selectsSeveral && !(state & State_KeyboardFocusChange)) {
             return true;
         }
         const QRect focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,
