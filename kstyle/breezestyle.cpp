@@ -623,6 +623,19 @@ qreal contrastRatio(const QColor &first, const QColor &second)
     return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
 }
 
+//* Text dimmed by the dim weight over its background, raised until it reads at
+//* 4.5:1 there.
+QColor readableDimmedText(const QColor &text, const QColor &background)
+{
+    for (int percent = qRound(dimmedOpacity() * 100); percent < 100; ++percent) {
+        const QColor ink = KColorUtils::mix(background, text, percent / 100.0);
+        if (contrastRatio(ink, background) >= 4.5) {
+            return ink;
+        }
+    }
+    return text;
+}
+
 //* A navigation sidebar's fill: BigStyle's, or without it the tools area's, so
 //* the sidebar and the toolbars above it frame the view in one tone, as
 //* libadwaita's sidebar and header bar do.
@@ -831,7 +844,7 @@ void updateTextSelectionPalette(QWidget *widget, bool focused)
     if (qobject_cast<const QLineEdit *>(widget)) {
         const QColor surface = widgetSurfaceColor(palette, widget);
         const QColor background = entryFill(surface, palette.color(QPalette::Active, QPalette::Text));
-        const QColor placeholder = KColorUtils::mix(background, palette.color(QPalette::Active, QPalette::Text), dimmedOpacity());
+        const QColor placeholder = readableDimmedText(palette.color(QPalette::Active, QPalette::Text), background);
         palette.setColor(QPalette::Active, QPalette::Base, background);
         palette.setColor(QPalette::Inactive, QPalette::Base, background);
         palette.setColor(QPalette::Active, QPalette::PlaceholderText, placeholder);

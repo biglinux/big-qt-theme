@@ -255,7 +255,8 @@ class AdwaitaFrameTest(unittest.TestCase):
                 palette.color(group, QPalette.ColorRole.PlaceholderText),
                 palette.color(group, QPalette.ColorRole.Base),
             ),
-            3.0,
+            # Text takes 4.5:1; a disabled field is exempt, kept at 3:1.
+            4.5 if is_enabled else 3.0,
         )
 
     def test_entry_icon_sits_at_entry_padding(self) -> None:
