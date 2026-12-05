@@ -12,6 +12,7 @@
 
 #include <KWindowShadow>
 
+#include <QHash>
 #include <QMap>
 #include <QMargins>
 #include <QObject>
@@ -135,8 +136,8 @@ protected:
     //* accept widget
     bool acceptWidget(QWidget *) const;
 
-    // create shared shadow tiles from tileset
-    const QVector<KWindowShadowTile::Ptr> &createShadowTiles();
+    //* the corner radius the widget is drawn with, which its shadow follows
+    qreal shadowRadius(QWidget *) const;
 
     // create shadow tile from pixmap
     KWindowShadowTile::Ptr createTile(const QPixmap &);
@@ -157,15 +158,14 @@ private:
     //* managed shadows
     QMap<QWindow *, KWindowShadow *> _shadows;
 
-    //* tileset
-    TileSet _shadowTiles;
-
-    //* number of tiles
-    enum {
-        numTiles = 8
+    //* a shadow for one corner radius, and its tiles as the compositor takes them
+    struct Shadow {
+        TileSet tiles;
+        QVector<KWindowShadowTile::Ptr> platformTiles;
     };
 
-    //* shared shadow tiles
-    QVector<KWindowShadowTile::Ptr> _tiles;
+    //* shadows by corner radius, in hundredths of a pixel: a menu is rounder
+    //* than a tooltip, and a shadow cut for another radius shows in its corners
+    QHash<int, Shadow> _shadowsByRadius;
 };
 }
