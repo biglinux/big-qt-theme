@@ -327,6 +327,35 @@ class AdwaitaFrameTest(unittest.TestCase):
         frame.ensurePolished()
         self.assertEqual(frame.frameShape(), QFrame.Shape.NoFrame)
 
+    def test_slider_ticks_meet_non_text_contrast(self) -> None:
+        # The ticks mark the stops a slider takes: 3:1, as other control edges.
+        for window, text in (("#efefef", "#1f1f1f"), ("#2e2e32", "#ffffff")):
+            with self.subTest(window=window):
+                slider = QSlider(Qt.Orientation.Horizontal)
+                slider.setRange(0, 10)
+                slider.setTickInterval(5)
+                slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+                palette = slider.palette()
+                palette.setColor(QPalette.ColorRole.Window, QColor(window))
+                palette.setColor(QPalette.ColorRole.WindowText, QColor(text))
+                slider.setPalette(palette)
+                slider.resize(300, 40)
+                slider.ensurePolished()
+                image = QImage(slider.size(), QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(QColor(window))
+                slider.render(image)
+                strongest = max(
+                    (
+                        image.pixelColor(x, y)
+                        for y in range(image.height() - 12, image.height())
+                        for x in range(140, 300)
+                    ),
+                    key=lambda pixel: contrast_ratio(pixel, QColor(window)),
+                )
+                self.assertGreaterEqual(
+                    contrast_ratio(strongest, QColor(window)), 3.0, strongest.name()
+                )
+
     def test_idle_scrollbar_handle_meets_non_text_contrast(self) -> None:
         # WCAG 1.4.11: the handle is what shows where the view stands. At rest
         # it stays thin, but reads at 3:1 on light and dark planes.

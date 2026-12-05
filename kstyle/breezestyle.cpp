@@ -9176,7 +9176,8 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
 
             // colors
             const auto reverse(option->direction == Qt::RightToLeft);
-            const auto base(_renderer->separatorColor(palette));
+            // The ticks mark the slider's stops: the edge tone of other controls, 3:1.
+            const auto base(_renderer->markRingColor(palette, false, false, false, false));
             const auto &highlight = hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _renderer->neutralText(palette) : palette.color(AccentRole);
 
             // A pen in device pixels: at a fractional scale a logical one
