@@ -8,7 +8,7 @@ from __future__ import annotations
 import unittest
 
 from PyQt6.QtCore import QEvent, QRect, Qt
-from PyQt6.QtGui import QColor, QFocusEvent, QImage, QPainter
+from PyQt6.QtGui import QColor, QFocusEvent, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -172,6 +172,24 @@ class AdwaitaFocusTest(unittest.TestCase):
         option.state |= QStyle.StateFlag.State_KeyboardFocusChange
         image = rendered_focus_rect(option, view)
         self.assertGreater(painted_pixels(image), 0)
+
+    def test_ring_takes_the_accent(self) -> None:
+        # libadwaita rings focus in the accent; a scheme's own focus colour,
+        # such as Breeze's light blue, reads at 2.5:1 on white.
+        view = QListWidget()
+        option = self.item_focus_option(view, selected=False)
+        option.palette.setColor(QPalette.ColorRole.Accent, QColor("#c01c28"))
+        image = rendered_focus_rect(option, view)
+        ring = max(
+            (
+                image.pixelColor(x, y)
+                for y in range(image.height())
+                for x in range(image.width())
+            ),
+            key=QColor.alpha,
+        )
+        self.assertGreater(ring.red(), 150, ring.name())
+        self.assertLess(ring.blue(), 80, ring.name())
 
     def test_item_views_share_one_ring(self) -> None:
         view = QListWidget()

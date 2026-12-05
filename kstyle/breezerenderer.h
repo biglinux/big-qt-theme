@@ -111,16 +111,10 @@ public:
         return _viewHoverBrush.brush(palette).color();
     }
 
-    //* focus color
+    //* focus color: the accent, as libadwaita's, not the scheme's focus decoration
     QColor focusColor(const QPalette &palette) const
     {
-        return _viewFocusBrush.brush(palette).color();
-    }
-
-    //* focus color for buttons
-    QColor buttonFocusColor(const QPalette &palette) const
-    {
-        return _buttonFocusBrush.brush(palette).color();
+        return palette.color(AccentRole);
     }
 
     //* neutral text color
@@ -443,9 +437,7 @@ private:
 
     //*@name brushes
     //@{
-    KStatefulBrush _viewFocusBrush;
     KStatefulBrush _viewHoverBrush;
-    KStatefulBrush _buttonFocusBrush;
     KStatefulBrush _viewNeutralTextBrush;
     //@}
 

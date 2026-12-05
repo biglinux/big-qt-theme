@@ -114,9 +114,7 @@ void Renderer::loadConfig()
         _colorSchemeConfig = KSharedConfig::openConfig(colorSchemePath, KConfig::SimpleConfig);
     }
 
-    _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor, _colorSchemeConfig);
     _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor, _colorSchemeConfig);
-    _buttonFocusBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::FocusColor, _colorSchemeConfig);
     _viewNeutralTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NeutralText, _colorSchemeConfig);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     _contrastBias = KColorScheme::frameContrast();
