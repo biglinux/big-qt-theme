@@ -119,9 +119,11 @@ static constexpr int ToolBarMouldOffset = 2;
 static constexpr int ToolBarMouldBlur = 4;
 static constexpr qreal DocumentTabSelectedMix = SelectedOverlayAlpha;
 static constexpr qreal ScrollBarGrooveAlpha = 0.10;
-static constexpr qreal ScrollBarHandleAlpha = 0.12;
-static constexpr qreal ScrollBarHandleHoverAlpha = 0.40;
-static constexpr qreal ScrollBarHandlePressedAlpha = 0.60;
+// The handle shows where the view stands: at rest it is thin but reads at
+// WCAG's 3:1 for controls; Adwaita's 0.12 gives 1.3:1.
+static constexpr qreal ScrollBarHandleAlpha = 0.50;
+static constexpr qreal ScrollBarHandleHoverAlpha = 0.60;
+static constexpr qreal ScrollBarHandlePressedAlpha = 0.70;
 static constexpr int ControlHeight = 32;
 static constexpr int SpinButtonExtent = 28;
 static constexpr int SpinButtonDiameter = 26;

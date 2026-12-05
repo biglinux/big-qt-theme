@@ -289,28 +289,37 @@ class AdwaitaFrameTest(unittest.TestCase):
         frame.ensurePolished()
         self.assertEqual(frame.frameShape(), QFrame.Shape.NoFrame)
 
-    def test_adwaita_idle_scrollbar_handle_is_subtle(self) -> None:
-        scrollbar = QScrollBar(Qt.Orientation.Vertical)
-        scrollbar.resize(20, 100)
-        scrollbar.ensurePolished()
-        option = scrollbar_option(scrollbar, Qt.Orientation.Vertical)
-        option.rect = QRect(scrollbar.rect())
-        option.state = QStyle.StateFlag.State_Enabled
-        option.activeSubControls = QStyle.SubControl.SC_None
-        option.palette.setColor(QPalette.ColorRole.Window, QColor("#2e2e32"))
-        option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#ffffff"))
-        image = QImage(scrollbar.size(), QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(QColor("#2e2e32"))
-        painter = QPainter(image)
-        scrollbar.style().drawControl(
-            QStyle.ControlElement.CE_ScrollBarSlider,
-            option,
-            painter,
-            scrollbar,
-        )
-        painter.end()
+    def test_idle_scrollbar_handle_meets_non_text_contrast(self) -> None:
+        # WCAG 1.4.11: the handle is what shows where the view stands. At rest
+        # it stays thin, but reads at 3:1 on light and dark planes.
+        for window, text in (("#ffffff", "#1f1f1f"), ("#222227", "#ffffff")):
+            with self.subTest(window=window):
+                scrollbar = QScrollBar(Qt.Orientation.Vertical)
+                scrollbar.resize(20, 100)
+                scrollbar.ensurePolished()
+                option = scrollbar_option(scrollbar, Qt.Orientation.Vertical)
+                option.rect = QRect(scrollbar.rect())
+                option.state = QStyle.StateFlag.State_Enabled
+                option.activeSubControls = QStyle.SubControl.SC_None
+                option.palette.setColor(QPalette.ColorRole.Window, QColor(window))
+                option.palette.setColor(QPalette.ColorRole.WindowText, QColor(text))
+                image = QImage(
+                    scrollbar.size(), QImage.Format.Format_ARGB32_Premultiplied
+                )
+                image.fill(QColor(window))
+                painter = QPainter(image)
+                scrollbar.style().drawControl(
+                    QStyle.ControlElement.CE_ScrollBarSlider,
+                    option,
+                    painter,
+                    scrollbar,
+                )
+                painter.end()
 
-        self.assertLessEqual(image.pixelColor(image.rect().center()).value(), 75)
+                handle = image.pixelColor(image.rect().center())
+                self.assertGreaterEqual(
+                    contrast_ratio(handle, QColor(window)), 3.0, handle.name()
+                )
 
     def test_slider_ticks_even_at_fractional_scale(self) -> None:
         slider = QSlider(Qt.Orientation.Horizontal)
