@@ -80,7 +80,7 @@ class AdwaitaFocusTest(unittest.TestCase):
         cls.application = big_application()
 
     def item_focus_option(
-        self, view: QListWidget, *, selected: bool
+        self, view: QListWidget, *, selected: bool, keyboard: bool = True
     ) -> QStyleOptionFocusRect:
         option = QStyleOptionFocusRect()
         option.initFrom(view)
@@ -88,6 +88,10 @@ class AdwaitaFocusTest(unittest.TestCase):
         option.state |= QStyle.StateFlag.State_HasFocus | QStyle.StateFlag.State_Enabled
         if selected:
             option.state |= QStyle.StateFlag.State_Selected
+        if keyboard:
+            option.state |= QStyle.StateFlag.State_KeyboardFocusChange
+        else:
+            option.state &= ~QStyle.StateFlag.State_KeyboardFocusChange
         return option
 
     def test_focus_frame_only_for_ringless_controls(self) -> None:
@@ -149,29 +153,27 @@ class AdwaitaFocusTest(unittest.TestCase):
         other.close()
         window.close()
 
-    def test_selected_current_row_rings_in_multiselection(self) -> None:
+    def test_current_row_rings_only_after_keyboard_focus(self) -> None:
+        # As GTK's focus-visible: the keyboard moved the focus, in any selection
+        # mode and on a selected row too; a click shows only the selection.
         view = QListWidget()
-        for mode, rings in (
-            (QAbstractItemView.SelectionMode.SingleSelection, False),
-            (QAbstractItemView.SelectionMode.ExtendedSelection, True),
-            (QAbstractItemView.SelectionMode.MultiSelection, True),
-            (QAbstractItemView.SelectionMode.ContiguousSelection, True),
+        for mode in (
+            QAbstractItemView.SelectionMode.SingleSelection,
+            QAbstractItemView.SelectionMode.ExtendedSelection,
+            QAbstractItemView.SelectionMode.MultiSelection,
+            QAbstractItemView.SelectionMode.ContiguousSelection,
         ):
-            with self.subTest(mode=mode.name):
-                view.setSelectionMode(mode)
-                image = rendered_focus_rect(
-                    self.item_focus_option(view, selected=True), view
-                )
-                self.assertEqual(painted_pixels(image) > 0, rings)
-
-    def test_selected_current_row_rings_after_keyboard_focus(self) -> None:
-        # The selection alone does not tell whether the view has the focus, so
-        # once the keyboard moved it, as GTK's focus-visible, the row rings.
-        view = QListWidget()
-        option = self.item_focus_option(view, selected=True)
-        option.state |= QStyle.StateFlag.State_KeyboardFocusChange
-        image = rendered_focus_rect(option, view)
-        self.assertGreater(painted_pixels(image), 0)
+            view.setSelectionMode(mode)
+            for selected in (False, True):
+                for keyboard in (False, True):
+                    with self.subTest(
+                        mode=mode.name, selected=selected, keyboard=keyboard
+                    ):
+                        option = self.item_focus_option(
+                            view, selected=selected, keyboard=keyboard
+                        )
+                        image = rendered_focus_rect(option, view)
+                        self.assertEqual(painted_pixels(image) > 0, keyboard)
 
     def test_ring_takes_the_accent(self) -> None:
         # libadwaita rings focus in the accent; a scheme's own focus colour,
