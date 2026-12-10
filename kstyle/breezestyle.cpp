@@ -2898,7 +2898,6 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     case QEvent::HoverEnter:
     case QEvent::HoverLeave:
     case QEvent::HoverMove:
-    case QEvent::MouseButtonPress:
     case QEvent::MouseButtonRelease:
     case QEvent::MouseMove:
     case QEvent::EnabledChange:
@@ -2906,6 +2905,12 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     case QEvent::ApplicationPaletteChange:
     case QEvent::DynamicPropertyChange:
         break;
+    case QEvent::MouseButtonPress:
+        _keyboardNavigation = false;
+        break;
+    case QEvent::KeyPress:
+        _keyboardNavigation = true;
+        return ParentStyleClass::eventFilter(object, event);
     case QEvent::Resize:
         if (auto frame = qobject_cast<QFrame *>(object)) {
             updateLayoutCard(frame);
@@ -5722,9 +5727,10 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     const auto itemView = qobject_cast<const QAbstractItemView *>(widget ? widget : option->styleObject);
     // Dolphin's item views are graphics widgets, and select several rows.
     if (itemView || qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
-        // As GTK's focus-visible, the current row rings once the keyboard moved the
-        // focus, selected or not; a click shows only the selection.
-        if (!(state & State_KeyboardFocusChange)) {
+        // As GTK's focus-visible, the current row rings while the keyboard drives
+        // the view, selected or not; a click shows only the selection. Qt's flag
+        // for this survives clicks, and Dolphin's views never set it.
+        if (!_keyboardNavigation) {
             return true;
         }
         const QRect focusRect = option->rect.adjusted(AdwaitaMetrics::SelectionHorizontalInset,

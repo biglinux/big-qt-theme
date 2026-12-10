@@ -88,10 +88,12 @@ class AdwaitaFocusTest(unittest.TestCase):
         option.state |= QStyle.StateFlag.State_HasFocus | QStyle.StateFlag.State_Enabled
         if selected:
             option.state |= QStyle.StateFlag.State_Selected
+        # The last input decides; Qt's flag is left as Qt leaves it after a click.
+        option.state |= QStyle.StateFlag.State_KeyboardFocusChange
         if keyboard:
-            option.state |= QStyle.StateFlag.State_KeyboardFocusChange
+            QTest.keyClick(view, Qt.Key.Key_Down)
         else:
-            option.state &= ~QStyle.StateFlag.State_KeyboardFocusChange
+            QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton)
         return option
 
     def test_focus_frame_only_for_ringless_controls(self) -> None:
@@ -174,6 +176,20 @@ class AdwaitaFocusTest(unittest.TestCase):
                         )
                         image = rendered_focus_rect(option, view)
                         self.assertEqual(painted_pixels(image) > 0, keyboard)
+
+    def test_dolphin_row_rings_after_keyboard_without_qt_flag(self) -> None:
+        # Dolphin's item views never set State_KeyboardFocusChange.
+        view = QListWidget()
+        graphics_item = QGraphicsWidget()
+        for keyboard in (False, True):
+            with self.subTest(keyboard=keyboard):
+                option = self.item_focus_option(
+                    view, selected=False, keyboard=keyboard
+                )
+                option.state &= ~QStyle.StateFlag.State_KeyboardFocusChange
+                option.styleObject = graphics_item
+                image = rendered_focus_rect(option, None)
+                self.assertEqual(painted_pixels(image) > 0, keyboard)
 
     def test_ring_takes_the_accent(self) -> None:
         # libadwaita rings focus in the accent; a scheme's own focus colour,
