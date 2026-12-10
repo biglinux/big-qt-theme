@@ -14,6 +14,7 @@ from pathlib import Path
 from color_metrics import color_distance
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QImage, QPainter, QPalette
+from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -297,6 +298,69 @@ class AdwaitaButtonTest(unittest.TestCase):
                     )
         return max(samples, default=0.0)
 
+
+    def test_disabled_radio_keeps_a_dimmed_accent_from_a_flat_palette(self) -> None:
+        # Kirigami gives Qt Quick controls a palette whose every group holds the
+        # disabled colours, the accent among them dimmed to the window's tone; a
+        # checked disabled radio still shows the dimmed application accent.
+        original = QPalette(self.application.palette())
+        app_palette = QPalette(original)
+        app_palette.setColor(QPalette.ColorGroup.Active, QPalette.ColorRole.Accent, ACCENT)
+        self.application.setPalette(app_palette)
+        try:
+            flat = QPalette()
+            for group in (
+                QPalette.ColorGroup.Active,
+                QPalette.ColorGroup.Inactive,
+                QPalette.ColorGroup.Disabled,
+            ):
+                for role, color in (
+                    (QPalette.ColorRole.Window, "#2e2e32"),
+                    (QPalette.ColorRole.Base, "#222227"),
+                    (QPalette.ColorRole.WindowText, "#8a8a8c"),
+                    (QPalette.ColorRole.Highlight, "#2e2e32"),
+                    (QPalette.ColorRole.Accent, "#2e2e32"),
+                    (QPalette.ColorRole.HighlightedText, "#8a8a8c"),
+                ):
+                    flat.setColor(group, role, QColor(color))
+            flat.setCurrentColorGroup(QPalette.ColorGroup.Disabled)
+            radio = QRadioButton()
+
+            def rendered(style_object) -> QImage:
+                option = QStyleOptionButton()
+                option.initFrom(radio)
+                option.palette = flat
+                option.state = QStyle.StateFlag.State_On
+                option.rect = QRect(0, 0, 20, 20)
+                option.styleObject = style_object
+                image = QImage(20, 20, QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(QColor("#2e2e32"))
+                painter = QPainter(image)
+                radio.style().drawPrimitive(
+                    QStyle.PrimitiveElement.PE_IndicatorRadioButton,
+                    option,
+                    painter,
+                    None,
+                )
+                painter.end()
+                return image
+
+            def bluest(image: QImage) -> QColor:
+                return max(
+                    (image.pixelColor(x, y) for y in range(20) for x in range(20)),
+                    key=lambda c: c.blue() - c.red(),
+                )
+
+            item = QQuickItem()
+            quick = bluest(rendered(item))
+            # Dimmed: blue, but short of the accent itself.
+            self.assertGreater(quick.blue() - quick.red(), 30, quick.name())
+            self.assertGreater(color_distance(quick, ACCENT), 40, quick.name())
+            # A widget's own palette, flat as it may be, stays its own.
+            own = bluest(rendered(radio))
+            self.assertLess(own.blue() - own.red(), 30, own.name())
+        finally:
+            self.application.setPalette(original)
     def test_check_indicator_size(self) -> None:
         # libadwaita's check and radio: 14 px plus 3 px of padding each side.
         style = self.application.style()
