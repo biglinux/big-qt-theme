@@ -1372,8 +1372,8 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
         auto animatedOutline = markRingColor(palette, false, mouseOver, neutalHighlight, false);
         animatedOutline.setAlphaF(animatedOutline.alphaF() * (1 - animation));
         painter->setPen(QPen(animatedOutline, 2));
-        adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
-        painter->setBrush(adwaitaAccent);
+        // From the unchecked surface to the accent, never through the background.
+        painter->setBrush(KColorUtils::mix(palette.color(QPalette::Base), adwaitaAccent, animation));
     }
         paintRoundedFrame(painter, frameRect, AllCorners, radius, painter->brush(), painter->pen());
         break;
@@ -1525,8 +1525,8 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         auto animatedOutline = markRingColor(palette, false, mouseOver, neutalHighlight, false);
         animatedOutline.setAlphaF(animatedOutline.alphaF() * (1 - animation));
         painter->setPen(QPen(animatedOutline, 2));
-        adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
-        painter->setBrush(adwaitaAccent);
+        // From the unchecked surface to the accent, never through the background.
+        painter->setBrush(KColorUtils::mix(palette.color(QPalette::Base), adwaitaAccent, animation));
     }
         paintRoundedFrame(painter, frameRect, AllCorners, frameRect.width() / 2, painter->brush(), painter->pen());
         break;
