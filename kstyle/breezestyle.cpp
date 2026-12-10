@@ -1402,7 +1402,6 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         }
         // Dolphin reads its items' palette from the viewport, a QGraphicsView.
         scrollArea->viewport()->setProperty(ItemListPaletteProperty, true);
-        scrollArea->viewport()->installEventFilter(this);
         BigPrivate::updateItemListPalette(scrollArea->viewport());
     }
 
