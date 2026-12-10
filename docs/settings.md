@@ -90,7 +90,7 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | `ViewDrawFocusIndicator` | bool | `true` | Ring around the current row of a list or table |
 | `SliderDrawTickMarks` | bool | `true` | Tick marks on sliders that ask for them |
 | `ViewInvertSortIndicator` | bool | `true` | The sort arrow points down when the largest value is on top |
-| `TabBarDrawCenteredTabs` | bool | `false` | Tabs centred instead of left aligned |
+| `TabBarDrawCenteredTabs` | bool | `false` | Document mode tabs centred too; tabs over a framed page are always centred |
 | `DockWidgetDrawFrame` | bool | `false` | Frame around dock widgets |
 | `SidePanelDrawFrame` | bool | `false` | Frame around side panels |
 | `WindowDragMode` | `WD_NONE`, `WD_MINIMAL`, `WD_FULL` | `WD_MINIMAL` | Drag the window from no empty area, from bars only, or from any empty area |

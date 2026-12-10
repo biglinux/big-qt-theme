@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
     QStyleOptionGroupBox,
     QStyleOptionHeader,
     QStyleOptionSlider,
+    QTabWidget,
     QWidget,
 )
 from style_under_test import big_application
@@ -319,6 +320,33 @@ class AdwaitaFrameTest(unittest.TestCase):
 
     def test_adwaita_disabled_entry_placeholder_stays_legible(self) -> None:
         self.assert_placeholder_contrast(is_enabled=False)
+
+    def test_tab_pages_sit_in_an_edged_card(self) -> None:
+        def render(document_mode: bool) -> tuple[QImage, QRect, QColor]:
+            tabs = QTabWidget()
+            tabs.setDocumentMode(document_mode)
+            tabs.addTab(QWidget(), "General")
+            tabs.addTab(QWidget(), "Network")
+            tabs.resize(240, 160)
+            tabs.show()
+            QTest.qWaitForWindowExposed(tabs)
+            page = tabs.widget(0)
+            pane = QRect(page.mapTo(tabs, page.rect().topLeft()), page.size())
+            image = tabs.grab().toImage()
+            window = tabs.palette().color(QPalette.ColorRole.Window)
+            tabs.close()
+            return image, pane, window
+
+        image, pane, window = render(False)
+        middle = pane.center().y()
+        edge = [image.pixelColor(x, middle) for x in range(0, pane.left())]
+        self.assertTrue(any(color != window for color in edge), edge)
+        self.assertEqual(image.pixelColor(pane.center()), window)
+
+        image, pane, window = render(True)
+        middle = pane.center().y()
+        edge = [image.pixelColor(x, middle) for x in range(0, pane.left())]
+        self.assertTrue(all(color == window for color in edge), edge)
 
     def test_side_panel_has_one_frame(self) -> None:
         frame = QListView()

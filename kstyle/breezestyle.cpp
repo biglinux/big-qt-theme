@@ -2082,8 +2082,12 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
 
     case SH_GroupBox_TextLabelVerticalAlignment:
         return Qt::AlignVCenter;
-    case SH_TabBar_Alignment:
-        return StyleConfigData::tabBarDrawCenteredTabs() ? Qt::AlignCenter : Qt::AlignLeft;
+    case SH_TabBar_Alignment: {
+        // Tabs over a framed page center on it; document tabs line up from the start.
+        const auto frameOption(qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option));
+        const bool framed(frameOption && frameOption->lineWidth != 0);
+        return StyleConfigData::tabBarDrawCenteredTabs() || framed ? Qt::AlignCenter : Qt::AlignLeft;
+    }
     case SH_ToolBox_SelectedPageTitleBold:
         return false;
     case SH_ScrollBar_MiddleClickAbsolutePosition:
@@ -2426,7 +2430,7 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
         fcn = &Style::drawFrameGroupBoxPrimitive;
         break;
     case PE_FrameTabWidget:
-        fcn = &Style::emptyPrimitive;
+        fcn = &Style::drawFrameTabWidgetPrimitive;
         break;
     case PE_FrameTabBarBase:
         fcn = &Style::emptyPrimitive;
@@ -5805,6 +5809,25 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
     painter->setClipRegion(option->rect.adjusted(-1, -1, 1, 1));
     _renderer->renderFrame(painter, option->rect, background, outline, radius);
 
+    return true;
+}
+
+//___________________________________________________________________________________
+bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+{
+    // The pages sit in a card under the tab bar, so a page reads apart from the
+    // window around it. Document mode tabs, a hidden tab bar and the floating
+    // layout's content card, which draws its own, stay flat.
+    const auto tabOption(qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option));
+    if (!tabOption || tabOption->lineWidth == 0 || tabOption->tabBarSize.isEmpty()) {
+        return true;
+    }
+    if (widget && BigPrivate::isLayoutContent(widget->findChild<QStackedWidget *>(QString(), Qt::FindDirectChildrenOnly))) {
+        return true;
+    }
+
+    // Only the edge: the page keeps the window's surface, translucent or not.
+    _renderer->renderFrame(painter, option->rect, QColor(), _renderer->frameOutlineColor(option->palette), AdwaitaMetrics::cardRadius());
     return true;
 }
 
