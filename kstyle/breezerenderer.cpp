@@ -1368,8 +1368,9 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
         break;
 
     case CheckAnimated: {
-        auto animatedOutline = palette.color(QPalette::WindowText);
-        animatedOutline.setAlphaF(AdwaitaMetrics::TroughOverlayAlpha * (1 - animation));
+        // The resting unchecked ring, fading out as the accent fills in.
+        auto animatedOutline = markRingColor(palette, false, mouseOver, neutalHighlight, false);
+        animatedOutline.setAlphaF(animatedOutline.alphaF() * (1 - animation));
         painter->setPen(QPen(animatedOutline, 2));
         adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
         painter->setBrush(adwaitaAccent);
@@ -1520,8 +1521,9 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         paintRoundedFrame(painter, frameRect, AllCorners, frameRect.width() / 2, painter->brush(), painter->pen());
         break;
     case RadioAnimated: {
-        auto animatedOutline = palette.color(QPalette::WindowText);
-        animatedOutline.setAlphaF(AdwaitaMetrics::TroughOverlayAlpha * (1 - animation));
+        // The resting unchecked ring, fading out as the accent fills in.
+        auto animatedOutline = markRingColor(palette, false, mouseOver, neutalHighlight, false);
+        animatedOutline.setAlphaF(animatedOutline.alphaF() * (1 - animation));
         painter->setPen(QPen(animatedOutline, 2));
         adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
         painter->setBrush(adwaitaAccent);
