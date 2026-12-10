@@ -1157,7 +1157,9 @@ void Style::polish(QWidget *widget)
 
     BigPrivate::updateTextSelectionPalette(widget, widget->hasFocus());
 
-    if (widget->inherits("DolphinStatusBar")) {
+    // A translucent window keeps its own plane there: an opaque view fill would
+    // band under the translucent file view.
+    if (widget->inherits("DolphinStatusBar") && AdwaitaMetrics::windowOpacity() >= 1.0) {
         // The status bar sits at the foot of the file view: it continues the
         // view's plane instead of drawing a chrome band under it.
         if (!widget->property(StatusBarAutoFillProperty).isValid()) {
@@ -1560,8 +1562,12 @@ void Style::unpolish(QWidget *widget)
     }
 
     if (widget->property(ItemListPaletteProperty).toBool()) {
-        // Dolphin sets no palette of its own on the view: it inherits again.
+        // Dolphin sets no palette of its own on the view or its scene: both
+        // inherit again.
         BigPrivate::setStylePalette(widget, QPalette());
+        if (const auto graphicsView = qobject_cast<QGraphicsView *>(widget); graphicsView && graphicsView->scene()) {
+            graphicsView->scene()->setPalette(QPalette());
+        }
         widget->setProperty(ItemListPaletteProperty, QVariant());
     }
 
