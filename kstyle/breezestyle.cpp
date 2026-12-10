@@ -956,7 +956,8 @@ QPalette defaultButtonPalette(const QPalette &palette)
 //* fill under a white label, as GTK's destructive-action does.
 bool isDestructiveDialogButton(const QWidget *widget)
 {
-    const auto button = qobject_cast<const QPushButton *>(widget);
+    // A command link draws its own text, which keeps the window's colours.
+    const auto button = qobject_cast<const QCommandLinkButton *>(widget) ? nullptr : qobject_cast<const QPushButton *>(widget);
     const auto box = button ? qobject_cast<const QDialogButtonBox *>(button->parentWidget()) : nullptr;
     return box && box->buttonRole(const_cast<QPushButton *>(button)) == QDialogButtonBox::DestructiveRole;
 }
