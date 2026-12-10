@@ -104,6 +104,8 @@ constexpr auto CalendarFramePaletteProperty = "_bigAdwaitaCalendarFramePalette";
 constexpr auto CalendarFrameBackgroundRoleProperty = "_bigAdwaitaCalendarFrameBackgroundRole";
 constexpr auto CalendarFrameAutoFillProperty = "_bigAdwaitaCalendarFrameAutoFill";
 constexpr auto StatusBarAutoFillProperty = "_bigAdwaitaStatusBarAutoFill";
+// Set on a KUrlNavigator that draws its own field, its background enabled.
+constexpr auto UrlNavigatorOwnFieldProperty = "_bigUrlNavigatorOwnField";
 constexpr auto StatusBarBackgroundRoleProperty = "_bigAdwaitaStatusBarBackgroundRole";
 constexpr auto CalendarFrameMarginsProperty = "_bigAdwaitaCalendarFrameMargins";
 constexpr auto CalendarFrameSpacingProperty = "_bigAdwaitaCalendarFrameSpacing";
@@ -2410,6 +2412,9 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
         if (!isQuickControl && widget && frameOption && frameOption->lineWidth == 0) {
             return;
         }
+        if (widget && widget->inherits("KUrlNavigator") && !widget->property(UrlNavigatorOwnFieldProperty).toBool()) {
+            const_cast<QWidget *>(widget)->setProperty(UrlNavigatorOwnFieldProperty, true);
+        }
         fcn = &Style::drawFrameLineEditPrimitive;
     } break;
     case PE_IndicatorCheckBox:
@@ -3059,8 +3064,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
 
     // Dolphin turns KUrlNavigator's own background off in its toolbar; as GTK's
     // path bar, the location sits in one field, laid under the path's buttons.
-    // The editor, when shown, draws its own.
-    if (event->type() == QEvent::Paint && object->inherits("KUrlNavigator")) {
+    // The editor, when shown, draws its own, and so does a navigator with its
+    // background on, as the file dialog's, once it has drawn it.
+    if (event->type() == QEvent::Paint && object->inherits("KUrlNavigator") && !object->property(UrlNavigatorOwnFieldProperty).toBool()) {
         auto navigator = static_cast<QWidget *>(object);
         const auto editor = navigator->findChild<QLineEdit *>();
         if (!editor || !editor->isVisibleTo(navigator)) {
