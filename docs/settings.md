@@ -34,7 +34,7 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | Key | Type, range | Default | Effect |
 |---|---|---|---|
 | `AdwaitaCompactMode` | bool | `false` | Smaller controls and menus, as libadwaita's compact mode |
-| `AdwaitaShowIconsOnPushButtons` | bool | `true` | Icons on push buttons |
+| `AdwaitaShowIconsOnPushButtons` | bool | `false` | Icons beside push button text, which libadwaita leaves out |
 | `DepthMode` | 0 flat, 1 elevated | `0` | Raised controls with relief and a cast shadow |
 | `ButtonTonal` | bool | `false` | Without relief, buttons take the opaque button colour, checked ones the selection colour |
 | `DepthEdgeLit` | bool | `false` | The edge that identifies a control is light instead of dark |

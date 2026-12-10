@@ -952,6 +952,29 @@ QPalette defaultButtonPalette(const QPalette &palette)
     return accent;
 }
 
+//* A dialog's destructive answer, as Discard, wears libadwaita's destructive
+//* fill under a white label, as GTK's destructive-action does.
+bool isDestructiveDialogButton(const QWidget *widget)
+{
+    // A command link draws its own text, which keeps the window's colours.
+    const auto button = qobject_cast<const QCommandLinkButton *>(widget) ? nullptr : qobject_cast<const QPushButton *>(widget);
+    const auto box = button ? qobject_cast<const QDialogButtonBox *>(button->parentWidget()) : nullptr;
+    return box && box->buttonRole(const_cast<QPushButton *>(button)) == QDialogButtonBox::DestructiveRole;
+}
+
+QPalette destructiveButtonPalette(const QPalette &palette)
+{
+    QPalette destructive(palette);
+    const bool dark = KColorUtils::luma(palette.color(QPalette::Active, QPalette::Window)) < 0.5;
+    const QColor fill = QColor::fromRgb(dark ? Big::AdwaitaMetrics::DestructiveDark : Big::AdwaitaMetrics::DestructiveLight);
+    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        destructive.setColor(group, QPalette::Button, fill);
+        destructive.setColor(group, QPalette::ButtonText, Qt::white);
+        destructive.setColor(group, QPalette::WindowText, Qt::white);
+    }
+    return destructive;
+}
+
 //* A flat toolbar button under the tonal look wears the button's face, and
 //* its label and icons the button's text.
 QPalette tonalToolBarButtonPalette(const QPalette &palette)
@@ -6128,14 +6151,17 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     stateProperties.down = down;
     stateProperties.checked = checked;
     stateProperties.flat = flat;
-    stateProperties.defaultButton = defaultButton;
+    const bool destructive = !flat && BigPrivate::isDestructiveDialogButton(widget);
+    stateProperties.defaultButton = defaultButton || destructive;
     stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
     stateProperties.roundButton = roundButton;
     stateProperties.linkedLeft = linkedLeft;
     stateProperties.linkedRight = linkedRight;
 
     auto framePalette = BigPrivate::buttonFramePalette(option, isQuickControl ? nullptr : widget);
-    if (defaultButton && !flat) {
+    if (destructive) {
+        framePalette = BigPrivate::destructiveButtonPalette(framePalette);
+    } else if (defaultButton && !flat) {
         framePalette = BigPrivate::defaultButtonPalette(framePalette);
     }
     _renderer->renderButtonFrame(painter, option->rect, framePalette, stateProperties, bgAnimation, penAnimation, focusAnimation);
@@ -6945,7 +6971,9 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
     QPalette contentPalette(palette);
-    if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
+    if (!flat && BigPrivate::isDestructiveDialogButton(widget)) {
+        contentPalette = BigPrivate::destructiveButtonPalette(contentPalette);
+    } else if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
         contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
     }
     if (!enabled) {
