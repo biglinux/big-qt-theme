@@ -932,32 +932,15 @@ void Renderer::paintCached(QPainter *painter, const QRectF &rect, qreal radius, 
     const QRect aligned = area.toAlignedRect();
     const int cap = qCeil(radius) + 10;
     const qreal dpr = devicePixelRatio(painter);
-    // Drawn straight onto the painter, as the pixmaps are, a stroke composes over
-    // the fill under it: a painter in Source mode would let a translucent stroke
-    // replace that fill.
-    const auto paintDirect = [&] {
-        if (painter->compositionMode() != QPainter::CompositionMode_Source) {
-            paint(painter, rect);
-            return;
-        }
-        QImage layer((QSizeF(aligned.size()) * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
-        layer.setDevicePixelRatio(dpr);
-        layer.fill(Qt::transparent);
-        QPainter layerPainter(&layer);
-        layerPainter.translate(-aligned.topLeft());
-        paint(&layerPainter, rect);
-        layerPainter.end();
-        painter->drawImage(aligned.topLeft(), layer);
-    };
     if (painter->transform().type() > QTransform::TxTranslate || dpr != std::round(dpr)) {
-        paintDirect();
+        paint(painter, rect);
         return;
     }
     if (aligned.width() < 2 * (pad + cap) + 2) {
         // Too narrow for three slices. A small one, a check box or a radio
         // button, is kept whole: there are few such sizes.
         if (aligned.width() > 64 || aligned.height() > 64) {
-            paintDirect();
+            paint(painter, rect);
             return;
         }
         const QPointF phase = area.topLeft() - aligned.topLeft();
