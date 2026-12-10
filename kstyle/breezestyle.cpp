@@ -2542,9 +2542,23 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
                 adjustedOption.palette.setColor(group, QPalette::ButtonText, headerText);
                 adjustedOption.palette.setColor(group, QPalette::WindowText, headerText);
             }
-            auto headerFont = painter->font();
-            headerFont.setWeight(QFont::DemiBold);
-            painter->setFont(headerFont);
+            // A label wider than its room, which an application left unelided, starts
+            // at its leading edge and takes the section's padding there, as Kvantum
+            // drew it, instead of losing letters on both sides of its center. Qt
+            // draws a sorted or current column's label bold.
+            QFont labelFont(painter->font());
+            labelFont.setBold(labelFont.bold() || option->state.testFlag(State_On));
+            const QFontMetrics labelMetrics(labelFont);
+            int labelWidth = 0;
+            for (const auto &line : QStringView(adjustedOption.text).split(QLatin1Char('\n'))) {
+                labelWidth = qMax(labelWidth, labelMetrics.horizontalAdvance(line.toString()));
+            }
+            const int room =
+                adjustedOption.rect.width() - (adjustedOption.icon.isNull() ? 0 : Metrics::Header_ItemSpacing + pixelMetric(PM_SmallIconSize, option, widget));
+            if (labelWidth > room) {
+                adjustedOption.textAlignment = (adjustedOption.textAlignment & ~Qt::AlignHorizontal_Mask) | Qt::AlignLeading;
+                adjustedOption.rect = visualRect(option, visualRect(option, adjustedOption.rect).adjusted(-Metrics::Header_MarginWidth, 0, 0, 0));
+            }
             ParentStyleClass::drawControl(element, &adjustedOption, painter, widget);
             return;
         }

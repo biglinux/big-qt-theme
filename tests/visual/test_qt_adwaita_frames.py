@@ -297,6 +297,42 @@ class AdwaitaFrameTest(unittest.TestCase):
                         contrast_ratio(label, QColor(surface)), 4.5, label.name()
                     )
 
+    def test_long_header_label_starts_at_its_section(self) -> None:
+        # A label wider than its section, left unelided, starts at the section's
+        # leading edge instead of losing letters on both sides of its center.
+        header = QHeaderView(Qt.Orientation.Horizontal)
+        option = QStyleOptionHeader()
+        option.initFrom(header)
+        option.text = "Máscara de rede"
+        option.textElideMode = Qt.TextElideMode.ElideNone
+        option.textAlignment = Qt.AlignmentFlag.AlignCenter
+        option.state = QStyle.StateFlag.State_Enabled
+        option.palette.setColor(QPalette.ColorRole.Window, QColor("#ffffff"))
+        option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#000000"))
+        # A 60 px section from x 20, given as QHeaderView gives the label's room.
+        option.rect = QRect(20, 0, 60, 26)
+        option.rect = header.style().subElementRect(
+            QStyle.SubElement.SE_HeaderLabel, option, header
+        )
+        room = QRect(option.rect)
+        image = QImage(120, 26, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#ffffff"))
+        painter = QPainter(image)
+        header.style().drawControl(
+            QStyle.ControlElement.CE_HeaderLabel, option, painter, header
+        )
+        painter.end()
+        painted = [
+            x
+            for x in range(120)
+            if any(image.pixelColor(x, y) != QColor("#ffffff") for y in range(26))
+        ]
+        # Qt clips the label to the room it is drawn in: centered, the first
+        # letters fall outside; from the leading edge, the label starts in the
+        # section's padding.
+        self.assertGreaterEqual(min(painted), 20)
+        self.assertLess(min(painted), room.left())
+
     def test_entry_icon_sits_at_entry_padding(self) -> None:
         # libadwaita's entry: padding-left 9px, a 16px icon (_entries.scss).
         line_edit = QLineEdit()
