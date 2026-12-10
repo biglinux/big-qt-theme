@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import itertools
 import unittest
 
 from color_metrics import contrast_ratio
@@ -124,8 +125,10 @@ class MenuGeometryTest(unittest.TestCase):
 
     def test_shortcut_reads_at_text_contrast(self) -> None:
         # A shortcut is dimmed beside its label, but it is text: 4.5:1.
-        for background, text in (("#fafafb", "#1f1f1f"), ("#3a3a3a", "#ffffff")):
-            with self.subTest(background=background):
+        for (background, text), selected in itertools.product(
+            (("#fafafb", "#1f1f1f"), ("#3a3a3a", "#ffffff")), (False, True)
+        ):
+            with self.subTest(background=background, selected=selected):
                 menu = QMenu()
                 menu.ensurePolished()
                 option = QStyleOptionMenuItem()
@@ -137,6 +140,8 @@ class MenuGeometryTest(unittest.TestCase):
                 option.text = "Open\tCtrl+O"
                 option.menuItemType = QStyleOptionMenuItem.MenuItemType.Normal
                 option.state |= QStyle.StateFlag.State_Enabled
+                if selected:
+                    option.state |= QStyle.StateFlag.State_Selected
                 image = QImage(240, 28, QImage.Format.Format_ARGB32_Premultiplied)
                 image.fill(QColor(background))
                 painter = QPainter(image)
@@ -144,16 +149,18 @@ class MenuGeometryTest(unittest.TestCase):
                     QStyle.ControlElement.CE_MenuItem, option, painter, menu
                 )
                 painter.end()
+                # The row as painted, highlighted or not, between label and shortcut.
+                row = image.pixelColor(130, 14)
                 shortcut = max(
                     (
                         image.pixelColor(x, y)
                         for y in range(28)
                         for x in range(150, 240)
                     ),
-                    key=lambda pixel: contrast_ratio(pixel, QColor(background)),
+                    key=lambda pixel: contrast_ratio(pixel, row),
                 )
                 self.assertGreaterEqual(
-                    contrast_ratio(shortcut, QColor(background)), 4.5, shortcut.name()
+                    contrast_ratio(shortcut, row), 4.5, shortcut.name()
                 )
 
     def test_check_column_keeps_icon_position(self) -> None:

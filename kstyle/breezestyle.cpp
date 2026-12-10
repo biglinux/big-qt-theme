@@ -7652,8 +7652,14 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             QString accelerator(text.mid(tabPosition + 1));
             text = text.left(tabPosition);
             auto acceleratorPalette = palette;
-            // Dimmed beside the label, but text all the same: 4.5:1 on the menu's plane.
-            const QColor acceleratorColor = BigPrivate::readableDimmedText(palette.color(QPalette::WindowText), palette.color(QPalette::Button));
+            // Dimmed beside the label, but text all the same: 4.5:1 on the row,
+            // highlighted or not.
+            auto row = palette.color(QPalette::Button);
+            if (selected || sunken) {
+                const auto overlay = sunken ? AdwaitaMetrics::SelectedPressedOverlayAlpha : AdwaitaMetrics::SelectedOverlayAlpha;
+                row = KColorUtils::overlayColors(row, _renderer->alphaColor(palette.color(QPalette::WindowText), overlay));
+            }
+            const QColor acceleratorColor = BigPrivate::readableDimmedText(palette.color(QPalette::WindowText), row);
             for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
                 acceleratorPalette.setColor(group, role, acceleratorColor);
             }
