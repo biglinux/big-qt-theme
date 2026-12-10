@@ -725,6 +725,16 @@ bool isLayoutContent(const QWidget *widget)
     return window && window->centralWidget() == central && hasLayoutSidebar(window);
 }
 
+//* A tab widget whose pages sit in the edged card: framed, its tab bar shown,
+//* and not the floating layout's content card, which draws its own.
+bool drawsTabCard(const QStyleOptionTabWidgetFrame *option, const QWidget *widget)
+{
+    if (!option || option->lineWidth == 0 || option->tabBarSize.isEmpty()) {
+        return false;
+    }
+    return !widget || !isLayoutContent(widget->findChild<QStackedWidget *>(QString(), Qt::FindDirectChildrenOnly));
+}
+
 struct LayoutCard {
     QMargins margins;
     //* The corners toward the window's edge, round to the layout's radius.
@@ -4436,7 +4446,7 @@ QRect Style::tabWidgetTabContentsRect(const QStyleOption *option, const QWidget 
         }
 
     } else {
-        return insideMargin(rect, Metrics::TabWidget_MarginWidth);
+        return insideMargin(rect, BigPrivate::drawsTabCard(tabOption, widget) ? Metrics::TabWidget_FramedMarginWidth : Metrics::TabWidget_MarginWidth);
     }
 }
 
@@ -5497,11 +5507,12 @@ QSize Style::tabWidgetSizeFromContents(const QStyleOption *option, const QSize &
     if (!tabOption) {
         return expandSize(contentsSize, Metrics::TabWidget_MarginWidth);
     }
+    const int margin = BigPrivate::drawsTabCard(tabOption, widget) ? Metrics::TabWidget_FramedMarginWidth : Metrics::TabWidget_MarginWidth;
 
     // try to find direct children of type QTabBar and QStackedWidget
     // this is needed in order to add TabWidget margins only if they are necessary around tabWidget content, not the tabbar
     if (!widget) {
-        return expandSize(contentsSize, Metrics::TabWidget_MarginWidth);
+        return expandSize(contentsSize, margin);
     }
     QTabBar *tabBar = nullptr;
     QStackedWidget *stack = nullptr;
@@ -5519,7 +5530,7 @@ QSize Style::tabWidgetSizeFromContents(const QStyleOption *option, const QSize &
     }
 
     if (!(tabBar && stack)) {
-        return expandSize(contentsSize, Metrics::TabWidget_MarginWidth);
+        return expandSize(contentsSize, margin);
     }
 
     // tab orientation
@@ -5527,19 +5538,19 @@ QSize Style::tabWidgetSizeFromContents(const QStyleOption *option, const QSize &
     if (verticalTabs) {
         const int tabBarHeight = tabBar->minimumSizeHint().height();
         const int stackHeight = stack->minimumSizeHint().height();
-        if (contentsSize.height() == tabBarHeight && tabBarHeight + 2 * (Metrics::Frame_FrameWidth - 1) >= stackHeight + 2 * Metrics::TabWidget_MarginWidth) {
-            return QSize(contentsSize.width() + 2 * Metrics::TabWidget_MarginWidth, contentsSize.height() + 2 * (Metrics::Frame_FrameWidth - 1));
+        if (contentsSize.height() == tabBarHeight && tabBarHeight + 2 * (Metrics::Frame_FrameWidth - 1) >= stackHeight + 2 * margin) {
+            return QSize(contentsSize.width() + 2 * margin, contentsSize.height() + 2 * (Metrics::Frame_FrameWidth - 1));
         } else {
-            return expandSize(contentsSize, Metrics::TabWidget_MarginWidth);
+            return expandSize(contentsSize, margin);
         }
 
     } else {
         const int tabBarWidth = tabBar->minimumSizeHint().width();
         const int stackWidth = stack->minimumSizeHint().width();
-        if (contentsSize.width() == tabBarWidth && tabBarWidth + 2 * (Metrics::Frame_FrameWidth - 1) >= stackWidth + 2 * Metrics::TabWidget_MarginWidth) {
-            return QSize(contentsSize.width() + 2 * (Metrics::Frame_FrameWidth - 1), contentsSize.height() + 2 * Metrics::TabWidget_MarginWidth);
+        if (contentsSize.width() == tabBarWidth && tabBarWidth + 2 * (Metrics::Frame_FrameWidth - 1) >= stackWidth + 2 * margin) {
+            return QSize(contentsSize.width() + 2 * (Metrics::Frame_FrameWidth - 1), contentsSize.height() + 2 * margin);
         } else {
-            return expandSize(contentsSize, Metrics::TabWidget_MarginWidth);
+            return expandSize(contentsSize, margin);
         }
     }
 }
@@ -5884,13 +5895,8 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
 bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // The pages sit in a card under the tab bar, so a page reads apart from the
-    // window around it. Document mode tabs, a hidden tab bar and the floating
-    // layout's content card, which draws its own, stay flat.
-    const auto tabOption(qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option));
-    if (!tabOption || tabOption->lineWidth == 0 || tabOption->tabBarSize.isEmpty()) {
-        return true;
-    }
-    if (widget && BigPrivate::isLayoutContent(widget->findChild<QStackedWidget *>(QString(), Qt::FindDirectChildrenOnly))) {
+    // window around it.
+    if (!BigPrivate::drawsTabCard(qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option), widget)) {
         return true;
     }
 

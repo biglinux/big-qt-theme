@@ -623,6 +623,9 @@ static constexpr int TabBar_BaseOverlap = 2;
 
 // tab widget
 static constexpr int TabWidget_MarginWidth = 3;
+// Inside the edged card a framed tab widget draws: its edge keeps clear of a
+// page's own frames.
+static constexpr int TabWidget_FramedMarginWidth = 6;
 
 // toolbox
 static constexpr int ToolBox_TabItemSpacing = 4;
