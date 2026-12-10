@@ -169,6 +169,23 @@ void updateItemListPalette(QWidget *viewport)
     }
 }
 
+//* Kirigami hands a disabled Qt Quick control a palette whose every group holds
+//* the disabled colours, so its active accent is already the dimmed one; a mark
+//* dims the application's accent instead, as in Qt Widgets.
+QPalette quickMarkPalette(const QPalette &palette)
+{
+    if (palette.currentColorGroup() != QPalette::Disabled
+        || palette.color(QPalette::Active, Big::AccentRole) != palette.color(QPalette::Disabled, Big::AccentRole)) {
+        return palette;
+    }
+    QPalette marked(palette);
+    const QPalette &application = QApplication::palette();
+    marked.setColor(QPalette::Active, Big::AccentRole, application.color(QPalette::Active, Big::AccentRole));
+    marked.setColor(QPalette::Active, QPalette::Highlight, application.color(QPalette::Active, QPalette::Highlight));
+    marked.setColor(QPalette::Active, QPalette::HighlightedText, application.color(QPalette::Active, QPalette::HighlightedText));
+    return marked;
+}
+
 class PainterStateSaver
 {
 public:
@@ -6522,11 +6539,11 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
 bool Style::drawIndicatorCheckBoxPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     const QObject *styleObject = widget ? widget : option->styleObject;
-    isQtQuickControl(option); // registers it with widgetStateEngine.
+    const bool quickControl = isQtQuickControl(option); // registers it with widgetStateEngine.
 
     // copy rect and palette
     const auto &rect(option->rect);
-    const auto &palette(option->palette);
+    const auto palette = quickControl ? BigPrivate::quickMarkPalette(option->palette) : option->palette;
 
     // store flags
     const State &state(option->state);
@@ -6561,11 +6578,11 @@ bool Style::drawIndicatorCheckBoxPrimitive(const QStyleOption *option, QPainter 
 bool Style::drawIndicatorRadioButtonPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     const QObject *styleObject = widget ? widget : option->styleObject;
-    isQtQuickControl(option); // registers it with widgetStateEngine.
+    const bool quickControl = isQtQuickControl(option); // registers it with widgetStateEngine.
 
     // copy rect and palette
     const auto &rect(option->rect);
-    const auto &palette(option->palette);
+    const auto palette = quickControl ? BigPrivate::quickMarkPalette(option->palette) : option->palette;
 
     // store flags
     const State &state(option->state);

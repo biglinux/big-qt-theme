@@ -14,6 +14,7 @@ from pathlib import Path
 from color_metrics import color_distance
 from PyQt6.QtCore import QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QImage, QPainter, QPalette
+from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
@@ -324,23 +325,40 @@ class AdwaitaButtonTest(unittest.TestCase):
                     flat.setColor(group, role, QColor(color))
             flat.setCurrentColorGroup(QPalette.ColorGroup.Disabled)
             radio = QRadioButton()
-            option = QStyleOptionButton()
-            option.initFrom(radio)
-            option.palette = flat
-            option.state = QStyle.StateFlag.State_On
-            option.rect = QRect(0, 0, 20, 20)
-            image = QImage(20, 20, QImage.Format.Format_ARGB32_Premultiplied)
-            image.fill(QColor("#2e2e32"))
-            painter = QPainter(image)
-            radio.style().drawPrimitive(
-                QStyle.PrimitiveElement.PE_IndicatorRadioButton, option, painter, radio
-            )
-            painter.end()
-            bluest = max(
-                (image.pixelColor(x, y) for y in range(20) for x in range(20)),
-                key=lambda c: c.blue() - c.red(),
-            )
-            self.assertGreater(bluest.blue() - bluest.red(), 30, bluest.name())
+
+            def rendered(style_object) -> QImage:
+                option = QStyleOptionButton()
+                option.initFrom(radio)
+                option.palette = flat
+                option.state = QStyle.StateFlag.State_On
+                option.rect = QRect(0, 0, 20, 20)
+                option.styleObject = style_object
+                image = QImage(20, 20, QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(QColor("#2e2e32"))
+                painter = QPainter(image)
+                radio.style().drawPrimitive(
+                    QStyle.PrimitiveElement.PE_IndicatorRadioButton,
+                    option,
+                    painter,
+                    None,
+                )
+                painter.end()
+                return image
+
+            def bluest(image: QImage) -> QColor:
+                return max(
+                    (image.pixelColor(x, y) for y in range(20) for x in range(20)),
+                    key=lambda c: c.blue() - c.red(),
+                )
+
+            item = QQuickItem()
+            quick = bluest(rendered(item))
+            # Dimmed: blue, but short of the accent itself.
+            self.assertGreater(quick.blue() - quick.red(), 30, quick.name())
+            self.assertGreater(color_distance(quick, ACCENT), 40, quick.name())
+            # A widget's own palette, flat as it may be, stays its own.
+            own = bluest(rendered(radio))
+            self.assertLess(own.blue() - own.red(), 30, own.name())
         finally:
             self.application.setPalette(original)
     def test_check_indicator_size(self) -> None:
