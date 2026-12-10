@@ -1290,6 +1290,15 @@ void Renderer::renderSeparator(QPainter *painter, const QRectF &rect, const QCol
 }
 
 //______________________________________________________________________________
+QColor Renderer::popoverOutline(const QPalette &palette) const
+{
+    if (KColorUtils::luma(palette.color(QPalette::Button)) < 0.5) {
+        return alphaColor(palette.color(QPalette::WindowText), AdwaitaMetrics::DarkPopoverEdgeAlpha);
+    }
+    return shadowColor(palette, AdwaitaMetrics::PopoverBorderAlpha);
+}
+
+//______________________________________________________________________________
 QColor Renderer::markRingColor(const QPalette &palette, bool on, bool mouseOver, bool neutralHighlight, bool sunken) const
 {
     if (neutralHighlight) {

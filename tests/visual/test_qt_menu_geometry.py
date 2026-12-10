@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMenu,
     QStyle,
+    QStyleOption,
     QStyleOptionMenuItem,
     QWidget,
 )
@@ -162,6 +163,33 @@ class MenuGeometryTest(unittest.TestCase):
                 self.assertGreaterEqual(
                     contrast_ratio(shortcut, row), 4.5, shortcut.name()
                 )
+
+    def test_dark_menu_edge_shows_against_the_window(self) -> None:
+        # A dark line disappears against a dark window; dark menus take a faint
+        # light edge instead, lighter than their surface.
+        menu = QMenu()
+        menu.ensurePolished()
+        option = QStyleOption()
+        option.initFrom(menu)
+        for role, color in (
+            (QPalette.ColorRole.Button, "#3a3a3a"),
+            (QPalette.ColorRole.Window, "#2e2e32"),
+            (QPalette.ColorRole.WindowText, "#ffffff"),
+        ):
+            option.palette.setColor(role, QColor(color))
+        option.rect = QRect(0, 0, 120, 80)
+        image = QImage(120, 80, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor("#2e2e32"))
+        painter = QPainter(image)
+        menu.style().drawPrimitive(
+            QStyle.PrimitiveElement.PE_PanelMenu, option, painter, None
+        )
+        painter.end()
+        surface = image.pixelColor(60, 40)
+        edge = max(
+            (image.pixelColor(x, 40) for x in range(0, 6)), key=QColor.lightness
+        )
+        self.assertGreater(edge.lightness(), surface.lightness(), edge.name())
 
     def test_check_column_keeps_icon_position(self) -> None:
         plain = self._icon_columns(checkable_menu=False, checked=False)

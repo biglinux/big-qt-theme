@@ -3375,7 +3375,7 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
         const auto rect(widget->rect());
         const auto &palette(widget->palette());
         const auto background(palette.color(QPalette::Button));
-        const auto outline(_renderer->shadowColor(palette, AdwaitaMetrics::PopoverBorderAlpha));
+        const auto outline(_renderer->popoverOutline(palette));
 
         const bool hasAlpha(_renderer->hasAlphaChannel(widget));
         if (hasAlpha) {
@@ -5851,7 +5851,7 @@ bool Style::drawFrameMenuPrimitive(const QStyleOption *option, QPainter *painter
     } else if (isQtQuickControl(option)) {
         const auto &palette(option->palette);
         const auto background(palette.color(QPalette::Button));
-        const auto outline(_renderer->shadowColor(palette, AdwaitaMetrics::PopoverBorderAlpha));
+        const auto outline(_renderer->popoverOutline(palette));
 
         const bool hasAlpha(_renderer->hasAlphaChannel(widget));
         _renderer->renderMenuFrame(painter, option->rect, background, outline, hasAlpha, Qt::Edges(), AdwaitaMetrics::popoverRadius());
@@ -6281,7 +6281,7 @@ bool Style::drawPanelMenuPrimitive(const QStyleOption *option, QPainter *painter
     const bool hasAlpha(_renderer->hasAlphaChannel(widget));
     const auto seamlessEdges = _renderer->menuSeamlessEdges(widget);
     auto background(palette.color(QPalette::Button));
-    auto outline(_renderer->shadowColor(palette, AdwaitaMetrics::PopoverBorderAlpha));
+    auto outline(_renderer->popoverOutline(palette));
 
     painter->save();
 
