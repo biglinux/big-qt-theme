@@ -3522,6 +3522,8 @@ void Style::updateLayoutCard(QFrame *frame) const
         for (auto *view : views) {
             if (!card) {
                 BigPrivate::restoreLayoutCardView(view);
+                // Off the card, the view follows its window's translucency again.
+                updateTranslucentPlanes(view);
             } else if (BigPrivate::isLayoutCardView(view)) {
                 BigPrivate::clearLayoutCardView(view);
             }
