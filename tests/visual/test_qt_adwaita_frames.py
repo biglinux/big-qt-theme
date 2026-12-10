@@ -269,6 +269,8 @@ class AdwaitaFrameTest(unittest.TestCase):
         for window, base, text in (
             ("#efefef", "#ffffff", "#1f1f1f"),
             ("#2e2e32", "#222227", "#ffffff"),
+            # The header's view surface lighter than a black window.
+            ("#000000", "#303030", "#ffffff"),
         ):
             with self.subTest(window=window):
                 header = QHeaderView(Qt.Orientation.Horizontal)

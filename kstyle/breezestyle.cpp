@@ -2546,10 +2546,18 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
             const bool enabled = option->state.testFlag(State_Enabled);
             const bool active = enabled && option->state.testFlag(State_Sunken);
             const bool hovered = enabled && option->state.testFlag(State_MouseOver);
-            // Dimmed until hovered or pressed, but text: 4.5:1 on the window, which is
-            // the darker plane under light text and the lighter under dark text.
+            // Dimmed until hovered or pressed, but text: 4.5:1 on the header's view
+            // surface and on the window, whichever reads worse.
             const QColor text = option->palette.color(QPalette::WindowText);
-            QColor headerText = active ? text : BigPrivate::readableDimmedText(text, option->palette.color(QPalette::Window));
+            QColor headerText = text;
+            if (!active) {
+                headerText = BigPrivate::readableDimmedText(text, option->palette.color(QPalette::Window));
+                const QColor onView = BigPrivate::readableDimmedText(text, option->palette.color(QPalette::Base));
+                if (BigPrivate::contrastRatio(onView, option->palette.color(QPalette::Base))
+                    > BigPrivate::contrastRatio(headerText, option->palette.color(QPalette::Base))) {
+                    headerText = onView;
+                }
+            }
             if (hovered && !active) {
                 headerText = KColorUtils::mix(headerText, text, 0.5);
             }
