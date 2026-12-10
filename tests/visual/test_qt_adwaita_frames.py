@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
     QStyleOptionGroupBox,
     QStyleOptionHeader,
     QStyleOptionSlider,
+    QTableView,
     QTabWidget,
     QWidget,
 )
@@ -383,6 +384,26 @@ class AdwaitaFrameTest(unittest.TestCase):
         middle = pane.center().y()
         edge = [image.pixelColor(x, middle) for x in range(0, pane.left())]
         self.assertTrue(all(color == window for color in edge), edge)
+
+    def test_table_grid_shows_on_the_view(self) -> None:
+        for base, text in (("#ffffff", "#1f1f1f"), ("#222227", "#ffffff")):
+            with self.subTest(base=base):
+                view = QTableView()
+                palette = QPalette(view.palette())
+                palette.setColor(QPalette.ColorRole.Base, QColor(base))
+                palette.setColor(QPalette.ColorRole.Text, QColor(text))
+                # Big's dark palette sets Mid next to the view's color.
+                palette.setColor(QPalette.ColorRole.Mid, QColor(base))
+                option = QStyleOption()
+                option.initFrom(view)
+                option.palette = palette
+                grid = QColor.fromRgba(
+                    view.style().styleHint(
+                        QStyle.StyleHint.SH_Table_GridLineColor, option, view
+                    )
+                    & 0xFFFFFFFF
+                )
+                self.assertGreaterEqual(contrast_ratio(grid, QColor(base)), 1.2)
 
     def test_side_panel_has_one_frame(self) -> None:
         frame = QListView()

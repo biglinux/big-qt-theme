@@ -2037,6 +2037,11 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
         return false;
     }
 
+    case SH_Table_GridLineColor: {
+        // Visible where a table asks for its grid, as faint as the view's other edges.
+        const auto &palette(option ? option->palette : widget ? widget->palette() : QApplication::palette());
+        return static_cast<int>(KColorUtils::mix(palette.color(QPalette::Base), palette.color(QPalette::Text), AdwaitaMetrics::BorderAlpha).rgba());
+    }
     case SH_ComboBox_ListMouseTracking:
         return true;
     // libadwaita leaves a choice to clicks and keys; the wheel scrolls the page.
