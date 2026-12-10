@@ -114,9 +114,7 @@ void Renderer::loadConfig()
         _colorSchemeConfig = KSharedConfig::openConfig(colorSchemePath, KConfig::SimpleConfig);
     }
 
-    _viewFocusBrush = KStatefulBrush(KColorScheme::View, KColorScheme::FocusColor, _colorSchemeConfig);
     _viewHoverBrush = KStatefulBrush(KColorScheme::View, KColorScheme::HoverColor, _colorSchemeConfig);
-    _buttonFocusBrush = KStatefulBrush(KColorScheme::Button, KColorScheme::FocusColor, _colorSchemeConfig);
     _viewNeutralTextBrush = KStatefulBrush(KColorScheme::View, KColorScheme::NeutralText, _colorSchemeConfig);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     _contrastBias = KColorScheme::frameContrast();
@@ -1300,15 +1298,15 @@ QColor Renderer::markRingColor(const QPalette &palette, bool on, bool mouseOver,
     if (on) {
         return palette.color(AccentRole);
     }
-    qreal alpha = AdwaitaMetrics::TroughOverlayAlpha;
+    qreal alpha = AdwaitaMetrics::MarkRingAlpha;
     if (sunken) {
-        alpha = AdwaitaMetrics::TroughPressedOverlayAlpha;
+        alpha = AdwaitaMetrics::MarkRingPressedAlpha;
     } else if (mouseOver) {
-        alpha = AdwaitaMetrics::TroughHoverOverlayAlpha;
+        alpha = AdwaitaMetrics::MarkRingHoverAlpha;
     }
-    auto trough = palette.color(QPalette::WindowText);
-    trough.setAlphaF(AdwaitaMetrics::edgeAlpha(alpha));
-    return trough;
+    auto ring = palette.color(QPalette::WindowText);
+    ring.setAlphaF(AdwaitaMetrics::edgeAlpha(alpha));
+    return ring;
 }
 
 //______________________________________________________________________________
@@ -1370,11 +1368,12 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
         break;
 
     case CheckAnimated: {
-        auto animatedOutline = palette.color(QPalette::WindowText);
-        animatedOutline.setAlphaF(AdwaitaMetrics::TroughOverlayAlpha * (1 - animation));
+        // The resting unchecked ring, fading out as the accent fills in.
+        auto animatedOutline = markRingColor(palette, false, mouseOver, neutalHighlight, false);
+        animatedOutline.setAlphaF(animatedOutline.alphaF() * (1 - animation));
         painter->setPen(QPen(animatedOutline, 2));
-        adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
-        painter->setBrush(adwaitaAccent);
+        // From the unchecked surface to the accent, never through the background.
+        painter->setBrush(KColorUtils::mix(palette.color(QPalette::Base), adwaitaAccent, animation));
     }
         paintRoundedFrame(painter, frameRect, AllCorners, radius, painter->brush(), painter->pen());
         break;
@@ -1522,11 +1521,12 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
         paintRoundedFrame(painter, frameRect, AllCorners, frameRect.width() / 2, painter->brush(), painter->pen());
         break;
     case RadioAnimated: {
-        auto animatedOutline = palette.color(QPalette::WindowText);
-        animatedOutline.setAlphaF(AdwaitaMetrics::TroughOverlayAlpha * (1 - animation));
+        // The resting unchecked ring, fading out as the accent fills in.
+        auto animatedOutline = markRingColor(palette, false, mouseOver, neutalHighlight, false);
+        animatedOutline.setAlphaF(animatedOutline.alphaF() * (1 - animation));
         painter->setPen(QPen(animatedOutline, 2));
-        adwaitaAccent.setAlphaF(adwaitaAccent.alphaF() * animation);
-        painter->setBrush(adwaitaAccent);
+        // From the unchecked surface to the accent, never through the background.
+        painter->setBrush(KColorUtils::mix(palette.color(QPalette::Base), adwaitaAccent, animation));
     }
         paintRoundedFrame(painter, frameRect, AllCorners, frameRect.width() / 2, painter->brush(), painter->pen());
         break;

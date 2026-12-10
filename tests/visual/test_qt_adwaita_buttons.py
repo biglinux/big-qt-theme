@@ -461,7 +461,7 @@ class AdwaitaButtonTest(unittest.TestCase):
             button,
         )
 
-        self.assertEqual(size.height(), 38)
+        self.assertEqual(size.height(), 36)
 
     def test_elevated_button_text_centred_on_face(self) -> None:
         if not self.has_depth:
@@ -471,7 +471,7 @@ class AdwaitaButtonTest(unittest.TestCase):
             default=False,
             text="Center",
             button_text_color=ALIGNMENT_MARKER,
-            height=38,
+            height=36,
         )
 
         self.assertIn(
@@ -483,7 +483,7 @@ class AdwaitaButtonTest(unittest.TestCase):
         if not self.has_depth:
             return
 
-        image = self.render_text_tool_button(height=38)
+        image = self.render_text_tool_button(height=36)
 
         self.assertIn(
             self.marker_vertical_center(image),

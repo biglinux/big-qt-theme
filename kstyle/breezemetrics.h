@@ -54,8 +54,12 @@ static constexpr qreal DocumentTabAnimationDurationRatio = 0.75;
 static constexpr qreal TroughOverlayAlpha = 0.15;
 static constexpr qreal TroughHoverOverlayAlpha = 0.20;
 static constexpr qreal TroughPressedOverlayAlpha = 0.25;
+// The edge is all that shows an unchecked box or radio, so it takes WCAG's
+// 3:1 for controls in light and dark schemes; Adwaita's trough tone gives 1.3:1.
+static constexpr qreal MarkRingAlpha = 0.55;
+static constexpr qreal MarkRingHoverAlpha = 0.60;
+static constexpr qreal MarkRingPressedAlpha = 0.65;
 static constexpr qreal SliderSurfaceMix = 0.80;
-static constexpr qreal SliderOutlineAlpha = 0.10;
 static constexpr qreal SliderShadowAlpha = 0.20;
 static constexpr qreal DisabledOpacity = 0.50;
 static constexpr qreal StrongDisabledOpacity = 0.30;
@@ -108,20 +112,22 @@ static constexpr qreal DepthShadowTopInset = 2.0;
 static constexpr qreal DepthShadowBottomInset = 5.0;
 // How far a toolbar's light falls before it is just its plane.
 static constexpr int DepthSweepReach = 44;
-static constexpr int DepthButtonHeight = 38;
+static constexpr int DepthButtonHeight = 36;
 // A toolbar's moulded buttons keep the toolbar's height: their mould is at
 // most this short, so their face loses a pixel of height to it.
 static constexpr int ToolBarMouldOffset = 2;
 static constexpr int ToolBarMouldBlur = 4;
 static constexpr qreal DocumentTabSelectedMix = SelectedOverlayAlpha;
 static constexpr qreal ScrollBarGrooveAlpha = 0.10;
-static constexpr qreal ScrollBarHandleAlpha = 0.12;
-static constexpr qreal ScrollBarHandleHoverAlpha = 0.40;
-static constexpr qreal ScrollBarHandlePressedAlpha = 0.60;
-static constexpr int ControlHeight = 34;
-static constexpr int SpinButtonExtent = 34;
-static constexpr int SpinButtonDiameter = 30;
-static constexpr int ToolButtonExtent = 34;
+// The handle shows where the view stands: at rest it is thin but reads at
+// WCAG's 3:1 for controls; Adwaita's 0.12 gives 1.3:1.
+static constexpr qreal ScrollBarHandleAlpha = 0.50;
+static constexpr qreal ScrollBarHandleHoverAlpha = 0.60;
+static constexpr qreal ScrollBarHandlePressedAlpha = 0.70;
+static constexpr int ControlHeight = 32;
+static constexpr int SpinButtonExtent = 28;
+static constexpr int SpinButtonDiameter = 26;
+static constexpr int ToolButtonExtent = 32;
 static constexpr int CompactToolButtonExtent = 36;
 static constexpr qreal CompactToolButtonRadius = 6;
 static constexpr int ToolButtonInlineArrowSize = 4;
@@ -129,9 +135,9 @@ static constexpr int CompactToolButtonInlineArrowEndPadding = 6;
 static constexpr qreal ToolButtonInlineArrowOpacity = 0.55;
 static constexpr int UrlNavigatorToggleArrowSize = 6;
 static constexpr int DockTitleButtonMargin = 14;
-static constexpr int MenuItemHeight = 32;
-static constexpr int CompactMenuItemHeight = 28;
-static constexpr int MenuMargin = 6;
+static constexpr int MenuItemHeight = 28;
+static constexpr int CompactMenuItemHeight = 26;
+static constexpr int MenuMargin = 4;
 static constexpr int CompactMenuMargin = 2;
 static constexpr int CompactMenuVerticalMargin = 12;
 static constexpr int MenuPadding = 12;
@@ -150,9 +156,10 @@ static constexpr int TabHorizontalPadding = 12;
 static constexpr int TabIconTextSpacing = 2;
 static constexpr int TabCloseButtonExtent = 24;
 static constexpr int TabIconOpticalOffset = 1;
-static constexpr int ItemViewHeight = 34;
-static constexpr int NavigationSidebarItemHeight = 38;
-static constexpr int CompactNavigationSidebarItemHeight = 30;
+static constexpr int ItemViewHeight = 30;
+static constexpr int NavigationSidebarItemHeight = 32;
+static constexpr int NavigationSidebarGutter = 6;
+static constexpr int CompactNavigationSidebarItemHeight = 28;
 static constexpr int SliderGrooveThickness = 4;
 static constexpr int SelectionHorizontalInset = 4;
 static constexpr int SelectionVerticalInset = 2;
@@ -178,8 +185,10 @@ static constexpr int LayoutCastReach = LayoutCastX + LayoutCastBlur / 2;
 // The layered sidebar's inner ring of light.
 static constexpr qreal LayoutRingLightAlpha = 0.70;
 static constexpr qreal LayoutRingDarkAlpha = 0.07;
-// Room for the cast beside each toolbar control.
-static constexpr int ToolBarSpacing = 12;
+static constexpr int ToolBarSpacing = 2;
+// A raised button's cast reaches past its face; closer, one chip's shadow
+// lands under the next and the row reads as one block.
+static constexpr int RaisedToolBarSpacing = 12;
 static constexpr int CompactToolBarMargin = 0;
 static constexpr int CompactToolBarSpacing = 0;
 static constexpr int CompactMenuBarItemVerticalPadding = 1;
@@ -306,7 +315,7 @@ inline qreal &highContrastEdgeCache()
 //* A scroll bar's sizes, in pixels.
 struct ScrollBarSizes {
     int endMargin = 4;
-    int extent = 19;
+    int extent = 15;
     int minSliderLength = 36;
     //* The handle's width with the pointer over the bar, and at rest.
     int handleWidth = 8;
@@ -542,9 +551,9 @@ namespace Metrics
 static constexpr int Frame_FrameWidth = 2;
 
 // layout
-static constexpr int Layout_TopLevelMarginWidth = 10;
-static constexpr int Layout_ChildMarginWidth = 6;
-static constexpr int Layout_DefaultSpacing = 6;
+static constexpr int Layout_TopLevelMarginWidth = 4;
+static constexpr int Layout_ChildMarginWidth = 4;
+static constexpr int Layout_DefaultSpacing = 4;
 
 // line editors
 static constexpr int LineEdit_FrameWidth = 6;
@@ -581,7 +590,7 @@ static constexpr int MenuButton_IndicatorWidth = 20;
 
 // checkboxes and radio buttons
 static constexpr int CheckBox_Size = 20;
-static constexpr int CheckBox_FocusMarginWidth = 2;
+static constexpr int CheckBox_FocusMarginWidth = 4;
 static constexpr int CheckBox_ItemSpacing = 4;
 
 // menubar items
@@ -593,7 +602,7 @@ static constexpr int ToolBar_FrameWidth = 0;
 static constexpr int ToolBar_HandleExtent = 10;
 static constexpr int ToolBar_HandleWidth = 6;
 static constexpr int ToolBar_SeparatorWidth = 8;
-static constexpr int ToolBar_ItemMargin = 6;
+static constexpr int ToolBar_ItemMargin = 1;
 
 // progressbars
 static constexpr int ProgressBar_BusyIndicatorSize = 14;
@@ -614,13 +623,16 @@ static constexpr int TabBar_BaseOverlap = 2;
 
 // tab widget
 static constexpr int TabWidget_MarginWidth = 3;
+// Inside the edged card a framed tab widget draws: its edge keeps clear of a
+// page's own frames.
+static constexpr int TabWidget_FramedMarginWidth = 6;
 
 // toolbox
 static constexpr int ToolBox_TabItemSpacing = 4;
 static constexpr int ToolBox_TabMarginWidth = 8;
 
 // list headers
-static constexpr int Header_MarginWidth = 6;
+static constexpr int Header_MarginWidth = 4;
 static constexpr int Header_ItemSpacing = 4;
 static constexpr int Header_ArrowSize = 10;
 

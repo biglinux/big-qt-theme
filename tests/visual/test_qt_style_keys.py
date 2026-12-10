@@ -22,9 +22,13 @@ from PyQt6.QtDBus import QDBusConnection, QDBusMessage
 from PyQt6.QtGui import QColor, QImage, QPainter, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
+    QAbstractScrollArea,
     QApplication,
     QDialog,
     QDockWidget,
+    QFrame,
+    QGraphicsScene,
+    QGraphicsView,
     QHBoxLayout,
     QLabel,
     QListView,
@@ -46,9 +50,9 @@ STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
 CONTRAST_SCHEME = "StyleKeysContrast"
 CONTRAST_WINDOW = QColor(4, 5, 6)
 
-# Adwaita's row heights (breezemetrics.h): a plain row, and a sidebar's.
-ITEM_VIEW_HEIGHT = 34
-SIDEBAR_ITEM_HEIGHT = 38
+# Row heights (breezemetrics.h): a plain row, and a sidebar's.
+ITEM_VIEW_HEIGHT = 30
+SIDEBAR_ITEM_HEIGHT = 32
 
 
 def prepare_settings() -> str:
@@ -144,11 +148,11 @@ class StyleKeysTest(unittest.TestCase):
     def test_scroll_bar_handle_reads_keys(self) -> None:
         style = self.application.style()
         self.addCleanup(reload_style_settings, self.application, self.stock_settings)
-        # Defaults keep an 8 px handle, 3 px at rest and a 19 px extent;
+        # Defaults keep an 8 px handle, 3 px at rest and a 15 px extent;
         # otherwise the thickness, its percentage at rest, and the thickness
         # plus padding on each side and the separator's pixel.
         cases = {
-            "": (19, 8, 3),
+            "": (15, 8, 3),
             (
                 "ScrollBarSliderThicknessMouseOver=12\n"
                 "ScrollBarSliderThicknessMouseNotOverPercent=50\n"
@@ -336,6 +340,77 @@ class StyleKeysTest(unittest.TestCase):
                 self.stock_contrast, lambda: send_appearance(portal, "contrast", 0)
             )
         )
+
+    def test_sidebar_takes_the_tools_area_tone_without_a_set_color(self) -> None:
+        # The sidebar and the toolbars above it frame the view in one tone, as
+        # libadwaita's sidebar and header bar do. Dolphin's places view is
+        # styled apart, its Window shifted for its section titles.
+        class KFilePlacesView(QListView):
+            pass
+
+        unset = self.stock_settings.replace("SidebarBackground=200,210,230\n", "")
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        reload_style_settings(self.application, unset)
+        # prepare_settings() gives the scheme's header this color.
+        header = QColor(200, 210, 230)
+        for kind in (QListWidget, KFilePlacesView):
+            with self.subTest(view=kind.__name__):
+                sidebar = kind()
+                sidebar.setProperty("_kde_side_panel_view", True)
+                palette = sidebar.palette()
+                palette.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
+                sidebar.setPalette(palette)
+                sidebar.resize(160, 120)
+                sidebar.show()
+                sidebar.activateWindow()
+                self.assertTrue(QTest.qWaitForWindowActive(sidebar))
+                fill = sidebar.grab().toImage().pixelColor(80, 100)
+                sidebar.close()
+                self.assertEqual(fill.rgb(), header.rgb(), fill.name())
+
+    def test_sidebar_keeps_a_gutter_around_its_rows(self) -> None:
+        # libadwaita's sidebar rows sit 6 px in from the pane's edges.
+        sidebar = QListWidget()
+        sidebar.setProperty("_kde_side_panel_view", True)
+        sidebar.addItem("Home")
+        sidebar.resize(160, 120)
+        sidebar.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(sidebar))
+        viewport = sidebar.viewport().geometry()
+        sidebar.close()
+        self.assertEqual(viewport.left(), 6)
+        self.assertEqual(sidebar.width() - 1 - viewport.right(), 6)
+
+    def test_dolphin_labels_selection_in_its_text_color(self) -> None:
+        # Dolphin labels a selected item in the selection text color; on the
+        # light tint the style selects with, white would not read. It reads
+        # the palette from its viewport, a QGraphicsView, then from its scene.
+        class KItemListContainer(QAbstractScrollArea):
+            pass
+
+        container = KItemListContainer()
+        scene = QGraphicsScene(container)
+        container.setViewport(QGraphicsView(scene))
+        container.setFrameShape(QFrame.Shape.NoFrame)
+        container.ensurePolished()
+        role = QPalette.ColorRole
+
+        def labels() -> tuple[str, str]:
+            return (
+                container.viewport().palette().color(role.HighlightedText).name(),
+                scene.palette().color(role.HighlightedText).name(),
+            )
+
+        text = container.viewport().palette().color(role.Text).name()
+        self.assertEqual(labels(), (text, text))
+
+        stock = QPalette(self.application.palette())
+        self.addCleanup(self.application.setPalette, stock)
+        changed = QPalette(stock)
+        changed.setColor(role.Text, QColor("#123456"))
+        self.application.setPalette(changed)
+        QTest.qWait(10)
+        self.assertEqual(labels(), ("#123456", "#123456"))
 
     def test_high_contrast_surfaces_opaque(self) -> None:
         # Every opacity key, and the sidebar's alpha, at 60 %: alpha 153.

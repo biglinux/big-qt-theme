@@ -244,6 +244,7 @@ private:
     bool drawFrameFocusRectPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameMenuPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameGroupBoxPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
+    bool drawFrameTabWidgetPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameWindowPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
 
     bool drawIndicatorArrowUpPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
@@ -473,6 +474,10 @@ private:
     std::unique_ptr<MdiWindowShadowFactory> _mdiWindowShadowFactory;
     std::unique_ptr<SplitterFactory> _splitterFactory;
     std::unique_ptr<ToolsArea> _toolsArea;
+
+    //* The last input was the keyboard, not the pointer: as GTK's focus-visible,
+    //* it decides whether an item view's current row rings.
+    bool _keyboardNavigation = false;
     std::unique_ptr<BigPrivate::TabBarData> _tabBarData;
 
     //* icon hash

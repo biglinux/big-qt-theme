@@ -503,26 +503,15 @@ private Q_SLOTS:
         QCOMPARE(frame.decoration->resizeOnlyBorderTop(), reach);
     }
 
-    void separatorOnlyWhereWindowColorDiffers()
+    void titleBarMeetsTheWindowWithoutALine()
     {
+        // libadwaita's header bar draws no line above the content.
         Frame frame;
         QVERIFY(frame.initialized);
-        const int foot = int(frame.decoration->borderTop()) - 1;
-        const auto separated = [&frame, foot] {
-            const QImage image = paintedFrame(frame);
-            return image.pixelColor(100, foot) != image.pixelColor(100, foot - 2);
-        };
-
         frame.window().setWindowColor(Qt::white);
-        QVERIFY(separated());
-
-        frame.window().setActive(false);
-        QVERIFY(!separated());
-        frame.window().setActive(true);
-
-        // The bar is (30, 30, 30): a toolbar of that color continues it.
-        frame.window().setWindowColor(QColor(30, 30, 30));
-        QVERIFY(!separated());
+        const int foot = int(frame.decoration->borderTop()) - 1;
+        const QImage image = paintedFrame(frame);
+        QCOMPARE(image.pixelColor(100, foot), image.pixelColor(100, foot - 2));
     }
 
     void tiledWindowSquaresEveryCorner_data()

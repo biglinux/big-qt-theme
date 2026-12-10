@@ -57,7 +57,7 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | `DepthSweepLit` | 0-100 % | `21` | Light at the top of a tool bar |
 | `DepthSweepShade` | 0-100 % | `3` | Shade where a tool bar's light ends |
 | `DepthFoldAlpha` | 0-100 % | `29` | Edge between a tool bar and the content |
-| `SidebarBackground` | colour | `0,0,0,0` | Fill of a navigation sidebar; its alpha is the sidebar's opacity, transparent keeps the window's |
+| `SidebarBackground` | colour | `0,0,0,0` | Fill of a navigation sidebar; its alpha is the sidebar's opacity, transparent takes the tools area's, so sidebar and toolbars frame the view in one tone |
 | `SidebarCurrentTint` | 0-100 % | `0` | Accent tint of the sidebar's current row, which then gets an accent bar and bold text |
 | `Layout` | `integrated`, `floating`, `layers` | `integrated` | Content as part of the window, as floating cards, or as stacked layers |
 | `LayoutPlane` | colour | `207,211,218` | What lies around the cards: the window, its bars and the gaps |
@@ -83,14 +83,14 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | `ScrollBarTopBottomMargins` | 0-20 px | `4` | Space at both ends of the groove |
 | `ScrollBarSliderThicknessMouseOver` | 1-50 px | `8` | Handle width under the pointer |
 | `ScrollBarSliderThicknessMouseNotOverPercent` | 1-100 % | `38` | Handle width at rest, as a share of the width above |
-| `ScrollBarSliderPadding` | 0-20 px | `5` | Space beside the handle |
+| `ScrollBarSliderPadding` | 0-20 px | `3` | Space beside the handle |
 | `ScrollBarMinSliderHeight` | 5-80 px | `36` | Shortest handle |
 | `MnemonicsMode` | `MN_NEVER`, `MN_AUTO`, `MN_ALWAYS` | `MN_AUTO` | Underlined accelerator letters: never, while Alt is held, always |
 | `ToolBarDrawItemSeparator` | bool | `true` | Separators between tool bar items |
 | `ViewDrawFocusIndicator` | bool | `true` | Ring around the current row of a list or table |
 | `SliderDrawTickMarks` | bool | `true` | Tick marks on sliders that ask for them |
 | `ViewInvertSortIndicator` | bool | `true` | The sort arrow points down when the largest value is on top |
-| `TabBarDrawCenteredTabs` | bool | `false` | Tabs centred instead of left aligned |
+| `TabBarDrawCenteredTabs` | bool | `false` | Document mode tabs centred too; tabs over a framed page are always centred |
 | `DockWidgetDrawFrame` | bool | `false` | Frame around dock widgets |
 | `SidePanelDrawFrame` | bool | `false` | Frame around side panels |
 | `WindowDragMode` | `WD_NONE`, `WD_MINIMAL`, `WD_FULL` | `WD_MINIMAL` | Drag the window from no empty area, from bars only, or from any empty area |
@@ -106,7 +106,6 @@ read by the decoration and, where the style draws next to the bar, by the style.
 
 | Key | Type, range | Default | Effect |
 |---|---|---|---|
-| `DrawTitleBarSeparator` | bool | `true` | Line between the title bar and the window |
 | `BoldTitle` | bool | `true` | Bold window title |
 | `WindowCornerRadius` | 0-24 px | `15` | Corner radius of the window, libadwaita's by default |
 | `ButtonShape` | `circle`, `square`, `icon`, `integrated` | `circle` | Minimise, maximise and close as a circle, a rounded square, the glyph alone with its shape under the pointer, or slots laid into the bar |

@@ -23,6 +23,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QFrame,
     QGroupBox,
+    QHeaderView,
     QLineEdit,
     QListView,
     QMainWindow,
@@ -32,7 +33,11 @@ from PyQt6.QtWidgets import (
     QStyle,
     QStyleOption,
     QStyleOptionGroupBox,
+    QStyleOptionHeader,
+    QStyleOptionHeaderV2,
     QStyleOptionSlider,
+    QTableView,
+    QTabWidget,
     QWidget,
 )
 from style_under_test import big_application
@@ -255,8 +260,90 @@ class AdwaitaFrameTest(unittest.TestCase):
                 palette.color(group, QPalette.ColorRole.PlaceholderText),
                 palette.color(group, QPalette.ColorRole.Base),
             ),
-            3.0,
+            # Text takes 4.5:1; a disabled field is exempt, kept at 3:1.
+            4.5 if is_enabled else 3.0,
         )
+
+    def test_header_label_reads_at_text_contrast(self) -> None:
+        # A column header's label is dimmed at rest, but it is text: 4.5:1.
+        for window, base, text in (
+            ("#efefef", "#ffffff", "#1f1f1f"),
+            ("#2e2e32", "#222227", "#ffffff"),
+            # The header's view surface lighter than a black window.
+            ("#000000", "#303030", "#ffffff"),
+        ):
+            with self.subTest(window=window):
+                header = QHeaderView(Qt.Orientation.Horizontal)
+                option = QStyleOptionHeader()
+                option.initFrom(header)
+                option.rect = QRect(0, 0, 160, 26)
+                option.text = "Name"
+                option.state = QStyle.StateFlag.State_Enabled
+                for role, color in (
+                    (QPalette.ColorRole.Window, window),
+                    (QPalette.ColorRole.Base, base),
+                    (QPalette.ColorRole.WindowText, text),
+                ):
+                    option.palette.setColor(role, QColor(color))
+                for surface in (window, base):
+                    image = QImage(160, 26, QImage.Format.Format_ARGB32_Premultiplied)
+                    image.fill(QColor(surface))
+                    painter = QPainter(image)
+                    header.style().drawControl(
+                        QStyle.ControlElement.CE_HeaderLabel, option, painter, header
+                    )
+                    painter.end()
+                    label = max(
+                        (image.pixelColor(x, y) for y in range(26) for x in range(160)),
+                        key=lambda pixel: contrast_ratio(pixel, QColor(surface)),
+                    )
+                    self.assertGreaterEqual(
+                        contrast_ratio(label, QColor(surface)), 4.5, label.name()
+                    )
+
+    def test_long_header_label_starts_at_its_section(self) -> None:
+        # A label wider than its section, left unelided, starts at the section's
+        # leading edge instead of losing letters on both sides of its center; an
+        # elided one keeps its room, where Qt ends it with an ellipsis.
+        header = QHeaderView(Qt.Orientation.Horizontal)
+        for elide in (Qt.TextElideMode.ElideNone, Qt.TextElideMode.ElideRight):
+            with self.subTest(elide=elide.name):
+                option = QStyleOptionHeaderV2()
+                option.initFrom(header)
+                option.text = "Máscara de rede"
+                option.textElideMode = elide
+                option.textAlignment = Qt.AlignmentFlag.AlignCenter
+                option.state = QStyle.StateFlag.State_Enabled
+                option.palette.setColor(QPalette.ColorRole.Window, QColor("#ffffff"))
+                option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#000000"))
+                # A 60 px section from x 20, given as QHeaderView gives the label's room.
+                option.rect = QRect(20, 0, 60, 26)
+                option.rect = header.style().subElementRect(
+                    QStyle.SubElement.SE_HeaderLabel, option, header
+                )
+                room = QRect(option.rect)
+                image = QImage(120, 26, QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(QColor("#ffffff"))
+                painter = QPainter(image)
+                header.style().drawControl(
+                    QStyle.ControlElement.CE_HeaderLabel, option, painter, header
+                )
+                painter.end()
+                painted = [
+                    x
+                    for x in range(120)
+                    if any(
+                        image.pixelColor(x, y) != QColor("#ffffff") for y in range(26)
+                    )
+                ]
+                # Qt clips the label to the room it is drawn in: centered, the
+                # first letters fall outside; from the leading edge, the label
+                # starts in the section's padding.
+                self.assertGreaterEqual(min(painted), 20)
+                if elide == Qt.TextElideMode.ElideNone:
+                    self.assertLess(min(painted), room.left())
+                else:
+                    self.assertGreaterEqual(min(painted), room.left())
 
     def test_entry_icon_sits_at_entry_padding(self) -> None:
         # libadwaita's entry: padding-left 9px, a 16px icon (_entries.scss).
@@ -282,6 +369,53 @@ class AdwaitaFrameTest(unittest.TestCase):
     def test_adwaita_disabled_entry_placeholder_stays_legible(self) -> None:
         self.assert_placeholder_contrast(is_enabled=False)
 
+    def test_tab_pages_sit_in_an_edged_card(self) -> None:
+        def render(document_mode: bool) -> tuple[QImage, QRect, QColor]:
+            tabs = QTabWidget()
+            tabs.setDocumentMode(document_mode)
+            tabs.addTab(QWidget(), "General")
+            tabs.addTab(QWidget(), "Network")
+            tabs.resize(240, 160)
+            tabs.show()
+            QTest.qWaitForWindowExposed(tabs)
+            page = tabs.widget(0)
+            pane = QRect(page.mapTo(tabs, page.rect().topLeft()), page.size())
+            image = tabs.grab().toImage()
+            window = tabs.palette().color(QPalette.ColorRole.Window)
+            tabs.close()
+            return image, pane, window
+
+        image, pane, window = render(False)
+        middle = pane.center().y()
+        edge = [image.pixelColor(x, middle) for x in range(0, pane.left())]
+        self.assertTrue(any(color != window for color in edge), edge)
+        self.assertEqual(image.pixelColor(pane.center()), window)
+
+        image, pane, window = render(True)
+        middle = pane.center().y()
+        edge = [image.pixelColor(x, middle) for x in range(0, pane.left())]
+        self.assertTrue(all(color == window for color in edge), edge)
+
+    def test_table_grid_shows_on_the_view(self) -> None:
+        for base, text in (("#ffffff", "#1f1f1f"), ("#222227", "#ffffff")):
+            with self.subTest(base=base):
+                view = QTableView()
+                palette = QPalette(view.palette())
+                palette.setColor(QPalette.ColorRole.Base, QColor(base))
+                palette.setColor(QPalette.ColorRole.Text, QColor(text))
+                # Big's dark palette sets Mid next to the view's color.
+                palette.setColor(QPalette.ColorRole.Mid, QColor(base))
+                option = QStyleOption()
+                option.initFrom(view)
+                option.palette = palette
+                grid = QColor.fromRgba(
+                    view.style().styleHint(
+                        QStyle.StyleHint.SH_Table_GridLineColor, option, view
+                    )
+                    & 0xFFFFFFFF
+                )
+                self.assertGreaterEqual(contrast_ratio(grid, QColor(base)), 1.2)
+
     def test_side_panel_has_one_frame(self) -> None:
         frame = QListView()
         frame.setProperty("_kde_side_panel_view", True)
@@ -289,28 +423,66 @@ class AdwaitaFrameTest(unittest.TestCase):
         frame.ensurePolished()
         self.assertEqual(frame.frameShape(), QFrame.Shape.NoFrame)
 
-    def test_adwaita_idle_scrollbar_handle_is_subtle(self) -> None:
-        scrollbar = QScrollBar(Qt.Orientation.Vertical)
-        scrollbar.resize(20, 100)
-        scrollbar.ensurePolished()
-        option = scrollbar_option(scrollbar, Qt.Orientation.Vertical)
-        option.rect = QRect(scrollbar.rect())
-        option.state = QStyle.StateFlag.State_Enabled
-        option.activeSubControls = QStyle.SubControl.SC_None
-        option.palette.setColor(QPalette.ColorRole.Window, QColor("#2e2e32"))
-        option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#ffffff"))
-        image = QImage(scrollbar.size(), QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(QColor("#2e2e32"))
-        painter = QPainter(image)
-        scrollbar.style().drawControl(
-            QStyle.ControlElement.CE_ScrollBarSlider,
-            option,
-            painter,
-            scrollbar,
-        )
-        painter.end()
+    def test_slider_ticks_meet_non_text_contrast(self) -> None:
+        # The ticks mark the stops a slider takes: 3:1, as other control edges.
+        for window, text in (("#efefef", "#1f1f1f"), ("#2e2e32", "#ffffff")):
+            with self.subTest(window=window):
+                slider = QSlider(Qt.Orientation.Horizontal)
+                slider.setRange(0, 10)
+                slider.setTickInterval(5)
+                slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+                palette = slider.palette()
+                palette.setColor(QPalette.ColorRole.Window, QColor(window))
+                palette.setColor(QPalette.ColorRole.WindowText, QColor(text))
+                slider.setPalette(palette)
+                slider.resize(300, 40)
+                slider.ensurePolished()
+                image = QImage(slider.size(), QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(QColor(window))
+                slider.render(image)
+                strongest = max(
+                    (
+                        image.pixelColor(x, y)
+                        for y in range(image.height() - 12, image.height())
+                        for x in range(140, 300)
+                    ),
+                    key=lambda pixel: contrast_ratio(pixel, QColor(window)),
+                )
+                self.assertGreaterEqual(
+                    contrast_ratio(strongest, QColor(window)), 3.0, strongest.name()
+                )
 
-        self.assertLessEqual(image.pixelColor(image.rect().center()).value(), 75)
+    def test_idle_scrollbar_handle_meets_non_text_contrast(self) -> None:
+        # WCAG 1.4.11: the handle is what shows where the view stands. At rest
+        # it stays thin, but reads at 3:1 on light and dark planes.
+        for window, text in (("#ffffff", "#1f1f1f"), ("#222227", "#ffffff")):
+            with self.subTest(window=window):
+                scrollbar = QScrollBar(Qt.Orientation.Vertical)
+                scrollbar.resize(20, 100)
+                scrollbar.ensurePolished()
+                option = scrollbar_option(scrollbar, Qt.Orientation.Vertical)
+                option.rect = QRect(scrollbar.rect())
+                option.state = QStyle.StateFlag.State_Enabled
+                option.activeSubControls = QStyle.SubControl.SC_None
+                option.palette.setColor(QPalette.ColorRole.Window, QColor(window))
+                option.palette.setColor(QPalette.ColorRole.WindowText, QColor(text))
+                image = QImage(
+                    scrollbar.size(), QImage.Format.Format_ARGB32_Premultiplied
+                )
+                image.fill(QColor(window))
+                painter = QPainter(image)
+                scrollbar.style().drawControl(
+                    QStyle.ControlElement.CE_ScrollBarSlider,
+                    option,
+                    painter,
+                    scrollbar,
+                )
+                painter.end()
+
+                handle = image.pixelColor(image.rect().center())
+                self.assertGreaterEqual(
+                    contrast_ratio(handle, QColor(window)), 3.0, handle.name()
+                )
 
     def test_slider_ticks_even_at_fractional_scale(self) -> None:
         slider = QSlider(Qt.Orientation.Horizontal)
@@ -341,6 +513,69 @@ class AdwaitaFrameTest(unittest.TestCase):
 
         self.assertEqual(len(widths), 13)
         self.assertEqual(set(widths), {1}, widths)
+
+    def render_slider(
+        self, colors: dict[QPalette.ColorRole, str]
+    ) -> tuple[QImage, QRect]:
+        """A horizontal slider at its start, and its handle's rectangle."""
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.resize(200, 30)
+        palette = slider.palette()
+        for role, color in colors.items():
+            palette.setColor(role, QColor(color))
+        slider.setPalette(palette)
+        slider.ensurePolished()
+        image = QImage(slider.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor(colors[QPalette.ColorRole.Window]))
+        slider.render(image)
+
+        option = QStyleOptionSlider()
+        slider.initStyleOption(option)
+        handle = slider.style().subControlRect(
+            QStyle.ComplexControl.CC_Slider,
+            option,
+            QStyle.SubControl.SC_SliderHandle,
+            slider,
+        )
+        return image, handle
+
+    def test_slider_handle_stays_light_under_a_light_accent(self) -> None:
+        # BigStyle's dark schemes pair a light accent with dark text on it.
+        image, handle = self.render_slider(
+            {
+                QPalette.ColorRole.Window: "#282e3a",
+                QPalette.ColorRole.Base: "#1e2430",
+                QPalette.ColorRole.Highlight: "#84afff",
+                QPalette.ColorRole.HighlightedText: "#09152c",
+            }
+        )
+        knob = image.pixelColor(handle.center())
+
+        self.assertGreaterEqual(
+            contrast_ratio(knob, QColor("#282e3a")), 3.0, knob.name()
+        )
+
+    def test_slider_handle_edge_meets_non_text_contrast(self) -> None:
+        # WCAG 1.4.11: a white knob on a near-white window shows only by its edge.
+        window = QColor("#f4f7fc")
+        image, handle = self.render_slider(
+            {
+                QPalette.ColorRole.Window: window.name(),
+                QPalette.ColorRole.Base: "#ffffff",
+                QPalette.ColorRole.WindowText: "#202733",
+                QPalette.ColorRole.Text: "#202733",
+            }
+        )
+        row = handle.center().y()
+        edge = max(
+            (
+                image.pixelColor(x, row)
+                for x in range(handle.left(), handle.right() + 1)
+            ),
+            key=lambda pixel: contrast_ratio(pixel, window),
+        )
+
+        self.assertGreaterEqual(contrast_ratio(edge, window), 3.0, edge.name())
 
 
 if __name__ == "__main__":

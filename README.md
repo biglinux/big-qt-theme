@@ -2,8 +2,10 @@
 
 The Qt application style and KWin window decoration that make Qt programs look like GTK ones on the Big desktop.
 
-- Qt programs drawn as libadwaita draws GTK ones: Adwaita metrics and state
+- Qt programs drawn as libadwaita draws GTK ones: Adwaita shapes and state
   overlays, an accent-filled default button and a tinted current sidebar row.
+- Denser spacing than libadwaita's: Qt programs show more options per window,
+  and at GTK's spacing their dialogs do not fit a 720p screen.
 - The relief, translucency and layout BigStyle publishes, in both toolkits.
 - High contrast from the settings portal, with no restart.
 - A window frame that matches the Big compositor's, for sessions that run KWin.

@@ -279,7 +279,9 @@ class AdwaitaNavigationTest(unittest.TestCase):
         self.assertGreaterEqual(size.width(), 36)
         self.assertEqual(size.height(), 36)
 
-    def test_url_navigator_entry_surface_is_flat(self) -> None:
+    def test_url_navigator_is_one_field_in_both_modes(self) -> None:
+        # As GTK's path bar, the location sits in one rounded field, whether
+        # it shows the path's buttons or the editor.
         navigator = KUrlNavigator()
         self.assertTrue(navigator.inherits("KUrlNavigator"))
         navigator.resize(180, 34)
@@ -292,31 +294,59 @@ class AdwaitaNavigationTest(unittest.TestCase):
         option.state |= QStyle.StateFlag.State_Sunken
 
         untouched = QColor("#ff00ff")
-        image = QImage(navigator.size(), QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(untouched)
-        painter = QPainter(image)
-        navigator.style().drawPrimitive(
-            QStyle.PrimitiveElement.PE_FrameLineEdit,
-            option,
-            painter,
-            navigator,
-        )
-        painter.end()
 
-        self.assertEqual(image.pixelColor(image.rect().center()), untouched)
+        def field_center() -> QColor:
+            image = QImage(navigator.size(), QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(untouched)
+            painter = QPainter(image)
+            navigator.style().drawPrimitive(
+                QStyle.PrimitiveElement.PE_FrameLineEdit, option, painter, navigator
+            )
+            painter.end()
+            return image.pixelColor(image.rect().center())
 
+        breadcrumbs = field_center()
         editor = QLineEdit(navigator)
         editor.show()
-        image.fill(untouched)
-        painter.begin(image)
-        navigator.style().drawPrimitive(
-            QStyle.PrimitiveElement.PE_FrameLineEdit,
-            option,
-            painter,
-            navigator,
-        )
-        painter.end()
-        self.assertNotEqual(image.pixelColor(image.rect().center()), untouched)
+        editing = field_center()
+
+        self.assertNotEqual(breadcrumbs, untouched)
+        self.assertEqual(breadcrumbs, editing)
+
+    def test_url_navigator_wears_its_field_with_the_background_off(self) -> None:
+        # Dolphin turns KUrlNavigator's own background off in its toolbar, so
+        # the style lays the field under the path's buttons itself.
+        window = QWidget()
+        window.setAutoFillBackground(True)
+        navigator = KUrlNavigator(window)
+        navigator.setGeometry(10, 10, 180, 32)
+        window.resize(200, 52)
+        window.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(window))
+        image = window.grab().toImage()
+        backdrop = image.pixelColor(2, 2)
+        field = image.pixelColor(100, 26)
+        self.assertNotEqual(field, backdrop, field.name())
+
+        editor = QLineEdit(navigator)
+        editor.setFrame(False)
+        editor.setGeometry(navigator.rect())
+        editor.setStyleSheet("background: transparent")
+        editor.show()
+        QTest.qWait(20)
+        image = window.grab().toImage()
+        self.assertEqual(image.pixelColor(100, 26), backdrop)
+
+    def test_dolphin_status_bar_continues_the_view(self) -> None:
+        # Dolphin's status bar sits at the foot of the file view: it takes the
+        # view's plane, as libadwaita keeps a content column in one tone.
+        class DolphinStatusBar(QWidget):
+            pass
+
+        status = DolphinStatusBar()
+        status.ensurePolished()
+        self.assertTrue(status.autoFillBackground())
+        self.assertEqual(status.backgroundRole(), QPalette.ColorRole.Base)
 
     def test_completion_popup_selection_is_neutral(self) -> None:
         completion = KCompletionBox()

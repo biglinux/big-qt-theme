@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
 from style_under_test import big_application
 
 WINDOW = QColor(240, 240, 240)
+BASE = QColor(255, 255, 255)
 TEXT = QColor(0, 0, 0)
 # HighContrastEdgeAlpha's default: edges take half the text colour.
 EDGE = QColor(120, 120, 120)
@@ -76,7 +77,15 @@ class ContrastTest(unittest.TestCase):
                 return pixel
         self.fail(f"{type(control).__name__} painted nothing at its left edge")
 
-    def render_ring(self, control: QWidget, *, hovered: bool) -> QColor:
+    def render_ring(
+        self,
+        control: QWidget,
+        *,
+        hovered: bool,
+        window: QColor = WINDOW,
+        base: QColor = BASE,
+        text: QColor = TEXT,
+    ) -> QColor:
         """The strongest pixel of an unchecked mark's left edge, on its middle row."""
         control.setProperty("_kde_no_animations", True)
         primitive = (
@@ -87,18 +96,37 @@ class ContrastTest(unittest.TestCase):
         option = QStyleOptionButton()
         option.initFrom(control)
         option.rect = QRect(2, 2, 20, 20)
-        option.palette.setColor(QPalette.ColorRole.Window, WINDOW)
-        option.palette.setColor(QPalette.ColorRole.Base, QColor(255, 255, 255))
-        option.palette.setColor(QPalette.ColorRole.WindowText, TEXT)
+        option.palette.setColor(QPalette.ColorRole.Window, window)
+        option.palette.setColor(QPalette.ColorRole.Base, base)
+        option.palette.setColor(QPalette.ColorRole.WindowText, text)
         option.state = QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_Off
         if hovered:
             option.state |= QStyle.StateFlag.State_MouseOver
         image = QImage(24, 24, QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(WINDOW)
+        image.fill(window)
         painter = QPainter(image)
         control.style().drawPrimitive(primitive, option, painter, control)
         painter.end()
-        return min((image.pixelColor(x, 12) for x in range(2, 8)), key=QColor.lightness)
+        return max(
+            (image.pixelColor(x, 12) for x in range(2, 8)),
+            key=lambda pixel: contrast_ratio(pixel, window),
+        )
+
+    def test_unchecked_mark_ring_meets_non_text_contrast(self) -> None:
+        # WCAG 1.4.11: the edge is all that shows an unchecked box, so it needs 3:1.
+        schemes = {
+            "light": (QColor("#f4f7fc"), QColor("#ffffff"), QColor("#202733")),
+            "dark": (QColor("#282e3a"), QColor("#1e2430"), QColor("#e3e8f0")),
+        }
+        for scheme, (window, base, text) in schemes.items():
+            for control in (QCheckBox(), QRadioButton()):
+                with self.subTest(scheme=scheme, control=type(control).__name__):
+                    ring = self.render_ring(
+                        control, hovered=False, window=window, base=base, text=text
+                    )
+                    self.assertGreaterEqual(
+                        contrast_ratio(ring, window), 3.0, ring.name()
+                    )
 
     def test_hovered_mark_ring_keeps_its_weight(self) -> None:
         for control in (QCheckBox(), QRadioButton()):

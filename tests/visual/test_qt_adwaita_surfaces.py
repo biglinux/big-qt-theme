@@ -122,13 +122,13 @@ class AdwaitaSurfaceTest(unittest.TestCase):
         )
 
         if self.is_compact:
-            self.assertEqual(menu_item_size.height(), 28)
+            self.assertEqual(menu_item_size.height(), 26)
             self.assertEqual(menu_margins, (2, 12))
             self.assertEqual(separator_size.height(), 8)
             self.assertEqual(menu_bar_size.height(), text_height + 1)
         else:
-            self.assertEqual(menu_item_size.height(), 32)
-            self.assertEqual(menu_margins, (6, 6))
+            self.assertEqual(menu_item_size.height(), 28)
+            self.assertEqual(menu_margins, (4, 4))
             self.assertEqual(menu_bar_size.height(), text_height + 2 * 6)
 
     def test_progress_bar_is_six_pixels_thick(self) -> None:
@@ -320,12 +320,8 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             self.assertEqual(tool_button_size, QSize(36, 36))
             self.assertEqual(tool_bar_metrics, (0, 0))
         else:
-            self.assertEqual(tool_button_size, QSize(34, 34))
-            # Spacing, not margin: a soft cast needs room beside it, and at the
-            # previous six pixels the pair from one chip landed under the chip
-            # next to it and the row read as one smeared block. The item margin
-            # and the button size are unchanged, so hit targets are too.
-            self.assertEqual(tool_bar_metrics, (6, 12))
+            self.assertEqual(tool_button_size, QSize(32, 32))
+            self.assertEqual(tool_bar_metrics, (1, 2))
 
     def test_round_toolbar_button_needs_request(self) -> None:
         def render_button(is_explicitly_round: bool) -> QImage:
@@ -432,7 +428,7 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             )
             self.assertLess(channel_spread, 5)
 
-        expected_height = 30 if self.is_compact else 38
+        expected_height = 28 if self.is_compact else 32
         expected_selected = QColor("#e4e4e4") if self.is_compact else QColor("#e8e8e8")
         self.assertEqual(item_size.height(), expected_height)
         self.assertEqual(selected, expected_selected)

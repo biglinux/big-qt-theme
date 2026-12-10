@@ -78,8 +78,7 @@ WindowShadows::~WindowShadows()
 //______________________________________________
 void WindowShadows::reset()
 {
-    _tiles.clear();
-    _shadowTiles = TileSet();
+    _shadowsByRadius.clear();
 }
 
 //_______________________________________________________
@@ -178,11 +177,14 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
     bool active = true;
 
     CompositeShadowParams params = lookupShadowParams(_renderer->decorationConfig()->shadowSize(active));
-
     if (params.isNone()) {
         return TileSet();
-    } else if (_shadowTiles.isValid()) {
-        return _shadowTiles;
+    }
+
+    const qreal radius = shadowRadius(widget);
+    Shadow &shadow = _shadowsByRadius[qRound(radius * 100)];
+    if (shadow.tiles.isValid()) {
+        return shadow.tiles;
     }
 
     const qreal dpr = devicePixelRatio(widget);
@@ -200,10 +202,10 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
     const QSize boxSize =
         BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
 
-    const qreal frameRadius = _renderer->frameRadius();
+    const qreal borderRadius = radius * dpr;
 
     BoxShadowRenderer shadowRenderer;
-    shadowRenderer.setBorderRadius(frameRadius);
+    shadowRenderer.setBorderRadius(borderRadius);
     shadowRenderer.setBoxSize(boxSize);
 
     shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius, withOpacity(color, params.shadow1.opacity * strength));
@@ -212,12 +214,27 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
     QImage shadowTexture = shadowRenderer.render();
 
     const QRect outerRect(QPoint(0, 0), shadowTexture.size());
-    BoxShadowRenderer::cutOutWindow(shadowTexture, outerRect - shadowExtent(params), frameRadius);
+    BoxShadowRenderer::cutOutWindow(shadowTexture, outerRect - shadowExtent(params), borderRadius);
 
     const QPoint innerRectTopLeft = outerRect.center();
-    _shadowTiles = TileSet(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);
+    shadow.tiles = TileSet(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);
+    for (const int tile : {1, 2, 5, 8, 7, 6, 3, 0}) {
+        shadow.platformTiles.append(createTile(shadow.tiles.pixmap(tile)));
+    }
 
-    return _shadowTiles;
+    return shadow.tiles;
+}
+
+//_______________________________________________________
+qreal WindowShadows::shadowRadius(QWidget *widget) const
+{
+    if (isMenu(widget)) {
+        return AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactMenuPopoverRadius : AdwaitaMetrics::popoverRadius();
+    }
+    if (widget->inherits("QComboBoxPrivateContainer")) {
+        return AdwaitaMetrics::popoverRadius();
+    }
+    return _renderer->frameRadius();
 }
 
 //_______________________________________________________
@@ -294,25 +311,6 @@ bool WindowShadows::acceptWidget(QWidget *widget) const
 }
 
 //______________________________________________
-const QVector<KWindowShadowTile::Ptr> &WindowShadows::createShadowTiles()
-{
-    // make sure size is valid
-    if (_tiles.isEmpty()) {
-        _tiles = {createTile(_shadowTiles.pixmap(1)),
-                  createTile(_shadowTiles.pixmap(2)),
-                  createTile(_shadowTiles.pixmap(5)),
-                  createTile(_shadowTiles.pixmap(8)),
-                  createTile(_shadowTiles.pixmap(7)),
-                  createTile(_shadowTiles.pixmap(6)),
-                  createTile(_shadowTiles.pixmap(3)),
-                  createTile(_shadowTiles.pixmap(0))};
-    }
-
-    // return relevant list of shadow tiles
-    return _tiles;
-}
-
-//______________________________________________
 KWindowShadowTile::Ptr WindowShadows::createTile(const QPixmap &source)
 {
     KWindowShadowTile::Ptr tile = KWindowShadowTile::Ptr::create();
@@ -338,16 +336,10 @@ void WindowShadows::installShadows(QWidget *widget)
     }
 
     // create shadow tiles if needed
-    shadowTiles(widget);
-    if (!_shadowTiles.isValid()) {
+    if (!shadowTiles(widget).isValid()) {
         return;
     }
-
-    // create platform shadow tiles if needed
-    const QVector<KWindowShadowTile::Ptr> &tiles = createShadowTiles();
-    if (tiles.count() != numTiles) {
-        return;
-    }
+    const QVector<KWindowShadowTile::Ptr> tiles = _shadowsByRadius.value(qRound(shadowRadius(widget) * 100)).platformTiles;
 
     // get the underlying window for the widget
     QWindow *window = widget->windowHandle();

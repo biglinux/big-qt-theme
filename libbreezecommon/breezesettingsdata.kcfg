@@ -6,10 +6,6 @@
   <kcfgfile name="big-qt-themerc"/>
 
   <group name="Windeco">
-    <entry name="DrawTitleBarSeparator" type = "Bool">
-        <default>true</default>
-    </entry>
-
     <entry name="BoldTitle" type = "Bool">
         <default>true</default>
     </entry>

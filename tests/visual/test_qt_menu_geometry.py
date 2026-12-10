@@ -5,8 +5,10 @@
 
 from __future__ import annotations
 
+import itertools
 import unittest
 
+from color_metrics import contrast_ratio
 from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QImage, QPainter, QPalette, QPixmap
 from PyQt6.QtWidgets import (
@@ -34,8 +36,8 @@ class MenuGeometryTest(unittest.TestCase):
         style = menu.style()
         self.assertEqual(
             style.pixelMetric(QStyle.PixelMetric.PM_MenuHMargin, None, menu),
-            6,
-            "test requires the regular Adwaita density",
+            4,
+            "test requires the regular density",
         )
 
         label = "Mover para a Lixeira…"
@@ -120,6 +122,46 @@ class MenuGeometryTest(unittest.TestCase):
             for x in range(size.width())
             if any(icon_pixel(image.pixelColor(x, y)) for y in range(size.height()))
         ]
+
+    def test_shortcut_reads_at_text_contrast(self) -> None:
+        # A shortcut is dimmed beside its label, but it is text: 4.5:1.
+        for (background, text), selected in itertools.product(
+            (("#fafafb", "#1f1f1f"), ("#3a3a3a", "#ffffff")), (False, True)
+        ):
+            with self.subTest(background=background, selected=selected):
+                menu = QMenu()
+                menu.ensurePolished()
+                option = QStyleOptionMenuItem()
+                option.initFrom(menu)
+                option.palette.setColor(QPalette.ColorRole.Button, QColor(background))
+                option.palette.setColor(QPalette.ColorRole.Window, QColor(background))
+                option.palette.setColor(QPalette.ColorRole.WindowText, QColor(text))
+                option.rect = QRect(0, 0, 240, 28)
+                option.text = "Open\tCtrl+O"
+                option.menuItemType = QStyleOptionMenuItem.MenuItemType.Normal
+                option.state |= QStyle.StateFlag.State_Enabled
+                if selected:
+                    option.state |= QStyle.StateFlag.State_Selected
+                image = QImage(240, 28, QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(QColor(background))
+                painter = QPainter(image)
+                menu.style().drawControl(
+                    QStyle.ControlElement.CE_MenuItem, option, painter, menu
+                )
+                painter.end()
+                # The row as painted, highlighted or not, between label and shortcut.
+                row = image.pixelColor(130, 14)
+                shortcut = max(
+                    (
+                        image.pixelColor(x, y)
+                        for y in range(28)
+                        for x in range(150, 240)
+                    ),
+                    key=lambda pixel: contrast_ratio(pixel, row),
+                )
+                self.assertGreaterEqual(
+                    contrast_ratio(shortcut, row), 4.5, shortcut.name()
+                )
 
     def test_check_column_keeps_icon_position(self) -> None:
         plain = self._icon_columns(checkable_menu=False, checked=False)
