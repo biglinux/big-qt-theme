@@ -2909,7 +2909,23 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         _keyboardNavigation = false;
         break;
     case QEvent::KeyPress:
-        _keyboardNavigation = true;
+        // A modifier alone, as Ctrl for a zoom by wheel, moves nothing.
+        switch (static_cast<QKeyEvent *>(event)->key()) {
+        case Qt::Key_Shift:
+        case Qt::Key_Control:
+        case Qt::Key_Meta:
+        case Qt::Key_Alt:
+        case Qt::Key_AltGr:
+        case Qt::Key_Super_L:
+        case Qt::Key_Super_R:
+        case Qt::Key_Hyper_L:
+        case Qt::Key_Hyper_R:
+        case Qt::Key_CapsLock:
+        case Qt::Key_NumLock:
+            break;
+        default:
+            _keyboardNavigation = true;
+        }
         return ParentStyleClass::eventFilter(object, event);
     case QEvent::Resize:
         if (auto frame = qobject_cast<QFrame *>(object)) {

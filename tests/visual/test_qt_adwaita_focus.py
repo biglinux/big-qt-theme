@@ -177,6 +177,13 @@ class AdwaitaFocusTest(unittest.TestCase):
                         image = rendered_focus_rect(option, view)
                         self.assertEqual(painted_pixels(image) > 0, keyboard)
 
+    def test_modifier_alone_keeps_the_ring_off(self) -> None:
+        # Ctrl for a zoom by wheel, after a click, moves nothing.
+        view = QListWidget()
+        option = self.item_focus_option(view, selected=False, keyboard=False)
+        QTest.keyClick(view, Qt.Key.Key_Control)
+        self.assertEqual(painted_pixels(rendered_focus_rect(option, view)), 0)
+
     def test_dolphin_row_rings_after_keyboard_without_qt_flag(self) -> None:
         # Dolphin's item views never set State_KeyboardFocusChange.
         view = QListWidget()
