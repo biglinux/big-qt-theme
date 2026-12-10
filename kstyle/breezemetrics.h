@@ -73,6 +73,7 @@ constexpr qreal disabledOpacity(bool flat, bool checked)
 static constexpr qreal ToolTipBackgroundAlpha = 0.80;
 static constexpr qreal ToolTipBorderAlpha = 0.10;
 static constexpr qreal PopoverBorderAlpha = 0.14;
+static constexpr qreal DarkPopoverEdgeAlpha = 0.10;
 static constexpr qreal BorderAlpha = 0.15;
 static constexpr qreal SplitterSeparatorAlpha = 0.06;
 static constexpr qreal TabCloseRestingAlpha = 0.70;

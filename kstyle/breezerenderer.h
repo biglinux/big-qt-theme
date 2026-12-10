@@ -123,6 +123,11 @@ public:
         return _viewNeutralTextBrush.brush(palette).color();
     }
 
+    //* A popover's edge: a dark line on a light surface; on a dark one, where a
+    //* dark line disappears against the window, a faint light one, as libadwaita
+    //* draws dark popovers.
+    QColor popoverOutline(const QPalette &palette) const;
+
     //* shadow
     QColor shadowColor(const QPalette &palette, qreal opacity = 0.125) const
     {
