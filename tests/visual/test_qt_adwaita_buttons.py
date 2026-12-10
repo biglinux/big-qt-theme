@@ -299,6 +299,24 @@ class AdwaitaButtonTest(unittest.TestCase):
         return max(samples, default=0.0)
 
 
+
+    def test_dialog_destructive_answer_wears_libadwaita_red(self) -> None:
+        # As GTK's destructive-action: libadwaita's destructive fill, white label.
+        box = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Discard
+            | QDialogButtonBox.StandardButton.Cancel
+        )
+        box.resize(320, 50)
+        box.show()
+        QTest.qWaitForWindowExposed(box)
+        discard = box.button(QDialogButtonBox.StandardButton.Discard)
+        cancel = box.button(QDialogButtonBox.StandardButton.Cancel)
+        image = box.grab().toImage()
+        red = image.pixelColor(discard.geometry().left() + 6, discard.geometry().center().y())
+        gray = image.pixelColor(cancel.geometry().left() + 6, cancel.geometry().center().y())
+        box.close()
+        self.assertGreater(red.red() - red.green(), 120, red.name())
+        self.assertLess(abs(gray.red() - gray.green()), 20, gray.name())
     def test_disabled_radio_keeps_a_dimmed_accent_from_a_flat_palette(self) -> None:
         # Kirigami gives Qt Quick controls a palette whose every group holds the
         # disabled colours, the accent among them dimmed to the window's tone; a
@@ -427,12 +445,15 @@ class AdwaitaButtonTest(unittest.TestCase):
                     any(color_distance(p, QColor("#000000")) < 60 for p in pixels)
                 )
 
-    def test_button_role_keeps_neutral_look(self) -> None:
+    def test_button_roles_other_than_destructive_keep_neutral_look(self) -> None:
         neutral = self.render_button(default=False)
-        destructive_role_only = self.render_button(
-            default=False, role=QDialogButtonBox.ButtonRole.DestructiveRole
-        )
-        self.assertLess(image_distance(neutral, destructive_role_only), 4)
+        for role in (
+            QDialogButtonBox.ButtonRole.RejectRole,
+            QDialogButtonBox.ButtonRole.ActionRole,
+        ):
+            with self.subTest(role=role.name):
+                other = self.render_button(default=False, role=role)
+                self.assertLess(image_distance(neutral, other), 4)
 
     def test_focus_rings_a_default_button(self) -> None:
         default = self.render_button(default=True)
