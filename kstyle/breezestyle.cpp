@@ -104,6 +104,10 @@ constexpr auto CalendarFramePaletteProperty = "_bigAdwaitaCalendarFramePalette";
 constexpr auto CalendarFrameBackgroundRoleProperty = "_bigAdwaitaCalendarFrameBackgroundRole";
 constexpr auto CalendarFrameAutoFillProperty = "_bigAdwaitaCalendarFrameAutoFill";
 constexpr auto StatusBarAutoFillProperty = "_bigAdwaitaStatusBarAutoFill";
+// On a view or Dolphin's status bar the style polished: they follow their window's translucency.
+constexpr auto TranslucentPlaneProperty = "_bigTranslucentPlane";
+// On a viewport the style cleared for a window that shows through: its own fill, given back.
+constexpr auto TranslucentViewportFillProperty = "_bigTranslucentViewportFill";
 constexpr auto StatusBarBackgroundRoleProperty = "_bigAdwaitaStatusBarBackgroundRole";
 constexpr auto CalendarFrameMarginsProperty = "_bigAdwaitaCalendarFrameMargins";
 constexpr auto CalendarFrameSpacingProperty = "_bigAdwaitaCalendarFrameSpacing";
@@ -820,6 +824,58 @@ void restoreLayoutCardView(QAbstractScrollArea *scrollArea)
     }
 }
 
+//* A content view on a window that shows through keeps its viewport clear, its
+//* surface painted at the window's opacity (Style::eventFilterScrollArea); it
+//* takes its own fill back when the window no longer does. A floating layout's
+//* card view is left to the card.
+bool updateTranslucentViewport(QAbstractScrollArea *scrollArea, bool showsThrough)
+{
+    QWidget *viewport = scrollArea->viewport();
+    if (!viewport || scrollArea->property(LayoutCardViewProperty).isValid()) {
+        return false;
+    }
+    const QVariant ownFill = viewport->property(TranslucentViewportFillProperty);
+    if (showsThrough && isTranslucentContentView(scrollArea)) {
+        if (!ownFill.isValid()) {
+            viewport->setProperty(TranslucentViewportFillProperty, viewport->autoFillBackground());
+            viewport->setAutoFillBackground(false);
+            return true;
+        }
+    } else if (ownFill.isValid()) {
+        viewport->setAutoFillBackground(ownFill.toBool());
+        viewport->setProperty(TranslucentViewportFillProperty, QVariant());
+        return true;
+    }
+    return false;
+}
+
+//* The view's surface is the style's to paint: its viewport left clear for it.
+bool paintsTranslucentViewport(const QAbstractScrollArea *scrollArea)
+{
+    return scrollArea->viewport() && scrollArea->viewport()->property(TranslucentViewportFillProperty).isValid();
+}
+
+//* Dolphin's status bar continues the file view's opaque fill under it; on a
+//* window that shows through, where the view is painted at the window's
+//* opacity, an opaque fill would band under it, and the bar keeps its own.
+void updateStatusBarPlane(QWidget *statusBar, bool onViewPlane)
+{
+    const QVariant autoFill = statusBar->property(StatusBarAutoFillProperty);
+    if (onViewPlane) {
+        if (!autoFill.isValid()) {
+            statusBar->setProperty(StatusBarAutoFillProperty, statusBar->autoFillBackground());
+            statusBar->setProperty(StatusBarBackgroundRoleProperty, int(statusBar->backgroundRole()));
+        }
+        statusBar->setAutoFillBackground(true);
+        statusBar->setBackgroundRole(QPalette::Base);
+    } else if (autoFill.isValid()) {
+        statusBar->setAutoFillBackground(autoFill.toBool());
+        statusBar->setBackgroundRole(static_cast<QPalette::ColorRole>(statusBar->property(StatusBarBackgroundRoleProperty).toInt()));
+        statusBar->setProperty(StatusBarAutoFillProperty, QVariant());
+        statusBar->setProperty(StatusBarBackgroundRoleProperty, QVariant());
+    }
+}
+
 bool usesTextSelectionPalette(const QWidget *widget)
 {
     if (qobject_cast<const QTextEdit *>(widget)) {
@@ -1207,17 +1263,9 @@ void Style::polish(QWidget *widget)
 
     BigPrivate::updateTextSelectionPalette(widget, widget->hasFocus());
 
-    // A translucent window keeps its own plane there: an opaque view fill would
-    // band under the translucent file view.
-    if (widget->inherits("DolphinStatusBar") && AdwaitaMetrics::windowOpacity() >= 1.0) {
-        // The status bar sits at the foot of the file view: it continues the
-        // view's plane instead of drawing a chrome band under it.
-        if (!widget->property(StatusBarAutoFillProperty).isValid()) {
-            widget->setProperty(StatusBarAutoFillProperty, widget->autoFillBackground());
-            widget->setProperty(StatusBarBackgroundRoleProperty, int(widget->backgroundRole()));
-        }
-        widget->setAutoFillBackground(true);
-        widget->setBackgroundRole(QPalette::Base);
+    if (widget->inherits("DolphinStatusBar")) {
+        widget->setProperty(TranslucentPlaneProperty, true);
+        BigPrivate::updateStatusBarPlane(widget, !showsThrough(widget));
     }
 
     if (qobject_cast<QCalendarWidget *>(widget) && widget->styleSheet().isEmpty() && widget->layout()) {
@@ -1457,12 +1505,11 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         BigPrivate::updateItemListPalette(scrollArea->viewport());
     }
 
-    if (BigPrivate::isTranslucentContentView(scrollArea)) {
-        scrollArea->viewport()->setAutoFillBackground(false);
-    }
     if (BigPrivate::isLayoutCardView(scrollArea)) {
         BigPrivate::clearLayoutCardView(scrollArea);
     }
+    scrollArea->setProperty(TranslucentPlaneProperty, true);
+    BigPrivate::updateTranslucentViewport(scrollArea, showsThrough(scrollArea));
 
     // Side panels are flat.
     const bool isKFilePlacesView = scrollArea->inherits("KFilePlacesView");
@@ -1603,13 +1650,13 @@ void Style::unpolish(QWidget *widget)
         widget->setProperty(SidePanelFrameShapeProperty, QVariant());
     }
 
-    const QVariant statusBarAutoFill = widget->property(StatusBarAutoFillProperty);
-    if (statusBarAutoFill.isValid()) {
-        widget->setAutoFillBackground(statusBarAutoFill.toBool());
-        widget->setBackgroundRole(static_cast<QPalette::ColorRole>(widget->property(StatusBarBackgroundRoleProperty).toInt()));
-        widget->setProperty(StatusBarAutoFillProperty, QVariant());
-        widget->setProperty(StatusBarBackgroundRoleProperty, QVariant());
+    if (widget->inherits("DolphinStatusBar")) {
+        BigPrivate::updateStatusBarPlane(widget, false);
     }
+    if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget)) {
+        BigPrivate::updateTranslucentViewport(scrollArea, false);
+    }
+    widget->setProperty(TranslucentPlaneProperty, QVariant());
 
     if (widget->property(ItemListPaletteProperty).toBool()) {
         // Dolphin sets no palette of its own on the view or its scene: both
@@ -3080,6 +3127,15 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         }
     }
 
+    // A view or Dolphin's status bar is polished while its window is laid out,
+    // before the window takes its alpha channel: each settles once shown.
+    if (event->type() == QEvent::Show && object->isWidgetType()) {
+        auto widget = static_cast<QWidget *>(object);
+        if (widget->property(TranslucentPlaneProperty).toBool()) {
+            updateTranslucentPlanes(widget);
+        }
+    }
+
     // Dolphin turns KUrlNavigator's own background off in its toolbar; as GTK's
     // path bar, the location sits in one field, laid under the path's buttons.
     // The editor, when shown, draws its own.
@@ -3257,7 +3313,7 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
 
         // The viewport of a content view is left clear; its surface is
         // painted here, replacing the window's plane over a translucent window.
-        if (BigPrivate::isTranslucentContentView(scrollArea)) {
+        if (BigPrivate::paintsTranslucentViewport(scrollArea)) {
             QPainter painter(scrollArea);
             QColor base = viewport->palette().color(viewport->backgroundRole());
             if (_renderer->hasAlphaChannel(scrollArea->window())) {
@@ -3316,7 +3372,7 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             background = viewport->palette().color(role);
         }
         // The scroll bars of a content view lie on its surface.
-        if (BigPrivate::isTranslucentContentView(scrollArea) && _renderer->hasAlphaChannel(scrollArea->window())) {
+        if (BigPrivate::paintsTranslucentViewport(scrollArea)) {
             painter.setCompositionMode(QPainter::CompositionMode_Source);
             background.setAlphaF(background.alphaF() * AdwaitaMetrics::windowOpacity());
         }
@@ -3466,6 +3522,8 @@ void Style::updateLayoutCard(QFrame *frame) const
         for (auto *view : views) {
             if (!card) {
                 BigPrivate::restoreLayoutCardView(view);
+                // Off the card, the view follows its window's translucency again.
+                updateTranslucentPlanes(view);
             } else if (BigPrivate::isLayoutCardView(view)) {
                 BigPrivate::clearLayoutCardView(view);
             }
@@ -3965,6 +4023,11 @@ void Style::loadConfiguration()
                 }
             }
             updateSpinBoxEditorPalette(spinBox);
+        }
+        // Views and Dolphin's status bar follow their window turning translucent
+        // or opaque; a window opened opaque keeps no alpha channel until reopened.
+        if (widget->property(TranslucentPlaneProperty).toBool()) {
+            updateTranslucentPlanes(widget);
         }
     }
 
@@ -9944,6 +10007,22 @@ bool Style::showIconsInMenuItems() const
 }
 
 //____________________________________________________________________
+bool Style::showsThrough(const QWidget *widget) const
+{
+    return AdwaitaMetrics::windowOpacity() < 1.0 && _renderer->hasAlphaChannel(widget->window());
+}
+
+void Style::updateTranslucentPlanes(QWidget *widget) const
+{
+    if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget)) {
+        if (BigPrivate::updateTranslucentViewport(scrollArea, showsThrough(scrollArea))) {
+            scrollArea->viewport()->update();
+        }
+    } else if (widget->inherits("DolphinStatusBar")) {
+        BigPrivate::updateStatusBarPlane(widget, !showsThrough(widget));
+    }
+}
+
 bool Style::showIconsOnPushButtons() const
 {
     return StyleConfigData::adwaitaShowIconsOnPushButtons();

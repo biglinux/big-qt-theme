@@ -438,6 +438,12 @@ private:
     //* return true if icons should be shown on buttons
     bool showIconsOnPushButtons() const;
 
+    //* The window under widget shows the desktop through it.
+    bool showsThrough(const QWidget *widget) const;
+
+    //* A view's viewport and Dolphin's status bar for whether their window shows through.
+    void updateTranslucentPlanes(QWidget *widget) const;
+
     //* return true if passed widget is a menu title (KMenu::addTitle)
     bool hasAlteredBackground(const QWidget *) const;
 

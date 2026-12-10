@@ -10,10 +10,17 @@ import unittest
 from pathlib import Path
 
 from color_metrics import contrast_ratio
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QMetaObject, Qt
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QDialog, QListWidget, QMainWindow, QMenu
+from PyQt6.QtWidgets import (
+    QDialog,
+    QListWidget,
+    QMainWindow,
+    QMenu,
+    QVBoxLayout,
+    QWidget,
+)
 from style_under_test import big_application
 
 
@@ -60,6 +67,78 @@ class WindowOpacityTest(unittest.TestCase):
         alpha = window.grab().toImage().pixelColor(100, 60).alpha()
 
         self.assertEqual(alpha, 153 if self.see_through else 255)
+
+    def _window_with_view_and_status_bar(self, polish_first: bool):
+        class DolphinStatusBar(QWidget):
+            pass
+
+        window = QMainWindow()
+        if polish_first:
+            # Polished first, as a program's window is, it takes its alpha channel.
+            window.ensurePolished()
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        view = QListWidget()
+        cleared = QListWidget()
+        # A view whose program clears its viewport, as Dolphin's Folders panel.
+        cleared.viewport().setAutoFillBackground(False)
+        status = DolphinStatusBar()
+        for widget in (view, cleared, status):
+            layout.addWidget(widget)
+        window.setCentralWidget(central)
+        window.resize(240, 260)
+        window.show()
+        self.application.processEvents()
+        return window, view, cleared, status
+
+    def _set_window_opacity(self, stock: str, percent: int) -> None:
+        config = Path(os.environ["XDG_CONFIG_HOME"], "big-qt-themerc")
+        config.write_text(
+            stock.replace("WindowOpacity=60\n", f"WindowOpacity={percent}\n"),
+            encoding="utf-8",
+        )
+        QMetaObject.invokeMethod(self.application.style(), "configurationChanged")
+        self.application.processEvents()
+
+    def test_view_and_status_bar_follow_a_window_turning_opaque(self) -> None:
+        # A shown window keeps its alpha channel; at 100% its file view fills
+        # its viewport again and Dolphin's status bar takes the view's fill, and
+        # both step back when it turns translucent. A viewport its program
+        # cleared stays clear.
+        if not self.see_through:
+            self.skipTest("only a window that shows through changes here")
+        config = Path(os.environ["XDG_CONFIG_HOME"], "big-qt-themerc")
+        stock = config.read_text(encoding="utf-8")
+        window, view, cleared, status = self._window_with_view_and_status_bar(True)
+        try:
+            self.assertFalse(view.viewport().autoFillBackground())
+            self.assertFalse(status.autoFillBackground())
+            self._set_window_opacity(stock, 100)
+            self.assertTrue(view.viewport().autoFillBackground())
+            self.assertFalse(cleared.viewport().autoFillBackground())
+            self.assertTrue(status.autoFillBackground())
+            self._set_window_opacity(stock, 60)
+            self.assertFalse(view.viewport().autoFillBackground())
+            self.assertFalse(status.autoFillBackground())
+        finally:
+            config.write_text(stock, encoding="utf-8")
+            QMetaObject.invokeMethod(self.application.style(), "configurationChanged")
+            self.application.processEvents()
+            window.close()
+
+    def test_window_without_alpha_keeps_its_view_filled(self) -> None:
+        # A window built without its alpha channel stays opaque: its view keeps
+        # its own fill and Dolphin's status bar the view's.
+        if not self.see_through:
+            self.skipTest("only translucent settings could clear a view here")
+        window, view, cleared, status = self._window_with_view_and_status_bar(False)
+        try:
+            if window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground):
+                self.skipTest("this window took its alpha channel")
+            self.assertTrue(view.viewport().autoFillBackground())
+            self.assertTrue(status.autoFillBackground())
+        finally:
+            window.close()
 
     def test_maximised_bars_keep_window_opacity(self) -> None:
         window = QMainWindow()
