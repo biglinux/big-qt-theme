@@ -56,6 +56,21 @@ QColor accentForeground(const QPalette &palette, QPalette::ColorGroup group)
     return KColorUtils::contrastRatio(black, fill) >= KColorUtils::contrastRatio(white, fill) ? black : white;
 }
 
+//* The palette a disabled mark takes its active accent from. Kirigami hands Qt
+//* Quick controls a palette whose every group holds the disabled colours, so
+//* its active accent is already the dimmed one; the application's is the
+//* accent a disabled mark dims.
+static QPalette accentSource(const QPalette &palette)
+{
+    // Flat in the text too: a widget's own accent, set alike in every group,
+    // keeps its usual text colours apart.
+    if (palette.currentColorGroup() == QPalette::Disabled && palette.color(QPalette::Active, AccentRole) == palette.color(QPalette::Disabled, AccentRole)
+        && palette.color(QPalette::Active, QPalette::WindowText) == palette.color(QPalette::Disabled, QPalette::WindowText)) {
+        return QApplication::palette();
+    }
+    return palette;
+}
+
 //____________________________________________________________________
 Renderer::Renderer(KSharedConfig::Ptr config)
     : QObject()
@@ -1344,7 +1359,7 @@ void Renderer::renderCheckBoxBackground(QPainter *painter,
     painter->setPen(sunken && state == CheckOff ? Qt::NoPen : QPen(ring, 2));
 
     const auto radius = AdwaitaMetrics::checkBoxRadius();
-    QColor adwaitaAccent = palette.color(QPalette::Active, AccentRole);
+    QColor adwaitaAccent = accentSource(palette).color(QPalette::Active, AccentRole);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
@@ -1428,7 +1443,7 @@ void Renderer::renderCheckBox(QPainter *painter, const QRectF &rect, const QPale
     painter->setPen(Qt::transparent);
     painter->setBrush(Qt::transparent);
 
-    QColor adwaitaMark = accentForeground(palette, QPalette::Active);
+    QColor adwaitaMark = accentForeground(accentSource(palette), QPalette::Active);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaMark.setAlphaF(0.5);
     }
@@ -1497,7 +1512,7 @@ void Renderer::renderRadioButtonBackground(QPainter *painter,
 
     auto transparent = neutalHighlight ? neutralText(palette) : palette.color(AccentRole);
     transparent.setAlphaF(highlightBackgroundAlpha);
-    QColor adwaitaAccent = palette.color(QPalette::Active, AccentRole);
+    QColor adwaitaAccent = accentSource(palette).color(QPalette::Active, AccentRole);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaAccent = KColorUtils::mix(palette.color(QPalette::Active, QPalette::Base), adwaitaAccent, AdwaitaMetrics::DisabledOpacity);
     }
@@ -1554,7 +1569,7 @@ void Renderer::renderRadioButton(QPainter *painter, const QRectF &rect, const QP
     QRectF frameRect(rect);
     frameRect.adjust(1, 1, -1, -1);
 
-    QColor adwaitaMark = accentForeground(palette, QPalette::Active);
+    QColor adwaitaMark = accentForeground(accentSource(palette), QPalette::Active);
     if (palette.currentColorGroup() == QPalette::Disabled) {
         adwaitaMark.setAlphaF(0.5);
     }
