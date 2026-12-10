@@ -2529,7 +2529,20 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
         const auto headerOption = qstyleoption_cast<const QStyleOptionHeader *>(option);
         if (headerOption) {
             BigPrivate::PainterStateSaver stateSaver(painter);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            // The second version carries the elide mode QHeaderView asks for.
+            QStyleOptionHeaderV2 adjustedOption;
+            if (const auto headerV2 = qstyleoption_cast<const QStyleOptionHeaderV2 *>(option)) {
+                adjustedOption = *headerV2;
+            } else {
+                static_cast<QStyleOptionHeader &>(adjustedOption) = *headerOption;
+            }
+            const bool unelided = adjustedOption.textElideMode == Qt::ElideNone;
+#else
+            // Qt 5's QHeaderView elides the text itself, before the style sees it.
             QStyleOptionHeader adjustedOption(*headerOption);
+            const bool unelided = true;
+#endif
             const bool enabled = option->state.testFlag(State_Enabled);
             const bool active = enabled && option->state.testFlag(State_Sunken);
             const bool hovered = enabled && option->state.testFlag(State_MouseOver);
@@ -2560,8 +2573,9 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
             }
             const int room =
                 adjustedOption.rect.width() - (adjustedOption.icon.isNull() ? 0 : Metrics::Header_ItemSpacing + pixelMetric(PM_SmallIconSize, option, widget));
-            if (labelWidth > room) {
-                adjustedOption.textAlignment = (adjustedOption.textAlignment & ~Qt::AlignHorizontal_Mask) | Qt::AlignLeading;
+            if (unelided && labelWidth > 0 && labelWidth > room) {
+                const Qt::Alignment leadingEdge = option->direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft;
+                adjustedOption.textAlignment = (adjustedOption.textAlignment & ~Qt::AlignHorizontal_Mask) | leadingEdge | Qt::AlignAbsolute;
                 adjustedOption.rect = visualRect(option, visualRect(option, adjustedOption.rect).adjusted(-Metrics::Header_MarginWidth, 0, 0, 0));
             }
             ParentStyleClass::drawControl(element, &adjustedOption, painter, widget);
