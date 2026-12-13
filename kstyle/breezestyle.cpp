@@ -5904,6 +5904,8 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         outline = QPen(_renderer->alphaColor(_renderer->focusColor(palette), focusProgress), AdwaitaMetrics::FocusOutlineWidth);
     } else if (AdwaitaMetrics::highContrast()) {
         outline = QPen(KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::highContrastEdge()), PenWidth::Frame);
+    } else if (AdwaitaMetrics::entryEdge() > 0) {
+        outline = QPen(KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::entryEdge()), PenWidth::Frame);
     }
     _renderer->renderEntryFrame(painter, QRectF(rect), surface, background, outline, enabled);
     return true;

@@ -316,6 +316,12 @@ inline qreal &highContrastEdgeCache()
     return value;
 }
 
+inline qreal &entryEdgeCache()
+{
+    static qreal value = 0;
+    return value;
+}
+
 //* A scroll bar's sizes, in pixels.
 struct ScrollBarSizes {
     int endMargin = 4;
@@ -375,6 +381,7 @@ inline void refreshConfigurationCache(const InternalSettings &decoration)
     menuOpacityCache() = StyleConfigData::menuOpacity() / 100.0;
     refreshBlurAvailability();
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
+    entryEdgeCache() = StyleConfigData::entryEdgeAlpha() / 100.0;
     scrollBarSizesCache() = {
         // LibreOffice's Qt renders scroll bars badly with margins at their ends.
         .endMargin = qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins(),
@@ -427,6 +434,13 @@ inline bool highContrast()
 inline qreal highContrastEdge()
 {
     return highContrastEdgeCache();
+}
+
+//* The weight of the text colour in an entry's edge, which BigStyle sets
+//* where a flat look leaves the fill alone under 3:1.
+inline qreal entryEdge()
+{
+    return entryEdgeCache();
 }
 
 //* The weight of an identifying edge, raised to that under high contrast.

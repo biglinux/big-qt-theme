@@ -107,6 +107,21 @@ def entry_corner_inset(style: QStyle) -> int:
     return next(x for x in range(image.width()) if image.pixelColor(x, 0).alpha() > 127)
 
 
+def entry_edge_pixel(style: QStyle, application: QApplication) -> QColor:
+    """Return the middle pixel of an entry's left edge, over the window colour."""
+    option = QStyleOptionFrame()
+    option.rect = QRect(0, 0, 120, 32)
+    option.lineWidth = 1
+    option.state = QStyle.StateFlag.State_Enabled
+    option.palette = application.palette()
+    image = QImage(option.rect.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(window_color(application))
+    painter = QPainter(image)
+    style.drawPrimitive(QStyle.PrimitiveElement.PE_FrameLineEdit, option, painter, None)
+    painter.end()
+    return image.pixelColor(0, 16)
+
+
 def item_height(view: QListView) -> int:
     option = QStyleOptionViewItem()
     option.initFrom(view)
@@ -189,6 +204,21 @@ class StyleKeysTest(unittest.TestCase):
                     f"FrameCornerRadius=FCR_Custom\nFrameCustomCornerRadius={window_radius * 3 / 5}\n",
                 )
                 self.assertEqual(derived, entry_corner_inset(style))
+
+    def test_entry_edge_reads_key(self) -> None:
+        style = self.application.style()
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        text = self.application.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Text)
+        # Unset, the entry is its fill alone, as libadwaita draws it; BigStyle's
+        # weight draws its edge toward the text colour.
+        bare = entry_edge_pixel(style, self.application)
+        reload_style_settings(self.application, self.stock_settings, "EntryEdgeAlpha=60\n")
+        edged = entry_edge_pixel(style, self.application)
+        window = window_color(self.application)
+        expected = [round(w * 0.4 + t * 0.6) for w, t in zip(window.getRgb()[:3], text.getRgb()[:3])]
+        for channel, value in zip(edged.getRgb()[:3], expected):
+            self.assertAlmostEqual(channel, value, delta=1)
+        self.assertNotEqual(bare.rgb(), edged.rgb())
 
     def test_shortcut_underline_follows_mnemonics(self) -> None:
         style = self.application.style()

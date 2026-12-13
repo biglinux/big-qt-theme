@@ -68,6 +68,7 @@ Defined in [kstyle/breeze.kcfg](../kstyle/breeze.kcfg).
 | `LayoutCast` | 0-100 % | `0` | Shadow a layered sidebar casts |
 | `HighContrastColorScheme` | file name | empty | Colour scheme from `color-schemes/` used under high contrast; a path is refused, empty keeps the desktop's |
 | `HighContrastEdgeAlpha` | 0-100 % | `50` | Weight of the text colour in control edges under high contrast |
+| `EntryEdgeAlpha` | 0-100 % | `0` | Weight of the text colour in an entry's edge; `0` draws the fill alone, as libadwaita does |
 | `DimOpacity` | 0-100 % | `55` | Weight of secondary text over its plane |
 | `WindowOpacity` | 0-100 % | `100` | Opacity of main windows and dialogs; declared in the decoration's file, which reads it too |
 | `MenuOpacity` | 0-100 % | `100` | Opacity of menus |
