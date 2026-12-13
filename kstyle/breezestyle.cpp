@@ -907,7 +907,13 @@ QColor widgetSurfaceColor(const QPalette &fallbackPalette, const QWidget *widget
         surfaceWidget = surfaceWidget->parentWidget();
     }
 
-    return surfaceWidget ? surfaceWidget->palette().color(group, surfaceWidget->backgroundRole()) : fallbackPalette.color(group, QPalette::Window);
+    if (!surfaceWidget) {
+        return fallbackPalette.color(group, QPalette::Window);
+    }
+    // A tool bar keeps Qt's Button role, but paints nothing: it lies on the
+    // tools area, in its Window.
+    const auto role = qobject_cast<const QToolBar *>(surfaceWidget) ? QPalette::Window : surfaceWidget->backgroundRole();
+    return surfaceWidget->palette().color(group, role);
 }
 
 //* An entry's fill over its plane: under depth a well, darker than the plane in either scheme.
@@ -3057,6 +3063,8 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     switch (event->type()) {
     case QEvent::Paint:
     case QEvent::Show:
+    case QEvent::WindowActivate:
+    case QEvent::WindowDeactivate:
     case QEvent::FocusIn:
     case QEvent::FocusOut:
     case QEvent::Enter:
@@ -3173,6 +3181,18 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             option.state &= ~State_HasFocus;
             drawFrameLineEditPrimitive(&option, &painter, navigator);
         }
+    }
+
+    // KIO draws the path's crumbs in the active text whatever the window's
+    // state; out of focus they take the inactive text the field under them
+    // follows, as GTK fades its header bar's content.
+    if ((event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate) && object->inherits("KUrlNavigator")) {
+        auto navigator = static_cast<QWidget *>(object);
+        const QPalette inherited = navigator->parentWidget() ? navigator->parentWidget()->palette() : qApp->palette();
+        const auto state = navigator->isActiveWindow() ? QPalette::Active : QPalette::Inactive;
+        QPalette palette = navigator->palette();
+        palette.setColor(QPalette::Active, QPalette::Text, inherited.color(state, QPalette::Text));
+        BigPrivate::setStylePalette(navigator, palette);
     }
 
     if (auto mw = qobject_cast<QMainWindow *>(object)) {
@@ -3305,12 +3325,9 @@ bool Style::eventFilterPageViewHeader(QWidget *widget, QEvent *event)
 {
     if (event->type() == QEvent::Paint) {
         QPainter painter(widget);
-        const auto &palette(_toolsArea->palette());
-
-        painter.setBrush(palette.color(QPalette::Window));
+        painter.setBrush(_toolsArea->palette().color(widget->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window));
         painter.setPen(Qt::NoPen);
         painter.drawRect(widget->rect());
-
     }
 
     return false;
@@ -5917,22 +5934,23 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     const qreal opacity(_animations->inputWidgetEngine().frameOpacity(animationTarget));
 
     // render
-    QPalette activePalette(palette);
-    activePalette.setCurrentColorGroup(QPalette::Active);
+    // An inactive window's field lies on its plane's inactive tone, which the
+    // tools area takes from the title bar, in that state's text.
+    const auto group = palette.currentColorGroup() == QPalette::Inactive ? QPalette::Inactive : QPalette::Active;
     // Kirigami SearchField deliberately uses the View color set, whose
     // white surface makes a subtle entry overlay disappear against KCM
     // chrome. Adwaita entries are composed over the window surface.
     const auto surface =
-        isQuickControl ? QApplication::palette().color(QPalette::Active, QPalette::Window) : BigPrivate::widgetSurfaceColor(activePalette, widget);
-    const auto background = BigPrivate::entryFill(surface, activePalette.color(QPalette::Text));
+        isQuickControl ? QApplication::palette().color(QPalette::Active, QPalette::Window) : BigPrivate::widgetSurfaceColor(palette, widget, group);
+    const auto background = BigPrivate::entryFill(surface, palette.color(group, QPalette::Text));
     const qreal focusProgress = mode == AnimationFocus && opacity != AnimationData::OpacityInvalid ? qBound(0.0, opacity, 1.0) : (hasFocus ? 1.0 : 0.0);
     QPen outline(Qt::NoPen);
     if (focusProgress > 0) {
         outline = QPen(_renderer->alphaColor(_renderer->focusColor(palette), focusProgress), AdwaitaMetrics::FocusOutlineWidth);
     } else if (AdwaitaMetrics::highContrast()) {
-        outline = QPen(KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::highContrastEdge()), PenWidth::Frame);
+        outline = QPen(KColorUtils::mix(surface, palette.color(group, QPalette::Text), AdwaitaMetrics::highContrastEdge()), PenWidth::Frame);
     } else if (AdwaitaMetrics::entryEdge() > 0) {
-        outline = QPen(KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::entryEdge()), PenWidth::Frame);
+        outline = QPen(KColorUtils::mix(surface, palette.color(group, QPalette::Text), AdwaitaMetrics::entryEdge()), PenWidth::Frame);
     }
     _renderer->renderEntryFrame(painter, QRectF(rect), surface, background, outline, enabled);
     return true;

@@ -135,15 +135,19 @@ void ToolsArea::configUpdated()
 
     // The tools area continues the title bar, active and inactive, in its colour
     // and opacity: the scheme's header, or its [WM] colours without one
-    // (Renderer::titleBarColor), as KWin paints the bar.
+    // (Renderer::titleBarColor), as KWin paints the bar. Its labels, fields and
+    // symbolic icons take the bar's text, which a scheme may fade with focus as
+    // GTK fades a header bar's content.
     if (_renderer->decorationConfig()->applyOpacityToHeader()) {
         for (const bool active : {true, false}) {
             const auto group = active ? QPalette::Active : QPalette::Inactive;
             if (_renderer->titleBarColor(active).isValid()) {
                 _palette.setColor(group, QPalette::Window, _renderer->titleBarColor(active));
             }
-            if (_renderer->titleBarTextColor(active).isValid()) {
-                _palette.setColor(group, QPalette::WindowText, _renderer->titleBarTextColor(active));
+            if (const QColor text = _renderer->titleBarTextColor(active); text.isValid()) {
+                for (const auto role : {QPalette::WindowText, QPalette::ButtonText, QPalette::Text}) {
+                    _palette.setColor(group, role, text);
+                }
             }
         }
 

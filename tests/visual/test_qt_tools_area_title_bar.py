@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QMainWindow
+from PyQt6.QtWidgets import QLineEdit, QMainWindow
 
 # A scheme without a header colour set, as the BigLinux ones: KWin paints the
 # title bar in its [WM] colours, which differ between active and inactive.
@@ -48,8 +48,27 @@ class ToolsAreaTitleBarTest(unittest.TestCase):
             with self.subTest(bar=type(bar).__name__):
                 self.assertEqual(palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), ACTIVE_BAR)
                 self.assertEqual(palette.color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window), INACTIVE_BAR)
-                self.assertEqual(palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText), ACTIVE_TEXT)
-                self.assertEqual(palette.color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText), INACTIVE_TEXT)
+                for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.ButtonText, QPalette.ColorRole.Text):
+                    self.assertEqual(palette.color(QPalette.ColorGroup.Active, role), ACTIVE_TEXT, role)
+                    self.assertEqual(palette.color(QPalette.ColorGroup.Inactive, role), INACTIVE_TEXT, role)
+
+    def test_field_lies_on_inactive_bar(self) -> None:
+        window = QMainWindow()
+        toolbar = window.addToolBar("Tools")
+        field = QLineEdit()
+        field.setFixedWidth(160)
+        toolbar.addWidget(field)
+        window.resize(400, 120)
+        window.show()
+        self.addCleanup(window.close)
+        self.assertFalse(window.isActiveWindow())
+        image = field.grab().toImage()
+        # As GTK's field in a header bar out of focus: 10 % of the bar's text
+        # over the bar, the text itself faded by the scheme.
+        expected = [round(bar + 0.1 * (text - bar)) for bar, text in zip(INACTIVE_BAR.getRgb()[:3], INACTIVE_TEXT.getRgb()[:3])]
+        actual = image.pixelColor(image.width() - 8, image.height() // 2).getRgb()[:3]
+        for channel, want in zip(actual, expected):
+            self.assertLessEqual(abs(channel - want), 1, (actual, expected))
 
 
 if __name__ == "__main__":
