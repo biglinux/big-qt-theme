@@ -413,7 +413,9 @@ void Decoration::updateShadow()
 
 std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(const QList<FrameShadowLayer> &layers, qreal radius)
 {
-    QSize boxSize;
+    // Room for the window's rounded corners too, which the cut-out follows.
+    const int corners = 2 * qCeil(radius) + 1;
+    QSize boxSize(corners, corners);
     for (const FrameShadowLayer &layer : layers) {
         boxSize = boxSize.expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(layer.radius));
     }

@@ -19,9 +19,14 @@ ACTIVE_BAR = QColor(46, 46, 50)
 INACTIVE_BAR = QColor(40, 40, 44)
 ACTIVE_TEXT = QColor(255, 255, 255)
 INACTIVE_TEXT = QColor(156, 156, 157)
+# A dark window whose text reads on the bar, as BigLinux Dark's.
+WINDOW = QColor(34, 34, 38)
 KDEGLOBALS = Path(os.environ["XDG_CONFIG_HOME"]) / "kdeglobals"
 KDEGLOBALS.write_text(
     KDEGLOBALS.read_text(encoding="utf-8")
+    + "[Colors:Window]\n"
+    + f"BackgroundNormal={WINDOW.red()},{WINDOW.green()},{WINDOW.blue()}\n"
+    + "ForegroundNormal=255,255,255\n"
     + "[WM]\n"
     + f"activeBackground={ACTIVE_BAR.red()},{ACTIVE_BAR.green()},{ACTIVE_BAR.blue()}\n"
     + f"inactiveBackground={INACTIVE_BAR.red()},{INACTIVE_BAR.green()},{INACTIVE_BAR.blue()}\n"
@@ -108,17 +113,43 @@ class ToolsAreaTitleBarTest(unittest.TestCase):
         self.assertEqual(window.palette().color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window), own)
 
     def test_palette_set_after_show_is_kept(self) -> None:
+        for window in (QDialog(), QWidget()):
+            with self.subTest(window=type(window).__name__):
+                window.show()
+                self.addCleanup(window.close)
+                self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), ACTIVE_BAR)
+                palette = window.palette()
+                own = QColor(18, 52, 86)
+                palette.setColor(QPalette.ColorRole.Window, own)
+                window.setPalette(palette)
+                window.hide()
+                window.show()
+                self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), own)
+
+    def test_bar_shown_later_gives_window_back(self) -> None:
+        dialog = QDialog()
+        layout = QVBoxLayout(dialog)
+        bar = QToolBar()
+        layout.addWidget(bar)
+        layout.addWidget(QLabel("Body"))
+        bar.hide()
+        dialog.show()
+        self.addCleanup(dialog.close)
+        self.assertEqual(dialog.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), ACTIVE_BAR)
+        bar.show()
+        self.assertEqual(dialog.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), WINDOW)
+        bar.hide()
+        self.assertEqual(dialog.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), ACTIVE_BAR)
+
+    def test_unreadable_tone_keeps_window(self) -> None:
+        # Dark text a program set reads on its window, not on the dark bar.
         window = QWidget()
+        palette = window.palette()
+        palette.setColor(QPalette.ColorRole.WindowText, QColor(32, 32, 32))
+        window.setPalette(palette)
         window.show()
         self.addCleanup(window.close)
-        self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), ACTIVE_BAR)
-        palette = window.palette()
-        own = QColor(18, 52, 86)
-        palette.setColor(QPalette.ColorRole.Window, own)
-        window.setPalette(palette)
-        window.hide()
-        window.show()
-        self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), own)
+        self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), WINDOW)
 
     def test_dialog_with_bars_keeps_window(self) -> None:
         dialog = QDialog()

@@ -56,6 +56,7 @@
 #include <QListView>
 #include <QMainWindow>
 #include <QMenu>
+#include <QMenuBar>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -913,6 +914,17 @@ QColor entryFill(const QColor &surface, const QColor &text)
         return wellTone;
     }
     return KColorUtils::mix(surface, text, Big::AdwaitaMetrics::EntryFillMix);
+}
+
+//* A window without bars takes the bar's tone; a main window paints its own
+//* tools area, which comes and goes with its bars.
+bool takesTitleBarTone(const QWidget *widget)
+{
+    if (!widget || !widget->isWindow() || qobject_cast<const QMainWindow *>(widget) || (widget->windowFlags() & Qt::FramelessWindowHint)) {
+        return false;
+    }
+    const auto type = widget->windowType();
+    return type == Qt::Window || type == Qt::Dialog;
 }
 
 //* The menu bar and tool bars a window's layout opens with: its tools area.
@@ -3081,6 +3093,7 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     switch (event->type()) {
     case QEvent::Paint:
     case QEvent::Show:
+    case QEvent::Hide:
     case QEvent::WindowActivate:
     case QEvent::WindowDeactivate:
     case QEvent::FocusIn:
@@ -3183,11 +3196,26 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         if (widget->property(TranslucentPlaneProperty).toBool()) {
             updateTranslucentPlanes(widget);
         }
-        // A window without bars takes the bar's tone; a main window paints its
-        // own tools area, which comes and goes with its bars.
-        const auto type = widget->windowType();
-        if (widget->isWindow() && (type == Qt::Window || type == Qt::Dialog) && !(widget->windowFlags() & Qt::FramelessWindowHint)
-            && !qobject_cast<QMainWindow *>(widget)) {
+        if (BigPrivate::takesTitleBarTone(widget)) {
+            updateTitleBarTonePalette(widget);
+        }
+    }
+
+    // A bar shown or hidden in a window's layout gives or takes its tools area.
+    if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && (qobject_cast<QToolBar *>(object) || qobject_cast<QMenuBar *>(object))) {
+        if (auto window = static_cast<QWidget *>(object)->parentWidget(); BigPrivate::takesTitleBarTone(window)) {
+            updateTitleBarTonePalette(window);
+        }
+    }
+
+    // A palette that still holds the bar's tone only passed down from the
+    // application's; another Window is the program's own, and the original.
+    if (event->type() == QEvent::PaletteChange && !BigPrivate::stylePaletteChanges && object->property(TitleBarTonePaletteProperty).isValid()) {
+        auto widget = static_cast<QWidget *>(object);
+        QColor tone = _toolsArea->palette().color(QPalette::Active, QPalette::Window);
+        tone.setAlpha(255);
+        if (widget->palette().color(QPalette::Active, QPalette::Window) != tone) {
+            widget->setProperty(TitleBarTonePaletteProperty, QVariant());
             updateTitleBarTonePalette(widget);
         }
     }
@@ -3267,16 +3295,6 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget); scrollArea && scrollArea->property(SidePanelPaletteProperty).isValid()) {
                 scrollArea->setProperty(SidePanelPaletteProperty, QVariant());
                 polishScrollArea(scrollArea);
-            }
-            // A palette that still holds the bar's tone only passed down from
-            // the application's; another Window is the program's own.
-            if (widget->property(TitleBarTonePaletteProperty).isValid()) {
-                QColor tone = _toolsArea->palette().color(QPalette::Active, QPalette::Window);
-                tone.setAlpha(255);
-                if (widget->palette().color(QPalette::Active, QPalette::Window) != tone) {
-                    widget->setProperty(TitleBarTonePaletteProperty, QVariant());
-                    updateTitleBarTonePalette(widget);
-                }
             }
         }
 
@@ -3595,7 +3613,11 @@ void Style::updateTitleBarTonePalette(QWidget *window) const
     const QVariant stored = window->property(TitleBarTonePaletteProperty);
     const QPalette original = stored.isValid() ? stored.value<QPalette>().resolve(qApp->palette()) : window->palette();
     const QColor schemeWindow = KColorScheme(QPalette::Active, KColorScheme::Window, _renderer->colorSchemeConfig()).background().color();
-    if (!BigPrivate::windowBars(window).isEmpty() || original.color(QPalette::Active, QPalette::Window) != schemeWindow) {
+    // A bar whose tone the window's text does not read on leaves the window's own.
+    QColor tone = _toolsArea->palette().color(QPalette::Active, QPalette::Window);
+    tone.setAlpha(255);
+    const bool readable = BigPrivate::contrastRatio(original.color(QPalette::Active, QPalette::WindowText), tone) >= 4.5;
+    if (!BigPrivate::windowBars(window).isEmpty() || original.color(QPalette::Active, QPalette::Window) != schemeWindow || !readable) {
         if (stored.isValid()) {
             BigPrivate::setStylePalette(window, original);
             window->setProperty(TitleBarTonePaletteProperty, QVariant());
@@ -9938,16 +9960,16 @@ void Style::renderSpinBoxArrow(const SubControl &subControl, const QStyleOptionS
     const qreal animatedHoverOpacity = _animations->spinBoxEngine().opacity(widget, subControl);
     const qreal hoverOpacity = animatedHoverOpacity == AnimationData::OpacityInvalid ? (isHovered ? 1.0 : 0.0) : animatedHoverOpacity;
     const qreal pressedOpacity = isPressed ? 1.0 : 0.0;
-    QPalette activePalette(palette);
-    activePalette.setCurrentColorGroup(QPalette::Active);
-    const QColor parentSurface = BigPrivate::widgetSurfaceColor(activePalette, widget);
-    const QColor surface = option->frame ? BigPrivate::entryFill(parentSurface, activePalette.color(QPalette::Text)) : parentSurface;
-    const QColor text = activePalette.color(QPalette::Text);
+    // The same state as the field the step sits in (drawFrameLineEditPrimitive).
+    const auto group = palette.currentColorGroup() == QPalette::Inactive ? QPalette::Inactive : QPalette::Active;
+    const QColor parentSurface = BigPrivate::widgetSurfaceColor(palette, widget, group);
+    const QColor surface = option->frame ? BigPrivate::entryFill(parentSurface, palette.color(group, QPalette::Text)) : parentSurface;
+    const QColor text = palette.color(group, QPalette::Text);
 
     if (!option->frame) {
         const qreal hoverMix = AdwaitaMetrics::ButtonFillMix + (AdwaitaMetrics::ButtonHoverMix - AdwaitaMetrics::ButtonFillMix) * hoverOpacity;
         const qreal fillMix = hoverMix + (AdwaitaMetrics::ButtonPressedMix - hoverMix) * pressedOpacity;
-        QColor fillColor = KColorUtils::mix(surface, activePalette.color(QPalette::ButtonText), fillMix);
+        QColor fillColor = KColorUtils::mix(surface, palette.color(group, QPalette::ButtonText), fillMix);
         QColor symbolColor = text;
         if (!enabled) {
             fillColor = KColorUtils::mix(surface, fillColor, AdwaitaMetrics::DisabledOpacity);

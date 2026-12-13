@@ -101,7 +101,8 @@ class QuickControlsTest(unittest.TestCase):
 
         def face(name: str) -> int:
             button = window.findChild(QQuickItem, name)
-            point = button.mapToScene(QPointF(8, button.height() / 2))
+            # The grab is in device pixels.
+            point = button.mapToScene(QPointF(8, button.height() / 2)) * image.devicePixelRatio()
             return image.pixelColor(int(point.x()), int(point.y())).rgb()
 
         self.assertEqual(face("suggested"), accent.rgb())
