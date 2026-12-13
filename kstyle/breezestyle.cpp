@@ -6704,29 +6704,38 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         rect.adjust(horizontalInset, verticalInset, -horizontalInset, -verticalInset);
     }
 
+    // Qt Quick delegates paint their own label in the color scheme's selection
+    // text (Kirigami's highlightedTextColor), which the option's palette does
+    // not carry. Where it reads on the plane, as white on a dark one, the row
+    // is a GTK sidebar's neutral one; elsewhere it takes the full accent that
+    // text reads on, the active one, which GTK keeps out of focus too.
+    const bool quickSelection = selected && !hasCustomBackground && !isNavigationSidebar && isQtQuickControl(option);
+    const bool quickAccent = quickSelection
+        && BigPrivate::contrastRatio(KColorScheme(QPalette::Active, KColorScheme::Selection, _renderer->colorSchemeConfig()).foreground().color(),
+                                     palette.color(QPalette::Active, QPalette::Window))
+            < 4.5;
+    const bool neutralRow = isNavigationSidebar || (quickSelection && !quickAccent);
+
     // define color
     QColor color;
     if (hasCustomBackground && hasSolidBackground) {
         color = viewItemOption->backgroundBrush.color();
+    } else if (quickAccent) {
+        color = palette.color(QPalette::Active, AccentRole);
     } else {
-        color = isNavigationSidebar ? palette.color(QPalette::Active, QPalette::WindowText)
-                                    : palette.color(colorGroup, isCompletionBox ? QPalette::Text : AccentRole);
+        color = neutralRow ? palette.color(QPalette::Active, QPalette::WindowText) : palette.color(colorGroup, isCompletionBox ? QPalette::Text : AccentRole);
     }
 
-    // Qt Quick delegates paint their own label in the color scheme's
-    // selection text, white in most schemes, which only reads on a full accent.
-    const bool quickSelection = selected && !hasCustomBackground && !isNavigationSidebar && isQtQuickControl(option);
-
     // change color to implement mouse over
-    if (!hasCustomBackground && !quickSelection) {
+    if (!hasCustomBackground && !quickAccent) {
         if (selected) {
-            const qreal opacity = isNavigationSidebar ? state.testFlag(State_Sunken) ? AdwaitaMetrics::SelectedPressedOverlayAlpha
-                    : mouseOver                                                      ? AdwaitaMetrics::SelectedHoverOverlayAlpha
-                    : AdwaitaMetrics::isAdwaitaCompactMode()                         ? AdwaitaMetrics::CompactNavigationSidebarSelectedOverlayAlpha
-                                                                                     : AdwaitaMetrics::SelectedOverlayAlpha
-                : state.testFlag(State_Sunken)        ? AdwaitaMetrics::ViewSelectedPressedOverlayAlpha
-                : mouseOver                           ? AdwaitaMetrics::ViewSelectedHoverOverlayAlpha
-                                                      : AdwaitaMetrics::ViewSelectedOverlayAlpha;
+            const qreal opacity = neutralRow   ? state.testFlag(State_Sunken) ? AdwaitaMetrics::SelectedPressedOverlayAlpha
+                    : mouseOver                                             ? AdwaitaMetrics::SelectedHoverOverlayAlpha
+                    : AdwaitaMetrics::isAdwaitaCompactMode()                ? AdwaitaMetrics::CompactNavigationSidebarSelectedOverlayAlpha
+                                                                            : AdwaitaMetrics::SelectedOverlayAlpha
+                : state.testFlag(State_Sunken) ? AdwaitaMetrics::ViewSelectedPressedOverlayAlpha
+                : mouseOver                    ? AdwaitaMetrics::ViewSelectedHoverOverlayAlpha
+                                               : AdwaitaMetrics::ViewSelectedOverlayAlpha;
             color.setAlphaF(opacity);
         } else if (mouseOver) {
             color = palette.color(isNavigationSidebar ? QPalette::Active : colorGroup, QPalette::WindowText);
