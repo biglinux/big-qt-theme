@@ -107,6 +107,19 @@ class ToolsAreaTitleBarTest(unittest.TestCase):
         self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), own)
         self.assertEqual(window.palette().color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window), own)
 
+    def test_palette_set_after_show_is_kept(self) -> None:
+        window = QWidget()
+        window.show()
+        self.addCleanup(window.close)
+        self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), ACTIVE_BAR)
+        palette = window.palette()
+        own = QColor(18, 52, 86)
+        palette.setColor(QPalette.ColorRole.Window, own)
+        window.setPalette(palette)
+        window.hide()
+        window.show()
+        self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), own)
+
     def test_dialog_with_bars_keeps_window(self) -> None:
         dialog = QDialog()
         layout = QVBoxLayout(dialog)

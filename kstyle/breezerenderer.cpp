@@ -147,6 +147,9 @@ void Renderer::loadConfig()
     if (_inactiveTitleBarColor.isValid() && _inactiveTitleBarColor.alpha() == 255) {
         _inactiveTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, false, false, AdwaitaMetrics::opaqueSurfaces()));
     }
+
+    // Kirigami's highlightedTextColor, which a Qt Quick option's palette lacks.
+    _selectionTextColor = KColorScheme(QPalette::Active, KColorScheme::Selection, _colorSchemeConfig).foreground().color();
 }
 
 //____________________________________________________________________

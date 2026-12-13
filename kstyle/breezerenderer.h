@@ -157,6 +157,11 @@ public:
     }
 
     //* the title bar's text colour
+    const QColor &selectionTextColor() const
+    {
+        return _selectionTextColor;
+    }
+
     const QColor &titleBarTextColor(bool active) const
     {
         return active ? _activeTitleBarTextColor : _inactiveTitleBarTextColor;
@@ -457,6 +462,7 @@ private:
     QColor _activeTitleBarColor;
     QColor _inactiveTitleBarColor;
     QColor _activeTitleBarTextColor;
+    QColor _selectionTextColor;
     QColor _inactiveTitleBarTextColor;
     //@}
 

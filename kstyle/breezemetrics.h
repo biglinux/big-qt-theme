@@ -77,8 +77,8 @@ static constexpr qreal DarkPopoverEdgeAlpha = 0.10;
 // libadwaita's destructive_bg_color, light and dark, under white labels.
 static constexpr QRgb DestructiveLight = 0xe01b24;
 static constexpr QRgb DestructiveDark = 0xc01c28;
-// BigStyle's destructive tint over the plane, at rest, hovered and pressed
-// (DESTRUCTIVE_TINTS), whose label it measured on those fills.
+// The destructive tint over the plane, at rest, hovered and pressed, as BigStyle
+// gives GTK's.
 static constexpr qreal DestructiveTint = 0.15;
 static constexpr qreal DestructiveHoverTint = 0.22;
 static constexpr qreal DestructivePressedTint = 0.30;

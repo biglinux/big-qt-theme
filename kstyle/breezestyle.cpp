@@ -3183,8 +3183,8 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         if (widget->property(TranslucentPlaneProperty).toBool()) {
             updateTranslucentPlanes(widget);
         }
-        // A main window's tools area comes and goes with its bars; the window
-        // paints it (drawMainWindow).
+        // A window without bars takes the bar's tone; a main window paints its
+        // own tools area, which comes and goes with its bars.
         const auto type = widget->windowType();
         if (widget->isWindow() && (type == Qt::Window || type == Qt::Dialog) && !(widget->windowFlags() & Qt::FramelessWindowHint)
             && !qobject_cast<QMainWindow *>(widget)) {
@@ -3211,7 +3211,8 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     // KIO draws the path's crumbs in the active text whatever the window's
     // state; out of focus they take the inactive text the field under them
     // follows, as GTK fades its header bar's content.
-    if ((event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate) && object->inherits("KUrlNavigator")) {
+    if ((event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Show)
+        && object->inherits("KUrlNavigator")) {
         auto navigator = static_cast<QWidget *>(object);
         const QPalette inherited = navigator->parentWidget() ? navigator->parentWidget()->palette() : qApp->palette();
         const auto state = navigator->isActiveWindow() ? QPalette::Active : QPalette::Inactive;
@@ -3266,6 +3267,16 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget); scrollArea && scrollArea->property(SidePanelPaletteProperty).isValid()) {
                 scrollArea->setProperty(SidePanelPaletteProperty, QVariant());
                 polishScrollArea(scrollArea);
+            }
+            // A palette that still holds the bar's tone only passed down from
+            // the application's; another Window is the program's own.
+            if (widget->property(TitleBarTonePaletteProperty).isValid()) {
+                QColor tone = _toolsArea->palette().color(QPalette::Active, QPalette::Window);
+                tone.setAlpha(255);
+                if (widget->palette().color(QPalette::Active, QPalette::Window) != tone) {
+                    widget->setProperty(TitleBarTonePaletteProperty, QVariant());
+                    updateTitleBarTonePalette(widget);
+                }
             }
         }
 
@@ -6687,16 +6698,11 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         rect.adjust(horizontalInset, verticalInset, -horizontalInset, -verticalInset);
     }
 
-    // Qt Quick delegates paint their own label in the color scheme's selection
-    // text (Kirigami's highlightedTextColor), which the option's palette does
-    // not carry. Where it reads on the plane, as white on a dark one, the row
-    // is a GTK sidebar's neutral one; elsewhere it takes the full accent that
-    // text reads on, the active one, which GTK keeps out of focus too.
+    // Qt Quick labels a selected row in the selection text: where that reads on
+    // the plane the row is GTK's neutral sidebar row, else the active accent.
     const bool quickSelection = selected && !hasCustomBackground && !isNavigationSidebar && isQtQuickControl(option);
-    const bool quickAccent = quickSelection
-        && BigPrivate::contrastRatio(KColorScheme(QPalette::Active, KColorScheme::Selection, _renderer->colorSchemeConfig()).foreground().color(),
-                                     palette.color(QPalette::Active, QPalette::Window))
-            < 4.5;
+    const bool quickAccent =
+        quickSelection && BigPrivate::contrastRatio(_renderer->selectionTextColor(), palette.color(QPalette::Active, QPalette::Window)) < 4.5;
     const bool neutralRow = isNavigationSidebar || (quickSelection && !quickAccent);
 
     // define color

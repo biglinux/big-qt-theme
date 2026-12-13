@@ -102,7 +102,7 @@ QList<QRect> ToolsArea::sideToolBarRects(const QMainWindow &window) const
         return rects;
     }
     for (const auto &item : windowIt->toolBars) {
-        if (!item.isNull() && item->isVisible() && (window.toolBarArea(item) & (Qt::LeftToolBarArea | Qt::RightToolBarArea))) {
+        if (!item.isNull() && item->isVisible() && !item->isFloating() && (window.toolBarArea(item) & (Qt::LeftToolBarArea | Qt::RightToolBarArea))) {
             rects.append(QRect(item->mapTo(&window, QPoint(0, 0)), item->size()));
         }
     }
@@ -151,28 +151,28 @@ void ToolsArea::configUpdated()
         _palette.setBrush(QPalette::Inactive, QPalette::WindowText, inactive.foreground());
     }
 
-    // The tools area continues the title bar, active and inactive, in its colour
-    // and opacity: the scheme's header, or its [WM] colours without one
-    // (Renderer::titleBarColor), as KWin paints the bar. Its labels, fields and
-    // symbolic icons take the bar's text, which a scheme may fade with focus as
-    // GTK fades a header bar's content.
-    if (_renderer->decorationConfig()->applyOpacityToHeader()) {
-        for (const bool active : {true, false}) {
-            const auto group = active ? QPalette::Active : QPalette::Inactive;
-            if (_renderer->titleBarColor(active).isValid()) {
-                _palette.setColor(group, QPalette::Window, _renderer->titleBarColor(active));
+    // The tools area continues the title bar, active and inactive, in its color
+    // and text (Renderer::titleBarColor); the bar's opacity only where asked.
+    const bool barOpacity = _renderer->decorationConfig()->applyOpacityToHeader();
+    for (const bool active : {true, false}) {
+        const auto group = active ? QPalette::Active : QPalette::Inactive;
+        if (QColor bar = _renderer->titleBarColor(active); bar.isValid()) {
+            if (!barOpacity) {
+                bar.setAlpha(255);
             }
-            if (const QColor text = _renderer->titleBarTextColor(active); text.isValid()) {
-                for (const auto role : {QPalette::WindowText, QPalette::ButtonText, QPalette::Text}) {
-                    _palette.setColor(group, role, text);
-                }
+            _palette.setColor(group, QPalette::Window, bar);
+        }
+        if (const QColor text = _renderer->titleBarTextColor(active); text.isValid()) {
+            for (const auto role : {QPalette::WindowText, QPalette::ButtonText, QPalette::Text}) {
+                _palette.setColor(group, role, text);
             }
         }
+    }
 
-        if (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
-            || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255) {
-            translucent = true;
-        }
+    if (barOpacity
+        && (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
+            || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255)) {
+        translucent = true;
     }
 
     if (translucent != _translucent) {

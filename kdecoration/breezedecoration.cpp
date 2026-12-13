@@ -264,10 +264,9 @@ void Decoration::recalculateBorders()
     if (isTiled() || style() == KDecoration3::Style::Shadow) {
         setBorderOutline(KDecoration3::BorderOutline());
     } else {
-        // KWin draws the outline outside the window, so the rim takes the
-        // window's colour with GTK's white in it rather than the white alone,
-        // which over a dark desktop would read as a dark ring. A light window
-        // has the frame shadow's ring alone, as in GTK.
+        // KWin draws the outline outside the window: an opaque rim of the
+        // window's color lit as GTK lights its edge. A light window has the
+        // shadow's ring alone, as in GTK.
         QColor frame = window()->palette().color(window()->isActive() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
         frame.setAlpha(255);
         if (qGray(frame.rgb()) < 128) {
@@ -308,10 +307,6 @@ void Decoration::createButtons()
 {
     m_leftButtons = new KDecoration3::DecorationButtonGroup(KDecoration3::DecorationButtonGroup::Position::Left, this, &Button::create);
     m_rightButtons = new KDecoration3::DecorationButtonGroup(KDecoration3::DecorationButtonGroup::Position::Right, this, &Button::create);
-    // A hidden outer button hands its reach to the next one.
-    for (KDecoration3::DecorationButton *button : m_leftButtons->buttons() + m_rightButtons->buttons()) {
-        connect(button, &KDecoration3::DecorationButton::visibilityChanged, this, &Decoration::updateButtonsGeometry);
-    }
     updateButtonsGeometry();
 }
 
@@ -342,6 +337,9 @@ void Decoration::updateButtonsGeometry()
     const auto first = std::find_if(left.cbegin(), left.cend(), visible);
     const auto last = std::find_if(right.crbegin(), right.crend(), visible);
     for (KDecoration3::DecorationButton *button : left + right) {
+        // A hidden outer button hands its reach to the next one; the groups
+        // make new buttons when the layout changes.
+        connect(button, &KDecoration3::DecorationButton::visibilityChanged, this, &Decoration::updateButtonsGeometry, Qt::UniqueConnection);
         const qreal leftMargin = first != left.cend() && button == *first ? leftReach : 0;
         const qreal rightMargin = last != right.crend() && button == *last ? rightReach : 0;
         static_cast<Button *>(button)->setEdgeReach(QMarginsF(leftMargin, 0, rightMargin, 0));

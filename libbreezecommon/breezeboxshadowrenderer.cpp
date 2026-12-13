@@ -343,7 +343,8 @@ QSize BoxShadowRenderer::calculateMinimumBoxSize(int radius)
 
 QSize BoxShadowRenderer::calculateMinimumShadowTextureSize(const QSize &boxSize, int radius, const QPoint &offset, int spread)
 {
-    return boxSize + 2 * calculateBlurExtent(radius) + 2 * QSize(spread, spread) + QSize(qAbs(offset.x()), qAbs(offset.y()));
+    // The box stays centred, so an offset shadow needs room on both sides.
+    return boxSize + 2 * calculateBlurExtent(radius) + 2 * QSize(spread, spread) + 2 * QSize(qAbs(offset.x()), qAbs(offset.y()));
 }
 
 void BoxShadowRenderer::cutOutWindow(QImage &shadow, const QRectF &window, qreal radius)
