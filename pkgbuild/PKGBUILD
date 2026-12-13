@@ -34,7 +34,6 @@ makedepends=(
   python
 )
 checkdepends=(
-  noto-fonts
   python-pyqt6
   qqc2-desktop-style
   weston

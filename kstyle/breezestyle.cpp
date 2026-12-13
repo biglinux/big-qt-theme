@@ -374,19 +374,6 @@ bool buttonHasVisualFocus(const QWidget *widget, bool styleOptionFocus)
     return ownsVisualFocus ? widget->property(ButtonVisualFocusProperty).toBool() : styleOptionFocus;
 }
 
-//* libadwaita sets every button's label bold.
-QFont buttonLabelFont(const QFont &font)
-{
-    return Big::withWeight(font, QFont::Bold);
-}
-
-//* How much wider @p text is in a button label than in @p font, for sizes
-//* Qt measured in the widget's own font.
-int buttonLabelGrowth(const QFont &font, const QString &text)
-{
-    return QFontMetrics(buttonLabelFont(font)).size(Qt::TextShowMnemonic, text).width() - QFontMetrics(font).size(Qt::TextShowMnemonic, text).width();
-}
-
 QFont scaledFont(QFont font, qreal factor)
 {
     if (font.pointSizeF() > 0) {
@@ -5287,19 +5274,6 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
 
     // copy size
     QSize size(contentsSize);
-    // Qt sized the widest item in the widget's font; no item grows more than
-    // the one that grows most.
-    if (!comboBoxOption->editable) {
-        int growth = 0;
-        if (const auto comboBox = qobject_cast<const QComboBox *>(widget)) {
-            for (int row = 0; row < comboBox->count(); ++row) {
-                growth = std::max(growth, BigPrivate::buttonLabelGrowth(comboBox->font(), comboBox->itemText(row)));
-            }
-        } else {
-            growth = BigPrivate::buttonLabelGrowth(QApplication::font("QComboBox"), comboBoxOption->currentText);
-        }
-        size.rwidth() += growth;
-    }
 
     // make sure there is enough height for the button
     size.setHeight(qMax(size.height(), int(Metrics::MenuButton_IndicatorWidth)));
@@ -5476,8 +5450,7 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
         // text
         if (hasText) {
             const int textFlags(_mnemonics->textFlags() | Qt::AlignCenter);
-            const QFont font = widget ? widget->font() : QApplication::font("QPushButton");
-            size = QFontMetrics(BigPrivate::buttonLabelFont(font)).size(textFlags, buttonOption->text);
+            size = option->fontMetrics.size(textFlags, buttonOption->text);
         }
 
         // icon
@@ -5534,9 +5507,6 @@ QSize Style::toolButtonSizeFromContents(const QStyleOption *option, const QSize 
 
     // copy size
     QSize size = contentsSize;
-    if (toolButtonOption->toolButtonStyle != Qt::ToolButtonIconOnly) {
-        size.rwidth() += BigPrivate::buttonLabelGrowth(toolButtonOption->font, toolButtonOption->text);
-    }
 
     // get relevant state flags
     const State &state(option->state);
@@ -7230,7 +7200,6 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     }
 
     // text size
-    painter->setFont(BigPrivate::buttonLabelFont(painter->font()));
     const int textFlags(_mnemonics->textFlags() | Qt::AlignCenter);
     const QSize textSize(QFontMetrics(painter->font()).size(textFlags, buttonOption->text));
 
@@ -7407,8 +7376,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     const QSize &availableSize = contentsRect.size();
     const QSize &iconSize = toolButtonOption->iconSize;
     int textFlags(_mnemonics->textFlags());
-    const QFont labelFont = BigPrivate::buttonLabelFont(toolButtonOption->font);
-    const QSize textSize(QFontMetrics(labelFont).size(textFlags, toolButtonOption->text));
+    const QSize textSize(option->fontMetrics.size(textFlags, toolButtonOption->text));
 
     // adjust text and icon rect based on options
     QRect iconRect;
@@ -7508,7 +7476,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
             textRole = QPalette::WindowText;
         }
 
-        painter->setFont(labelFont);
+        painter->setFont(toolButtonOption->font);
         drawItemText(painter, textRect, textFlags, contentPalette, true, toolButtonOption->text, textRole);
     }
 
@@ -7639,7 +7607,6 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
             }
         }
         if (!cb->currentText.isEmpty() && !cb->editable) {
-            painter->setFont(BigPrivate::buttonLabelFont(painter->font()));
             proxy()->drawItemText(painter,
                                   editRect.adjusted(1, 0, -1, 0),
                                   visualAlignment(cb->direction, Qt::AlignLeft | Qt::AlignVCenter),
