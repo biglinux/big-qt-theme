@@ -83,6 +83,9 @@ private:
     bool isBottomEdge() const;
     //* against any screen edge: maximized, or tiled to a half or a quarter
     bool isTiled() const;
+    //* Whether the window spans the screen's height, where the bar keeps tight.
+    bool isCompact() const;
+    qreal barPad() const;
 
     InternalSettingsPtr m_internalSettings;
     KDecoration3::DecorationButtonGroup *m_leftButtons = nullptr;

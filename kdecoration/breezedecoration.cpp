@@ -38,11 +38,20 @@ using KDecoration3::ColorRole;
 
 namespace
 {
-// The bar's height for a title that fits, in logical pixels.
-constexpr qreal BarHeight = 30;
-// Between two buttons, and between the bar's end and its outer button.
+// The bar's height for a title that fits, in logical pixels: roomier on a
+// window that floats, tight where the window spans the screen's height.
+constexpr qreal BarHeight = 40;
+constexpr qreal CompactBarHeight = 30;
+// Between two buttons, and between the bar's end and its outer button: with
+// a button's 5 pixels around its circle, GTK's 13 pixels between circles and
+// 12 from the window's side, or 10 on a compact bar.
 constexpr qreal ButtonGap = 3;
-constexpr qreal BarPad = 5;
+constexpr qreal BarPad = 7;
+constexpr qreal CompactBarPad = 5;
+// libadwaita rims a dark window with 7 % of white inside its edge, and rings
+// a light one with 5 % of black outside it.
+constexpr qreal DarkOutlineAlpha = 0.07;
+constexpr qreal LightOutlineAlpha = 0.05;
 // Between the title and the buttons beside it.
 constexpr qreal TitleGap = 6;
 // Room the pointer has to resize a frame with no sides.
@@ -83,6 +92,16 @@ qreal Decoration::animationsDuration() const
 qreal Decoration::barHeight() const
 {
     return m_barHeight;
+}
+
+bool Decoration::isCompact() const
+{
+    return window()->isMaximizedVertically() || (window()->adjacentScreenEdges() & (Qt::TopEdge | Qt::BottomEdge)) == (Qt::TopEdge | Qt::BottomEdge);
+}
+
+qreal Decoration::barPad() const
+{
+    return isCompact() ? CompactBarPad : BarPad;
 }
 
 qreal Decoration::buttonCircle() const
@@ -184,6 +203,7 @@ bool Decoration::init()
         update();
     });
     connect(c, &KDecoration3::DecoratedWindow::paletteChanged, this, [this]() {
+        recalculateBorders();
         updateTranslucency();
         update();
     });
@@ -227,8 +247,8 @@ void Decoration::recalculateBorders()
 {
     const qreal scale = window()->nextScale();
     // A title in a large font gets a taller bar rather than a clipped one.
-    const qreal text = QFontMetricsF(settings()->font()).height() + 2 * BarPad;
-    m_barHeight = KDecoration3::snapToPixelGrid(std::max(BarHeight, text), scale);
+    const qreal text = QFontMetricsF(settings()->font()).height() + 2 * barPad();
+    m_barHeight = KDecoration3::snapToPixelGrid(std::max(isCompact() ? CompactBarHeight : BarHeight, text), scale);
     // A shadow-only frame, which KWin puts around client-side decorations,
     // has no bar.
     setBorders(QMarginsF(0, style() == KDecoration3::Style::Shadow ? 0 : m_barHeight, 0, 0));
@@ -242,6 +262,25 @@ void Decoration::recalculateBorders()
     // Every corner rounds, the bottom ones too since there are no sides.
     const qreal radius = isTiled() ? 0 : KDecoration3::snapToPixelGrid(m_cornerRadius, scale);
     setBorderRadius(KDecoration3::BorderRadius(radius));
+    // A window against the screen's sides has no edge to draw, as in GTK.
+    if (isTiled() || style() == KDecoration3::Style::Shadow) {
+        setBorderOutline(KDecoration3::BorderOutline());
+    } else {
+        // KWin draws the outline outside the window, so the rim takes the
+        // bar's colour with GTK's white in it rather than the white alone,
+        // which over a dark desktop would read as a dark ring.
+        QColor bar = titleBarColor();
+        bar.setAlpha(255);
+        QColor ink(Qt::black);
+        ink.setAlphaF(LightOutlineAlpha);
+        if (qGray(bar.rgb()) < 128) {
+            const auto lift = [](float channel) {
+                return channel + (1 - channel) * DarkOutlineAlpha;
+            };
+            ink = QColor::fromRgbF(lift(bar.redF()), lift(bar.greenF()), lift(bar.blueF()));
+        }
+        setBorderOutline(KDecoration3::BorderOutline(KDecoration3::pixelSize(scale), ink, KDecoration3::BorderRadius(radius)));
+    }
     updateShadow();
 }
 
@@ -291,7 +330,7 @@ void Decoration::updateButtonsGeometry()
     // Integrated buttons are part of the bar: side by side, against its ends.
     const bool integrated = m_internalSettings->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
     const qreal gap = integrated ? 0 : ButtonGap;
-    const qreal pad = integrated ? 0 : BarPad;
+    const qreal pad = integrated ? 0 : barPad();
     // Against a screen edge the outer button takes the pad, so a pointer
     // pushed into the screen corner lands on it.
     const qreal leftReach = isLeftEdge() ? pad : 0;
@@ -347,8 +386,8 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
 
 QPair<QRectF, Qt::Alignment> Decoration::captionRect() const
 {
-    const qreal left = m_leftButtons->buttons().isEmpty() ? BarPad : m_leftButtons->geometry().right() + TitleGap;
-    const qreal right = m_rightButtons->buttons().isEmpty() ? size().width() - BarPad : m_rightButtons->geometry().left() - TitleGap;
+    const qreal left = m_leftButtons->buttons().isEmpty() ? barPad() : m_leftButtons->geometry().right() + TitleGap;
+    const qreal right = m_rightButtons->buttons().isEmpty() ? size().width() - barPad() : m_rightButtons->geometry().left() - TitleGap;
     const qreal height = borderTop();
     const QRectF free(left, 0, std::max(qreal(0), right - left), height);
 

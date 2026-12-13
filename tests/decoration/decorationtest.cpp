@@ -584,22 +584,66 @@ private Q_SLOTS:
             button->paint(&painter, canvas.rect());
             return canvas;
         };
-        const QImage closeBefore = paintedButton(close);
-        // Away from the edges the bar keeps its 5 pixels of padding.
-        QCOMPARE(menu->geometry().left(), 5.0);
-        QCOMPARE(close->geometry().right(), WindowWidth - 5);
+        // A floating window keeps GTK's 7 pixels at the bar's ends.
+        QCOMPARE(menu->geometry().left(), 7.0);
+        QCOMPARE(close->geometry().right(), WindowWidth - 7);
 
+        // Spanning the screen, the bar's 5 pixels go to the outer buttons, so
+        // a pointer pushed into the corner lands on them; the circle stays.
         frame.window().setMaximized(true, true);
         QCOMPARE(menu->geometry().left(), 0.0);
         QCOMPARE(close->geometry().right(), WindowWidth);
         QVERIFY(close->contains(QPointF(WindowWidth - 0.5, 0.5)));
-        QCOMPARE(paintedButton(close), closeBefore);
+        const QImage closeMaximized = paintedButton(close);
+        for (int x = WindowWidth - 5; x < WindowWidth; ++x) {
+            for (int y = 0; y < closeMaximized.height(); ++y) {
+                QCOMPARE(closeMaximized.pixelColor(x, y).alpha(), 0);
+            }
+        }
 
         frame.window().setMaximized(false, false);
-        QCOMPARE(close->geometry().right(), WindowWidth - 5);
+        QCOMPARE(close->geometry().right(), WindowWidth - 7);
         frame.window().setAdjacentScreenEdges(Qt::RightEdge);
-        QCOMPARE(menu->geometry().left(), 5.0);
+        QCOMPARE(menu->geometry().left(), 7.0);
         QCOMPARE(close->geometry().right(), WindowWidth);
+    }
+
+    void barTightensWhenSpanningScreenHeight()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const qreal floating = frame.decoration->barHeight();
+        frame.window().setMaximized(true, true);
+        const qreal maximized = frame.decoration->barHeight();
+        QCOMPARE(frame.decoration->borderTop(), maximized);
+        QVERIFY2(maximized < floating, qPrintable(QStringLiteral("maximized %1, floating %2").arg(maximized).arg(floating)));
+        frame.window().setMaximized(false, false);
+        frame.window().setAdjacentScreenEdges(Qt::TopEdge | Qt::BottomEdge | Qt::LeftEdge);
+        QCOMPARE(frame.decoration->barHeight(), maximized);
+        frame.window().setAdjacentScreenEdges({});
+        QCOMPARE(frame.decoration->barHeight(), floating);
+    }
+
+    void floatingWindowWearsOutline()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const KDecoration3::BorderOutline outline = frame.decoration->borderOutline();
+        QVERIFY(!outline.isNull());
+        QCOMPARE(outline.thickness(), 1.0);
+        // libadwaita: a rim lighter than a dark window, a faint dark ring
+        // around a light one.
+        QColor bar = frame.decoration->titleBarColor();
+        bar.setAlpha(255);
+        if (qGray(bar.rgb()) < 128) {
+            QCOMPARE(outline.color().alpha(), 255);
+            QVERIFY(qGray(outline.color().rgb()) > qGray(bar.rgb()));
+        } else {
+            QCOMPARE(qGray(outline.color().rgb()), 0);
+            QVERIFY(outline.color().alpha() > 0 && outline.color().alphaF() < 0.1);
+        }
+        frame.window().setMaximized(true, true);
+        QVERIFY(frame.decoration->borderOutline().isNull());
     }
 
     void animationFactorFollowsKdeglobals()
