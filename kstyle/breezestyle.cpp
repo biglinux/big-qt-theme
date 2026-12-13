@@ -3675,6 +3675,19 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
         painter->drawRect(bg);
         drawToolsAreaBackground(painter, mw, rect, plane);
     }
+    // Bars down the sides take the tools area's tone, opaque: the blur
+    // behind a translucent tools area covers only its band under the title.
+    const QList<QRect> sides = _toolsArea->sideToolBarRects(*mw);
+    if (!sides.isEmpty()) {
+        QColor side = plane ? AdwaitaMetrics::layoutRecipe().plane
+                            : _toolsArea->palette().color(mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
+        side.setAlpha(255);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(side);
+        for (const QRect &rect : sides) {
+            painter->drawRect(rect);
+        }
+    }
 }
 
 //* A translucent window lets the desktop through everywhere, so the blur covers

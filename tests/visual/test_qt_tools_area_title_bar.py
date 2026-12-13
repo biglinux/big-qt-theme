@@ -9,6 +9,7 @@ import os
 import unittest
 from pathlib import Path
 
+from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QMainWindow, QToolBar, QVBoxLayout, QWidget
 
@@ -51,6 +52,21 @@ class ToolsAreaTitleBarTest(unittest.TestCase):
                 for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.ButtonText, QPalette.ColorRole.Text):
                     self.assertEqual(palette.color(QPalette.ColorGroup.Active, role), ACTIVE_TEXT, role)
                     self.assertEqual(palette.color(QPalette.ColorGroup.Inactive, role), INACTIVE_TEXT, role)
+
+    def test_side_bar_continues_title_bar(self) -> None:
+        window = QMainWindow()
+        side = QToolBar("Side")
+        side.addAction("New")
+        window.addToolBar(Qt.ToolBarArea.LeftToolBarArea, side)
+        window.setCentralWidget(QWidget())
+        window.resize(400, 300)
+        window.show()
+        self.addCleanup(window.close)
+        self.assertFalse(window.isActiveWindow())
+        self.assertEqual(side.palette().color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window), INACTIVE_BAR)
+        image = window.grab().toImage()
+        below_actions = side.mapTo(window, side.rect().bottomLeft()) + QPoint(side.width() // 2, -4)
+        self.assertEqual(image.pixelColor(below_actions).rgb(), INACTIVE_BAR.rgb())
 
     def test_field_lies_on_inactive_bar(self) -> None:
         window = QMainWindow()

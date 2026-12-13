@@ -92,6 +92,23 @@ QRect ToolsArea::toolsAreaRect(const QMainWindow &window) const
     return QRect(0, 0, window.width(), itemHeight);
 }
 
+QList<QRect> ToolsArea::sideToolBarRects(const QMainWindow &window) const
+{
+    QList<QRect> rects;
+    const auto windowIt = std::find_if(_windows.begin(), _windows.end(), [&window](const WindowToolBars &windowToolBars) {
+        return &window == windowToolBars.window;
+    });
+    if (windowIt == _windows.end()) {
+        return rects;
+    }
+    for (const auto &item : windowIt->toolBars) {
+        if (!item.isNull() && item->isVisible() && (window.toolBarArea(item) & (Qt::LeftToolBarArea | Qt::RightToolBarArea))) {
+            rects.append(QRect(item->mapTo(&window, QPoint(0, 0)), item->size()));
+        }
+    }
+    return rects;
+}
+
 bool ToolsArea::tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget)
 {
     Q_ASSERT(!widget.isNull());
@@ -102,7 +119,8 @@ bool ToolsArea::tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<
         return false;
     }
 
-    if (window->toolBarArea(toolbar) == Qt::TopToolBarArea) {
+    // Bars down a window's side continue the title bar as the top ones do.
+    if (window->toolBarArea(toolbar) & (Qt::TopToolBarArea | Qt::LeftToolBarArea | Qt::RightToolBarArea)) {
         widget->setProperty("breeze_has_toolsarea_palette", true);
         widget->setPalette(palette());
         appendIfNotAlreadyExists(window, toolbar);
