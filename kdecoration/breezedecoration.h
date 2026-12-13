@@ -71,6 +71,7 @@ private Q_SLOTS:
     void updateShadow();
 
 private:
+    QFont titleFont() const;
     QPair<QRectF, Qt::Alignment> captionRect() const;
     void createButtons();
     void paintTitleBar(QPainter *painter, const QRectF &repaintRegion);

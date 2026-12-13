@@ -22,6 +22,7 @@
 #include "breezetranslucentbackground.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
+#include "fontweight.h"
 #include "portalappearance.h"
 #include "titlebaropacity.h"
 #include "windowbuttonglyph.h"
@@ -371,6 +372,19 @@ bool buttonHasVisualFocus(const QWidget *widget, bool styleOptionFocus)
     return ownsVisualFocus ? widget->property(ButtonVisualFocusProperty).toBool() : styleOptionFocus;
 }
 
+//* libadwaita sets every button's label bold.
+QFont buttonLabelFont(const QFont &font)
+{
+    return Big::withWeight(font, QFont::Bold);
+}
+
+//* How much wider @p text is in a button label than in @p font, for sizes
+//* Qt measured in the widget's own font.
+int buttonLabelGrowth(const QFont &font, const QString &text)
+{
+    return QFontMetrics(buttonLabelFont(font)).size(Qt::TextShowMnemonic, text).width() - QFontMetrics(font).size(Qt::TextShowMnemonic, text).width();
+}
+
 QFont scaledFont(QFont font, qreal factor)
 {
     if (font.pointSizeF() > 0) {
@@ -386,8 +400,7 @@ QFont groupBoxTitleFont(const QStyleOptionGroupBox *option, const QWidget *widge
 {
     QFont font = widget ? widget->font() : qApp->font("QGroupBox");
     if (option->features == QStyleOptionFrame::Flat && !(option->subControls & QStyle::SC_GroupBoxCheckBox)) {
-        font = scaledFont(font, Big::AdwaitaMetrics::GroupBoxTitleFontScale);
-        font.setBold(true);
+        font = Big::withWeight(scaledFont(font, Big::AdwaitaMetrics::GroupBoxTitleFontScale), QFont::Bold);
     }
     return font;
 }
@@ -2742,7 +2755,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
                 adjustedOption.palette.setColor(group, QPalette::HighlightedText, adjustedOption.palette.color(group, QPalette::Text));
             }
             if (StyleConfigData::sidebarCurrentTint() > 0 && BigPrivate::isNavigationSidebarItem(widget, viewOption)) {
-                adjustedOption.font.setBold(true);
+                adjustedOption.font = withWeight(adjustedOption.font, QFont::Bold);
             }
             ParentStyleClass::drawControl(element, &adjustedOption, painter, widget);
             return;
@@ -5184,6 +5197,19 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
 
     // copy size
     QSize size(contentsSize);
+    // Qt sized the widest item in the widget's font; no item grows more than
+    // the one that grows most.
+    if (!comboBoxOption->editable) {
+        int growth = 0;
+        if (const auto comboBox = qobject_cast<const QComboBox *>(widget)) {
+            for (int row = 0; row < comboBox->count(); ++row) {
+                growth = std::max(growth, BigPrivate::buttonLabelGrowth(comboBox->font(), comboBox->itemText(row)));
+            }
+        } else {
+            growth = BigPrivate::buttonLabelGrowth(QApplication::font("QComboBox"), comboBoxOption->currentText);
+        }
+        size.rwidth() += growth;
+    }
 
     // make sure there is enough height for the button
     size.setHeight(qMax(size.height(), int(Metrics::MenuButton_IndicatorWidth)));
@@ -5360,7 +5386,8 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
         // text
         if (hasText) {
             const int textFlags(_mnemonics->textFlags() | Qt::AlignCenter);
-            size = option->fontMetrics.size(textFlags, buttonOption->text);
+            const QFont font = widget ? widget->font() : QApplication::font("QPushButton");
+            size = QFontMetrics(BigPrivate::buttonLabelFont(font)).size(textFlags, buttonOption->text);
         }
 
         // icon
@@ -5417,6 +5444,9 @@ QSize Style::toolButtonSizeFromContents(const QStyleOption *option, const QSize 
 
     // copy size
     QSize size = contentsSize;
+    if (toolButtonOption->toolButtonStyle != Qt::ToolButtonIconOnly) {
+        size.rwidth() += BigPrivate::buttonLabelGrowth(toolButtonOption->font, toolButtonOption->text);
+    }
 
     // get relevant state flags
     const State &state(option->state);
@@ -5542,8 +5572,7 @@ QSize Style::menuItemSizeFromContents(const QStyleOption *option, const QSize &c
         // If the menu item is a section, add width for text
         // and make height the same as other menu items, plus extra top padding.
         if (!menuItemOption->text.isEmpty()) {
-            auto font = menuItemOption->font;
-            font.setBold(true);
+            const auto font = withWeight(menuItemOption->font, QFont::Bold);
             QFontMetrics fm(font);
             QRect textRect = fm.boundingRect({}, Qt::TextSingleLine | Qt::TextHideMnemonic, menuItemOption->text);
             w = qMax(w, textRect.width());
@@ -7085,6 +7114,7 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     }
 
     // text size
+    painter->setFont(BigPrivate::buttonLabelFont(painter->font()));
     const int textFlags(_mnemonics->textFlags() | Qt::AlignCenter);
     const QSize textSize(QFontMetrics(painter->font()).size(textFlags, buttonOption->text));
 
@@ -7261,7 +7291,8 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
     const QSize &availableSize = contentsRect.size();
     const QSize &iconSize = toolButtonOption->iconSize;
     int textFlags(_mnemonics->textFlags());
-    const QSize textSize(option->fontMetrics.size(textFlags, toolButtonOption->text));
+    const QFont labelFont = BigPrivate::buttonLabelFont(toolButtonOption->font);
+    const QSize textSize(QFontMetrics(labelFont).size(textFlags, toolButtonOption->text));
 
     // adjust text and icon rect based on options
     QRect iconRect;
@@ -7361,7 +7392,7 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
             textRole = QPalette::WindowText;
         }
 
-        painter->setFont(toolButtonOption->font);
+        painter->setFont(labelFont);
         drawItemText(painter, textRect, textFlags, contentPalette, true, toolButtonOption->text, textRole);
     }
 
@@ -7492,6 +7523,7 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
             }
         }
         if (!cb->currentText.isEmpty() && !cb->editable) {
+            painter->setFont(BigPrivate::buttonLabelFont(painter->font()));
             proxy()->drawItemText(painter,
                                   editRect.adjusted(1, 0, -1, 0),
                                   visualAlignment(cb->direction, Qt::AlignLeft | Qt::AlignVCenter),
@@ -7636,8 +7668,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             contentsRect.adjust(0, Metrics::MenuItem_MarginHeight, 0, 0);
             int flags = visualAlignment(option->direction, Qt::AlignLeft) | Qt::AlignVCenter;
             flags |= Qt::TextSingleLine | Qt::TextHideMnemonic | Qt::TextDontClip;
-            auto font = menuItemOption->font;
-            font.setBold(true);
+            const auto font = withWeight(menuItemOption->font, QFont::Bold);
             QFontMetrics fm(font);
             auto textRect = fm.boundingRect(contentsRect, flags, menuItemOption->text);
             const auto &labelColor = palette.color(QPalette::Current, QPalette::WindowText);
@@ -8826,7 +8857,7 @@ bool Style::drawDockWidgetTitleControl(const QStyleOption *option, QPainter *pai
     const bool reverseLayout(option->direction == Qt::RightToLeft);
     painter->save();
     auto titleFont = painter->font();
-    titleFont.setBold(true);
+    titleFont = withWeight(titleFont, QFont::Bold);
     painter->setFont(titleFont);
 
     // cast to v2 to check vertical bar
@@ -9693,7 +9724,7 @@ bool Style::drawTitleBarComplexControl(const QStyleOptionComplex *option, QPaint
         palette.setColor(QPalette::WindowText, palette.color(QPalette::ButtonText));
         const auto textRect(subControlRect(CC_TitleBar, option, SC_TitleBarLabel, widget));
         auto font = painter->font();
-        font.setWeight(QFont::DemiBold);
+        font = withWeight(font, QFont::DemiBold);
         painter->setFont(font);
         ParentStyleClass::drawItemText(painter, textRect, Qt::AlignCenter, palette, active, titleBarOption->text, QPalette::WindowText);
     }

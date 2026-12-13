@@ -13,6 +13,7 @@
 #include "breezebutton.h"
 #include "breezeframe.h"
 #include "breezesettingsprovider.h"
+#include "fontweight.h"
 #include "portalappearance.h"
 #include "titlebaropacity.h"
 
@@ -116,6 +117,12 @@ QPainterPath Decoration::barShape() const
     const QRectF bar(QPointF(0, 0), QSizeF(size().width(), borderTop()));
     const bool square = isTiled() || !settings()->isAlphaChannelSupported();
     return titleBarShape(bar, square ? 0 : m_cornerRadius);
+}
+
+QFont Decoration::titleFont() const
+{
+    const QFont font = settings()->font();
+    return m_internalSettings->boldTitle() ? withWeight(font, QFont::Bold) : font;
 }
 
 QColor Decoration::fontColor() const
@@ -328,9 +335,7 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
     painter->drawPath(barShape());
     painter->restore();
 
-    QFont font = settings()->font();
-    font.setBold(m_internalSettings->boldTitle());
-    painter->setFont(font);
+    painter->setFont(titleFont());
     painter->setPen(fontColor());
     const auto [captionRectangle, alignment] = captionRect();
     const QString caption = painter->fontMetrics().elidedText(window()->caption(), Qt::ElideMiddle, captionRectangle.width());
@@ -349,9 +354,7 @@ QPair<QRectF, Qt::Alignment> Decoration::captionRect() const
 
     // Centred on the whole bar while it fits between the buttons, as GTK
     // centres a header bar's title; otherwise centred in the room left.
-    QFont font = settings()->font();
-    font.setBold(m_internalSettings->boldTitle());
-    const qreal textWidth = QFontMetricsF(font).horizontalAdvance(window()->caption());
+    const qreal textWidth = QFontMetricsF(titleFont()).horizontalAdvance(window()->caption());
     const QRectF centred((size().width() - textWidth) / 2, 0, textWidth, height);
     if (centred.left() >= free.left() && centred.right() <= free.right()) {
         return qMakePair(QRectF(0, 0, size().width(), height), Qt::AlignCenter);

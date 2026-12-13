@@ -13,7 +13,7 @@ from pathlib import Path
 
 from color_metrics import color_distance
 from PyQt6.QtCore import QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QFontMetrics, QIcon, QImage, QPainter, QPalette
+from PyQt6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QIcon, QImage, QPainter, QPalette
 from PyQt6.QtQuick import QQuickItem
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -71,6 +71,54 @@ class AdwaitaButtonTest(unittest.TestCase):
         )
         # Without a platform theme Qt looks for icons in its resources only.
         QIcon.setThemeSearchPaths([str(icon_root), *QIcon.themeSearchPaths()])
+
+    def test_button_labels_are_bold(self) -> None:
+        # libadwaita's _buttons.scss sets every button label bold. KDE's font
+        # setting names a style, "Medium", which must not hold the label at it.
+        text = "Suggested action"
+        font = QFont("Noto Sans", 10)
+        font.setStyleName("Medium")
+        bold = QFont("Noto Sans", 10, QFont.Weight.Bold)
+        # noto-fonts, a check dependency, carries both faces.
+        self.assertEqual(QFontInfo(font).styleName(), "Medium")
+        self.assertGreaterEqual(QFontInfo(bold).weight(), 700)
+        expected = QFontMetrics(bold).boundingRect(text).width()
+        regular = QFontMetrics(font).boundingRect(text).width()
+        self.assertGreater(expected - regular, 3)
+
+        push = QPushButton(text)
+        tool = QToolButton()
+        tool.setText(text)
+        tool.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        combo = QComboBox()
+        combo.addItem(text)
+        for widget in (push, tool, combo):
+            widget.setFont(font)
+        style = self.application.style()
+        push_option = QStyleOptionButton()
+        push.initStyleOption(push_option)
+        tool_option = QStyleOptionToolButton()
+        tool.initStyleOption(tool_option)
+        combo_option = QStyleOptionComboBox()
+        combo.initStyleOption(combo_option)
+        cases = (
+            (push, push_option, QStyle.ControlElement.CE_PushButtonLabel),
+            (tool, tool_option, QStyle.ControlElement.CE_ToolButtonLabel),
+            (combo, combo_option, QStyle.ControlElement.CE_ComboBoxLabel),
+        )
+        for widget, option, element in cases:
+            with self.subTest(widget=type(widget).__name__):
+                option.rect = QRect(0, 0, 400, 34)
+                image = QImage(option.rect.size(), QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(Qt.GlobalColor.transparent)
+                painter = QPainter(image)
+                painter.setFont(font)
+                style.drawControl(element, option, painter, widget)
+                painter.end()
+                ink = [x for x in range(image.width()) if any(image.pixelColor(x, y).alpha() > 64 for y in range(image.height()))]
+                self.assertAlmostEqual(ink[-1] - ink[0] + 1, expected, delta=2)
+                # The size Qt asks for holds the bold label.
+                self.assertGreaterEqual(widget.sizeHint().width(), expected + 2 * 4)
 
     def render_button(
         self,
