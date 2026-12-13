@@ -162,12 +162,6 @@ public:
         return active ? _activeTitleBarTextColor : _inactiveTitleBarTextColor;
     }
 
-    //* the scheme's sidebar plane: its alternate window background
-    const QColor &sidebarColor(bool active) const
-    {
-        return active ? _activeSidebarColor : _inactiveSidebarColor;
-    }
-
     qreal frameIntensityBias() const
     {
         return _contrastBias;
@@ -464,8 +458,6 @@ private:
     QColor _inactiveTitleBarColor;
     QColor _activeTitleBarTextColor;
     QColor _inactiveTitleBarTextColor;
-    QColor _activeSidebarColor;
-    QColor _inactiveSidebarColor;
     //@}
 
     qreal _contrastBias;
