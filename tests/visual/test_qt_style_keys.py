@@ -50,6 +50,8 @@ CONFIG_HOME = Path(os.environ["XDG_CONFIG_HOME"])
 STYLE_CONFIG = CONFIG_HOME / "big-qt-themerc"
 CONTRAST_SCHEME = "StyleKeysContrast"
 CONTRAST_WINDOW = QColor(4, 5, 6)
+# The scheme's alternate window background, a sidebar's plane without BigStyle's.
+SCHEME_SIDEBAR = QColor(180, 190, 205)
 
 # Row heights (breezemetrics.h): a plain row, and a sidebar's.
 ITEM_VIEW_HEIGHT = 30
@@ -57,11 +59,12 @@ SIDEBAR_ITEM_HEIGHT = 32
 
 
 def prepare_settings() -> str:
-    """Give the tools area a header color and high contrast a scheme of its own."""
+    """Give the tools area a header color, sidebars a plane and high contrast a scheme of its own."""
     kdeglobals = CONFIG_HOME / "kdeglobals"
     kdeglobals.write_text(
         kdeglobals.read_text(encoding="utf-8")
-        + "[Colors:Header]\nBackgroundNormal=200,210,230\n",
+        + "[Colors:Header]\nBackgroundNormal=200,210,230\n"
+        + f"[Colors:Window]\nBackgroundAlternate={SCHEME_SIDEBAR.red()},{SCHEME_SIDEBAR.green()},{SCHEME_SIDEBAR.blue()}\n",
         encoding="utf-8",
     )
     schemes = Path(os.environ["XDG_DATA_HOME"]) / "color-schemes"
@@ -392,18 +395,17 @@ class StyleKeysTest(unittest.TestCase):
             )
         )
 
-    def test_sidebar_takes_the_tools_area_tone_without_a_set_color(self) -> None:
-        # The sidebar and the toolbars above it frame the view in one tone, as
-        # libadwaita's sidebar and header bar do. Dolphin's places view is
-        # styled apart, its Window shifted for its section titles.
+    def test_sidebar_takes_the_scheme_plane_without_a_set_color(self) -> None:
+        # libadwaita gives a sidebar a plane of its own beside the window's
+        # (sidebar_bg_color); a scheme carries it as its alternate window
+        # background. Dolphin's places view is styled apart, its Window
+        # shifted for its section titles.
         class KFilePlacesView(QListView):
             pass
 
         unset = self.stock_settings.replace("SidebarBackground=200,210,230\n", "")
         self.addCleanup(reload_style_settings, self.application, self.stock_settings)
         reload_style_settings(self.application, unset)
-        # prepare_settings() gives the scheme's header this color.
-        header = QColor(200, 210, 230)
         for kind in (QListWidget, KFilePlacesView):
             with self.subTest(view=kind.__name__):
                 sidebar = kind()
@@ -417,7 +419,7 @@ class StyleKeysTest(unittest.TestCase):
                 self.assertTrue(QTest.qWaitForWindowActive(sidebar))
                 fill = sidebar.grab().toImage().pixelColor(80, 100)
                 sidebar.close()
-                self.assertEqual(fill.rgb(), header.rgb(), fill.name())
+                self.assertEqual(fill.rgb(), SCHEME_SIDEBAR.rgb(), fill.name())
 
     def test_sidebar_keeps_a_gutter_around_its_rows(self) -> None:
         # libadwaita's sidebar rows sit 6 px in from the pane's edges.

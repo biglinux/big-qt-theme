@@ -672,16 +672,16 @@ QColor readableDimmedText(const QColor &text, const QColor &background)
     return text;
 }
 
-//* A navigation sidebar's fill: BigStyle's, or without it the tools area's, so
-//* the sidebar and the toolbars above it frame the view in one tone, as
-//* libadwaita's sidebar and header bar do.
-QColor sidebarFill(const QColor &toolsArea)
+//* A navigation sidebar's fill: BigStyle's, or without it the scheme's
+//* (Renderer::sidebarColor), a plane of its own beside the window's, as
+//* libadwaita gives its sidebars.
+QColor sidebarFill(const QColor &schemeSidebar)
 {
     const QColor configured = Big::StyleConfigData::sidebarBackground();
     if (configured.alpha() > 0) {
         return configured;
     }
-    QColor plane = toolsArea;
+    QColor plane = schemeSidebar;
     plane.setAlphaF(Big::AdwaitaMetrics::windowOpacity());
     return plane;
 }
@@ -691,9 +691,9 @@ QColor sidebarFill(const QColor &toolsArea)
 //* that mix into secondary text: the dim weight over the sidebar, raised until
 //* it reads at 4.5:1 there, on a translucent sidebar both where the desktop
 //* behind is white and where it is black.
-QColor placesSectionTitleWindow(const QColor &text, const QColor &window, const QColor &toolsArea)
+QColor placesSectionTitleWindow(const QColor &text, const QColor &window, const QColor &schemeSidebar)
 {
-    QColor plane = sidebarFill(toolsArea);
+    QColor plane = sidebarFill(schemeSidebar);
     if (Big::AdwaitaMetrics::windowOpacity() >= 1.0) {
         plane = KColorUtils::overlayColors(window, plane);
     }
@@ -1577,7 +1577,7 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
                                  QPalette::Window,
                                  BigPrivate::placesSectionTitleWindow(palette.color(group, QPalette::WindowText),
                                                                       palette.color(group, QPalette::Window),
-                                                                      _toolsArea->palette().color(group, QPalette::Window)));
+                                                                      _renderer->sidebarColor(group == QPalette::Active)));
             }
         }
         BigPrivate::setStylePalette(scrollArea, palette);
@@ -3349,8 +3349,7 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
         // A navigation sidebar shows through its viewport onto the plane GTK
         // gives its sidebars. KFilePlacesView fills its viewport with a
         // transparent colour.
-        const QColor sidebar =
-            BigPrivate::sidebarFill(_toolsArea->palette().color(scrollArea->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window));
+        const QColor sidebar = BigPrivate::sidebarFill(_renderer->sidebarColor(scrollArea->isActiveWindow()));
         const bool clearViewport = !viewport->autoFillBackground() || viewport->palette().color(viewport->backgroundRole()).alpha() == 0;
         if (sidebar.alpha() > 0 && clearViewport && scrollArea->property(PropertyNames::sidePanelView).toBool() && scrollArea->styleSheet().isEmpty()) {
             QPainter painter(scrollArea);
@@ -3516,7 +3515,8 @@ void Style::repaintToolsAreaOnActivation(QWidget *window, QEvent *event) const
         return;
     }
     const QPalette &tools = _toolsArea->palette();
-    if (tools.color(QPalette::Active, QPalette::Window) != tools.color(QPalette::Inactive, QPalette::Window)) {
+    if (tools.color(QPalette::Active, QPalette::Window) != tools.color(QPalette::Inactive, QPalette::Window)
+        || _renderer->sidebarColor(true) != _renderer->sidebarColor(false)) {
         window->update();
     }
 }
@@ -8169,7 +8169,7 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
         const bool sidebar = qobject_cast<const QAbstractScrollArea *>(widget);
         const bool replace = _renderer->hasAlphaChannel(widget->window()) && AdwaitaMetrics::windowOpacity() < 1.0;
         const QPalette::ColorGroup group = (option->state & State_Active) ? QPalette::Active : QPalette::Inactive;
-        QColor fill = sidebar ? BigPrivate::sidebarFill(_toolsArea->palette().color(group, QPalette::Window)) : AdwaitaMetrics::layoutRecipe().view;
+        QColor fill = sidebar ? BigPrivate::sidebarFill(_renderer->sidebarColor(group == QPalette::Active)) : AdwaitaMetrics::layoutRecipe().view;
         if (replace && !sidebar) {
             fill.setAlphaF(fill.alphaF() * AdwaitaMetrics::windowOpacity());
         }

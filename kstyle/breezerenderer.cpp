@@ -141,6 +141,11 @@ void Renderer::loadConfig()
         _activeTitleBarTextColor = wm.readEntry("activeForeground", QColor());
         _inactiveTitleBarTextColor = wm.readEntry("inactiveForeground", QColor());
     }
+    // A sidebar's plane, where BigStyle sets none: the scheme's alternate window
+    // background, which the BigLinux schemes give libadwaita's sidebar colour.
+    _activeSidebarColor = KColorScheme(QPalette::Active, KColorScheme::Window, _colorSchemeConfig).background(KColorScheme::AlternateBackground).color();
+    _inactiveSidebarColor = KColorScheme(QPalette::Inactive, KColorScheme::Window, _colorSchemeConfig).background(KColorScheme::AlternateBackground).color();
+
     if (_activeTitleBarColor.isValid() && _activeTitleBarColor.alpha() == 255) {
         _activeTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, true, false, AdwaitaMetrics::opaqueSurfaces()));
     }
