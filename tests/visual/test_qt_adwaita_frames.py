@@ -440,6 +440,17 @@ class AdwaitaFrameTest(unittest.TestCase):
                 )
                 self.assertGreaterEqual(contrast_ratio(grid, QColor(base)), 1.2)
 
+    def test_tool_bar_keeps_window_without_title_bar_colours(self) -> None:
+        # A scheme with neither a header set nor [WM] colours leaves the bars
+        # the scheme's window plane, light here, in both states.
+        window = QMainWindow()
+        toolbar = window.addToolBar("Tools")
+        window.ensurePolished()
+        palette = toolbar.palette()
+        active = palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window)
+        self.assertGreater(active.lightnessF(), 0.5, active.name())
+        self.assertEqual(palette.color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window).name(), active.name())
+
     def test_side_panel_has_one_frame(self) -> None:
         frame = QListView()
         frame.setProperty("_kde_side_panel_view", True)

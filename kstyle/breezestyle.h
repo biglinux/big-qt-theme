@@ -132,6 +132,7 @@ public:
     bool eventFilterPageViewHeader(QWidget *, QEvent *);
     bool eventFilterScrollArea(QWidget *, QEvent *);
     bool eventFilterComboBoxContainer(QWidget *, QEvent *);
+    void repaintToolsAreaOnActivation(QWidget *window, QEvent *event) const;
     bool eventFilterMainWindow(QMainWindow *mw, QEvent *event);
     bool eventFilterDialog(QDialog *dialog, QEvent *event);
     bool eventFilterDockWidget(QDockWidget *, QEvent *);

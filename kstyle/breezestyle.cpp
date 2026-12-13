@@ -3507,8 +3507,24 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
 }
 
 //____________________________________________________________________________
+void Style::repaintToolsAreaOnActivation(QWidget *window, QEvent *event) const
+{
+    // Qt repaints a widget on activation only when its own palette changes with
+    // it; the window paints the tools area, and the sidebars that take its tone,
+    // from the tools palette, which follows the title bar.
+    if ((event->type() != QEvent::WindowActivate && event->type() != QEvent::WindowDeactivate) || window->window() != window) {
+        return;
+    }
+    const QPalette &tools = _toolsArea->palette();
+    if (tools.color(QPalette::Active, QPalette::Window) != tools.color(QPalette::Inactive, QPalette::Window)) {
+        window->update();
+    }
+}
+
+//____________________________________________________________________________
 bool Style::eventFilterMainWindow(QMainWindow *mw, QEvent *event)
 {
+    repaintToolsAreaOnActivation(mw, event);
     if (event->type() == QEvent::Paint && mw && mw->window() == mw) {
         QPainter painter(mw);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
@@ -3520,6 +3536,7 @@ bool Style::eventFilterMainWindow(QMainWindow *mw, QEvent *event)
 //____________________________________________________________________________
 bool Style::eventFilterDialog(QDialog *dialog, QEvent *event)
 {
+    repaintToolsAreaOnActivation(dialog, event);
     if (event->type() == QEvent::Paint) {
         QPainter painter(dialog);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());

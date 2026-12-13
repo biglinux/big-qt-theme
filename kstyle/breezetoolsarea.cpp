@@ -133,19 +133,23 @@ void ToolsArea::configUpdated()
         _palette.setBrush(QPalette::Inactive, QPalette::WindowText, inactive.foreground());
     }
 
-    // the title bar's opacity, when the tools area continues the bar
-    if (_colorSchemeHasHeaderColor) {
-        if (_renderer->decorationConfig()->applyOpacityToHeader()) {
-            // override active with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Active, QPalette::Window, _renderer->titleBarColor(true));
-
-            // override inactive with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Inactive, QPalette::Window, _renderer->titleBarColor(false));
-
-            if (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
-                || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255) {
-                translucent = true;
+    // The tools area continues the title bar, active and inactive, in its colour
+    // and opacity: the scheme's header, or its [WM] colours without one
+    // (Renderer::titleBarColor), as KWin paints the bar.
+    if (_renderer->decorationConfig()->applyOpacityToHeader()) {
+        for (const bool active : {true, false}) {
+            const auto group = active ? QPalette::Active : QPalette::Inactive;
+            if (_renderer->titleBarColor(active).isValid()) {
+                _palette.setColor(group, QPalette::Window, _renderer->titleBarColor(active));
             }
+            if (_renderer->titleBarTextColor(active).isValid()) {
+                _palette.setColor(group, QPalette::WindowText, _renderer->titleBarTextColor(active));
+            }
+        }
+
+        if (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
+            || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255) {
+            translucent = true;
         }
     }
 

@@ -156,6 +156,12 @@ public:
         return active ? _activeTitleBarColor : _inactiveTitleBarColor;
     }
 
+    //* the title bar's text colour
+    const QColor &titleBarTextColor(bool active) const
+    {
+        return active ? _activeTitleBarTextColor : _inactiveTitleBarTextColor;
+    }
+
     qreal frameIntensityBias() const
     {
         return _contrastBias;
@@ -450,6 +456,8 @@ private:
     //@{
     QColor _activeTitleBarColor;
     QColor _inactiveTitleBarColor;
+    QColor _activeTitleBarTextColor;
+    QColor _inactiveTitleBarTextColor;
     //@}
 
     qreal _contrastBias;
