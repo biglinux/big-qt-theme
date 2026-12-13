@@ -21,8 +21,10 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
+    QComboBox,
     QFrame,
     QGroupBox,
+    QHBoxLayout,
     QHeaderView,
     QLineEdit,
     QListView,
@@ -344,6 +346,28 @@ class AdwaitaFrameTest(unittest.TestCase):
                     self.assertLess(min(painted), room.left())
                 else:
                     self.assertGreaterEqual(min(painted), room.left())
+
+    def test_combo_stands_as_tall_as_entry(self) -> None:
+        # libadwaita gives entries and drop-down buttons one height.
+        window = QWidget()
+        window.setAutoFillBackground(True)
+        row = QHBoxLayout(window)
+        entry = QLineEdit()
+        combo = QComboBox()
+        combo.addItem("Choice")
+        row.addWidget(entry)
+        row.addWidget(combo)
+        window.show()
+        self.application.processEvents()
+        image = window.grab().toImage()
+        window.close()
+        background = image.pixelColor(1, 1)
+
+        def face_height(widget: QWidget) -> int:
+            x = widget.geometry().left() + 12
+            return sum(image.pixelColor(x, y) != background for y in range(image.height()))
+
+        self.assertEqual(face_height(combo), face_height(entry))
 
     def test_entry_icon_sits_at_entry_padding(self) -> None:
         # libadwaita's entry: padding-left 9px, a 16px icon (_entries.scss).

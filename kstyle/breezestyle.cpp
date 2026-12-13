@@ -5196,9 +5196,15 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
     size.rwidth() += Metrics::MenuButton_IndicatorWidth + 2;
     size.rwidth() += Metrics::Button_ItemSpacing;
 
-    size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight));
+    const bool buttonFace = comboBoxOption->frame && !comboBoxOption->editable;
     if (AdwaitaMetrics::raisedRoom()) {
-        size += AdwaitaMetrics::depthRoomGrowth(comboBoxOption->frame && !comboBoxOption->editable);
+        size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight));
+        size += AdwaitaMetrics::depthRoomGrowth(buttonFace);
+    } else {
+        // A button face is inset by the shadow's room (Renderer::shadowedRect):
+        // the combo grows by it to stand as tall as an entry beside it.
+        const int faceRoom = buttonFace ? 2 * qRound(PenWidth::Shadow) : 0;
+        size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight + faceRoom));
     }
     return size;
 }
