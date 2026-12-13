@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BigLinux Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The menu and tool bars continue the title bar a scheme gives KWin in [WM]."""
+"""The menu and tool bars, and windows without them, continue the title bar a scheme gives KWin in [WM]."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QLineEdit, QMainWindow
+from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QMainWindow, QToolBar, QVBoxLayout, QWidget
 
 # A scheme without a header colour set, as the BigLinux ones: KWin paints the
 # title bar in its [WM] colours, which differ between active and inactive.
@@ -69,6 +69,38 @@ class ToolsAreaTitleBarTest(unittest.TestCase):
         actual = image.pixelColor(image.width() - 8, image.height() // 2).getRgb()[:3]
         for channel, want in zip(actual, expected):
             self.assertLessEqual(abs(channel - want), 1, (actual, expected))
+
+    def test_window_without_bars_takes_title_bar(self) -> None:
+        for window in (QDialog(), QWidget()):
+            with self.subTest(window=type(window).__name__):
+                QVBoxLayout(window).addWidget(QLabel("Body"))
+                window.show()
+                self.addCleanup(window.close)
+                palette = window.palette()
+                self.assertEqual(palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), ACTIVE_BAR)
+                self.assertEqual(palette.color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window), INACTIVE_BAR)
+
+    def test_window_in_own_palette_keeps_it(self) -> None:
+        window = QWidget()
+        palette = window.palette()
+        own = QColor(18, 52, 86)
+        palette.setColor(QPalette.ColorRole.Window, own)
+        window.setPalette(palette)
+        window.show()
+        self.addCleanup(window.close)
+        self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), own)
+        self.assertEqual(window.palette().color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window), own)
+
+    def test_dialog_with_bars_keeps_window(self) -> None:
+        dialog = QDialog()
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QToolBar())
+        layout.addWidget(QLabel("Body"))
+        dialog.show()
+        self.addCleanup(dialog.close)
+        window = QApplication.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window)
+        self.assertNotEqual(window, ACTIVE_BAR)
+        self.assertEqual(dialog.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), window)
 
 
 if __name__ == "__main__":

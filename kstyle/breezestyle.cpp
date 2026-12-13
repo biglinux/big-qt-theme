@@ -122,6 +122,8 @@ constexpr auto SidePanelFontProperty = "_bigAdwaitaSidePanelFont";
 constexpr auto SidePanelAutoFillProperty = "_bigAdwaitaSidePanelAutoFill";
 constexpr auto TextSelectionPaletteProperty = "_bigAdwaitaTextSelectionPalette";
 constexpr auto SpinBoxEditorPaletteProperty = "_bigAdwaitaSpinBoxEditorPalette";
+// On a window in its title bar's tone: the palette it had before.
+constexpr auto TitleBarTonePaletteProperty = "_bigTitleBarTonePalette";
 constexpr auto ComboPopupMinimumWidthProperty = "_bigAdwaitaComboPopupMinimumWidth";
 constexpr auto PushButtonAutoDefaultProperty = "_bigAdwaitaPushButtonAutoDefault";
 constexpr auto BarContentsMarginsProperty = "_bigAdwaitaBarContentsMargins";
@@ -926,6 +928,30 @@ QColor entryFill(const QColor &surface, const QColor &text)
     return KColorUtils::mix(surface, text, Big::AdwaitaMetrics::EntryFillMix);
 }
 
+//* The menu bar and tool bars a window's layout opens with: its tools area.
+QList<QWidget *> windowBars(const QWidget *window)
+{
+    QList<QWidget *> bars;
+    const auto vLayout = qobject_cast<QVBoxLayout *>(window->layout());
+    if (!vLayout) {
+        return bars;
+    }
+    // A hidden bar keeps a geometry the layout no longer sets.
+    if (vLayout->menuBar() && !vLayout->menuBar()->isHidden()) {
+        bars.append(vLayout->menuBar());
+    }
+    for (int i = 0, count = vLayout->count(); i < count; i++) {
+        const auto toolBar = qobject_cast<QToolBar *>(vLayout->itemAt(i)->widget());
+        if (!toolBar) {
+            break;
+        }
+        if (!toolBar->isHidden()) {
+            bars.append(toolBar);
+        }
+    }
+    return bars;
+}
+
 void updateTextSelectionPalette(QWidget *widget, bool focused)
 {
     if (!usesTextSelectionPalette(widget)) {
@@ -1695,6 +1721,11 @@ void Style::unpolish(QWidget *widget)
             graphicsView->scene()->setPalette(QPalette());
         }
         widget->setProperty(ItemListPaletteProperty, QVariant());
+    }
+
+    if (const QVariant tonePalette = widget->property(TitleBarTonePaletteProperty); tonePalette.isValid()) {
+        BigPrivate::setStylePalette(widget, tonePalette.value<QPalette>());
+        widget->setProperty(TitleBarTonePaletteProperty, QVariant());
     }
 
     const QVariant sidePanelPalette = widget->property(SidePanelPaletteProperty);
@@ -3165,6 +3196,13 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         if (widget->property(TranslucentPlaneProperty).toBool()) {
             updateTranslucentPlanes(widget);
         }
+        // A main window's tools area comes and goes with its bars; the window
+        // paints it (drawMainWindow).
+        const auto type = widget->windowType();
+        if (widget->isWindow() && (type == Qt::Window || type == Qt::Dialog) && !(widget->windowFlags() & Qt::FramelessWindowHint)
+            && !qobject_cast<QMainWindow *>(widget)) {
+            updateTitleBarTonePalette(widget);
+        }
     }
 
     // Dolphin turns KUrlNavigator's own background off in its toolbar; as GTK's
@@ -3551,6 +3589,35 @@ bool Style::eventFilterMainWindow(QMainWindow *mw, QEvent *event)
 }
 
 //____________________________________________________________________________
+void Style::updateTitleBarTonePalette(QWidget *window) const
+{
+    // A window without bars of its own lies, all of it, in its title bar's
+    // tone, as a GTK dialog's body continues its flat header bar. A window the
+    // program dresses in a palette other than the scheme's keeps it.
+    const QVariant stored = window->property(TitleBarTonePaletteProperty);
+    const QPalette original = stored.isValid() ? stored.value<QPalette>().resolve(qApp->palette()) : window->palette();
+    const QColor schemeWindow = KColorScheme(QPalette::Active, KColorScheme::Window, _renderer->colorSchemeConfig()).background().color();
+    if (!BigPrivate::windowBars(window).isEmpty() || original.color(QPalette::Active, QPalette::Window) != schemeWindow) {
+        if (stored.isValid()) {
+            BigPrivate::setStylePalette(window, original);
+            window->setProperty(TitleBarTonePaletteProperty, QVariant());
+        }
+        return;
+    }
+    if (!stored.isValid()) {
+        window->setProperty(TitleBarTonePaletteProperty, original);
+    }
+    QPalette palette = original;
+    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        // The window's opacity is its painter's to give.
+        QColor plane = _toolsArea->palette().color(group, QPalette::Window);
+        plane.setAlpha(255);
+        palette.setColor(group, QPalette::Window, plane);
+    }
+    BigPrivate::setStylePalette(window, palette);
+}
+
+//____________________________________________________________________________
 bool Style::eventFilterDialog(QDialog *dialog, QEvent *event)
 {
     repaintToolsAreaOnActivation(dialog, event);
@@ -3664,51 +3731,24 @@ void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
         blurBehindTranslucentWindow(dialog);
     }
 
-    auto vLayout = qobject_cast<QVBoxLayout *>(dialog->layout());
-    if (vLayout) {
-        QRect rect(0, 0, dialog->width(), 0);
-        const auto color = _toolsArea->palette().brush(dialog->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
-
-        // A hidden bar keeps a geometry the layout no longer sets.
-        if (vLayout->menuBar() && !vLayout->menuBar()->isHidden()) {
-            rect.setHeight(rect.height() + vLayout->menuBar()->rect().height());
+    int toolsHeight = 0;
+    const auto bars = BigPrivate::windowBars(dialog);
+    if (!bars.isEmpty()) {
+        const auto vLayout = static_cast<const QVBoxLayout *>(dialog->layout());
+        for (const QWidget *bar : bars) {
+            toolsHeight += bar->height() + (qobject_cast<const QToolBar *>(bar) ? vLayout->spacing() : 0);
         }
-
-        for (int i = 0, count = vLayout->count(); i < count; i++) {
-            const auto toolBar = qobject_cast<QToolBar *>(vLayout->itemAt(i)->widget());
-            if (!toolBar) {
-                break;
-            }
-            if (!toolBar->isHidden()) {
-                rect.setHeight(rect.height() + toolBar->rect().height() + vLayout->spacing());
-            }
+        if (toolsHeight > 0) {
+            // The layout's top margin and the separator.
+            toolsHeight += 1 + vLayout->contentsMargins().top();
         }
+    }
 
-        if (rect.height() > 0) {
-            // We found either a QMenuBar or a QToolBar
-
-            // Add contentsMargins + separator
-            rect.setHeight(rect.height() + 1 + vLayout->contentsMargins().top());
-
-            auto bg = dialog->rect();
-            bg.setTop(rect.height());
-
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(windowColor);
-            painter->drawRect(bg);
-            drawToolsAreaBackground(painter, dialog, rect);
-        } else {
-            auto bg = dialog->rect();
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(windowColor);
-            painter->drawRect(bg);
-        }
-    } else {
-        auto bg = dialog->rect();
-
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(windowColor);
-        painter->drawRect(bg);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(windowColor);
+    painter->drawRect(dialog->rect().adjusted(0, toolsHeight, 0, 0));
+    if (toolsHeight > 0) {
+        drawToolsAreaBackground(painter, dialog, QRect(0, 0, dialog->width(), toolsHeight));
     }
 }
 
@@ -4062,6 +4102,14 @@ void Style::loadConfiguration()
     _renderer->loadConfig();
     applyContrastPalette();
 
+    // Entries below derive their fill from the planes these set.
+    _toolsArea->configUpdated();
+    for (QWidget *window : qApp->topLevelWidgets()) {
+        if (window->property(TitleBarTonePaletteProperty).isValid()) {
+            updateTitleBarTonePalette(window);
+        }
+    }
+
     for (QWidget *widget : qApp->allWidgets()) {
         const QVariant originalSelectionPalette = widget->property(TextSelectionPaletteProperty);
         if (originalSelectionPalette.isValid()) {
@@ -4123,8 +4171,6 @@ void Style::loadConfiguration()
         }
         window->update();
     }
-
-    _toolsArea->configUpdated();
 
     loadGlobalAnimationSettings();
 

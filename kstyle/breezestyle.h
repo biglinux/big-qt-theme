@@ -135,6 +135,7 @@ public:
     void repaintToolsAreaOnActivation(QWidget *window, QEvent *event) const;
     bool eventFilterMainWindow(QMainWindow *mw, QEvent *event);
     bool eventFilterDialog(QDialog *dialog, QEvent *event);
+    void updateTitleBarTonePalette(QWidget *window) const;
     bool eventFilterDockWidget(QDockWidget *, QEvent *);
     bool eventFilterMdiSubWindow(QMdiSubWindow *, QEvent *);
     bool eventFilterCommandLinkButton(QCommandLinkButton *, QEvent *);
