@@ -610,7 +610,7 @@ static constexpr int ToolBar_ItemMargin = 1;
 
 // progressbars
 static constexpr int ProgressBar_BusyIndicatorSize = 14;
-static constexpr int ProgressBar_Thickness = 6;
+static constexpr int ProgressBar_Thickness = 8;
 static constexpr int ProgressBar_ItemSpacing = 4;
 
 // sliders

@@ -1582,26 +1582,17 @@ void Renderer::renderRadioButton(QPainter *painter, const QRectF &rect, const QP
 }
 
 //______________________________________________________________________________
-void Renderer::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &fg) const
+void Renderer::renderTrough(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
-    // setup painter
+    if (!color.isValid()) {
+        return;
+    }
     painter->setRenderHint(QPainter::Antialiasing, true);
-
-    QRectF baseRect(rect);
-    baseRect.adjust(0.5, 0.5, -0.5, -0.5);
-    qreal radius;
-    if (AdwaitaMetrics::frameRadius() < 0.4) {
-        radius = 0;
-    } else {
-        radius = 0.5 * AdwaitaMetrics::SliderGrooveThickness;
-    }
-
-    if (fg.isValid()) {
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(fg);
-        painter->drawRoundedRect(baseRect, radius, radius);
-    }
-    return;
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(color);
+    // A pill, as libadwaita rounds its scale and progress troughs.
+    const qreal radius = AdwaitaMetrics::frameRadius() < 0.4 ? 0 : 0.5 * std::min(rect.width(), rect.height());
+    painter->drawRoundedRect(rect, radius, radius);
 }
 
 //______________________________________________________________________________
@@ -1697,31 +1688,6 @@ void Renderer::renderSliderHandle(QPainter *painter, const QRectF &rect, const Q
 
     // render
     painter->drawEllipse(frameRect);
-}
-
-//______________________________________________________________________________
-void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
-{
-    // setup painter
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    QRectF baseRect(rect);
-    baseRect.adjust(0.5, 0.5, -0.5, -0.5);
-    qreal radius;
-    if (AdwaitaMetrics::frameRadius() < 0.4) {
-        radius = 0;
-    } else {
-        radius = 0.5 * Metrics::ProgressBar_Thickness;
-    }
-
-    // content
-    if (fg.isValid()) {
-        QColor outline(fg);
-        outline.setAlphaF(frameIntensityBias());
-        painter->setPen(QPen(outline, PenWidth::Frame));
-        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
-        painter->drawRoundedRect(baseRect, radius, radius);
-    }
 }
 
 //______________________________________________________________________________

@@ -290,8 +290,8 @@ public:
     //* radio button
     void renderRadioButton(QPainter *, const QRectF &, const QPalette &palette, RadioButtonState state, qreal animation = AnimationData::OpacityInvalid) const;
 
-    //* slider groove
-    void renderSliderGroove(QPainter *, const QRectF &, const QColor &fg) const;
+    //* the trough of a slider or progress bar, or the part of it filled
+    void renderTrough(QPainter *, const QRectF &, const QColor &color) const;
 
     //* reimplementation of protected method
     void initSliderStyleOption(const QSlider *, QStyleOptionSlider *) const;
@@ -304,9 +304,6 @@ public:
 
     //* dial groove
     void renderDialGroove(QPainter *, const QRectF &, const QColor &fg, qreal first, qreal last) const;
-
-    //* progress bar groove
-    void renderProgressBarGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
 
     //* progress bar contents (animated)
     void renderProgressBarBusyContents(QPainter *painter,

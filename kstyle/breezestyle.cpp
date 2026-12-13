@@ -7950,9 +7950,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             }
         }
 
-        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(AccentRole));
-
-        _renderer->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
+        const auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(AccentRole));
+        _renderer->renderTrough(painter, rect, contentsColor);
         painter->setClipRegion(oldClipRegion);
     }
 
@@ -7963,8 +7962,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 bool Style::drawProgressBarGrooveControl(const QStyleOption *option, QPainter *painter, const QWidget *) const
 {
     const auto &palette(option->palette);
-    const auto color(_renderer->alphaColor(palette.color(QPalette::WindowText), 0.2));
-    _renderer->renderProgressBarGroove(painter, option->rect, color, palette.color(QPalette::Window));
+    // libadwaita's progress bar shares the slider's trough.
+    _renderer->renderTrough(painter, option->rect, _renderer->alphaColor(palette.color(QPalette::WindowText), AdwaitaMetrics::TroughOverlayAlpha));
     return true;
 }
 
@@ -9464,9 +9463,9 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             }
 
             // Background
-            _renderer->renderSliderGroove(painter, leftRect.united(rightRect), grooveColor);
+            _renderer->renderTrough(painter, leftRect.united(rightRect), grooveColor);
             // Fill
-            _renderer->renderSliderGroove(painter, upsideDown ? rightRect : leftRect, highlight);
+            _renderer->renderTrough(painter, upsideDown ? rightRect : leftRect, highlight);
 
         } else {
             auto topRect(grooveRect);
@@ -9475,9 +9474,9 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             bottomRect.setTop(handleRect.top() + Metrics::Slider_ControlThickness / 2);
 
             // Background
-            _renderer->renderSliderGroove(painter, topRect.united(bottomRect), grooveColor);
+            _renderer->renderTrough(painter, topRect.united(bottomRect), grooveColor);
             // Fill
-            _renderer->renderSliderGroove(painter, upsideDown ? bottomRect : topRect, highlight);
+            _renderer->renderTrough(painter, upsideDown ? bottomRect : topRect, highlight);
         }
     }
 
