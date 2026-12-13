@@ -609,6 +609,47 @@ private Q_SLOTS:
         QCOMPARE(close->geometry().right(), WindowWidth);
     }
 
+    void outerButtonsReachScreenEdgesRightToLeft()
+    {
+        // Right to left the groups swap sides and lay out from their right
+        // end: Close is the leftmost button, the window menu the rightmost.
+        QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+        auto restore = qScopeGuard([] {
+            QGuiApplication::setLayoutDirection(Qt::LeftToRight);
+        });
+        Frame frame(KDecoration3::Style::Titled, {ButtonType::Menu});
+        QVERIFY(frame.initialized);
+        Button *menu = nullptr;
+        Button *close = nullptr;
+        for (Button *button : frame.decoration->findChildren<Button *>()) {
+            if (button->type() == ButtonType::Menu) {
+                menu = button;
+            } else if (button->type() == ButtonType::Close) {
+                close = button;
+            }
+        }
+        QVERIFY(menu && close);
+        QCOMPARE(close->geometry().left(), 7.0);
+        QCOMPARE(menu->geometry().right(), WindowWidth - 7);
+
+        frame.window().setMaximized(true, true);
+        QCOMPARE(close->geometry().left(), 0.0);
+        QCOMPARE(menu->geometry().right(), WindowWidth);
+        QVERIFY(close->contains(QPointF(0.5, 0.5)));
+        // Close takes the reach, so its circle stays 10 pixels in from the
+        // screen's edge, the bar's 5 and its own 5.
+        QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+        canvas.fill(Qt::transparent);
+        QPainter painter(&canvas);
+        close->paint(&painter, canvas.rect());
+        painter.end();
+        for (int x = 0; x < 10; ++x) {
+            for (int y = 0; y < int(frame.decoration->borderTop()); ++y) {
+                QCOMPARE(canvas.pixelColor(x, y).alpha(), 0);
+            }
+        }
+    }
+
     void barTightensWhenSpanningScreenHeight()
     {
         Frame frame;

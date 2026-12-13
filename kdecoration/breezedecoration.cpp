@@ -24,6 +24,7 @@
 #include <KPluginFactory>
 #include <KWindowEffects>
 
+#include <QGuiApplication>
 #include <QPainter>
 
 #include <QTimer>
@@ -334,14 +335,25 @@ void Decoration::updateButtonsGeometry()
     };
     const auto left = m_leftButtons->buttons();
     const auto right = m_rightButtons->buttons();
-    const auto first = std::find_if(left.cbegin(), left.cend(), visible);
-    const auto last = std::find_if(right.crbegin(), right.crend(), visible);
+    // Right to left, KDecoration3 lays each group out from its right end, so
+    // a group's outer button is the other end of its list.
+    const bool rtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
+    const auto outermost = [&visible](const QList<KDecoration3::DecorationButton *> &buttons, bool fromEnd) -> KDecoration3::DecorationButton * {
+        if (fromEnd) {
+            const auto it = std::find_if(buttons.crbegin(), buttons.crend(), visible);
+            return it == buttons.crend() ? nullptr : *it;
+        }
+        const auto it = std::find_if(buttons.cbegin(), buttons.cend(), visible);
+        return it == buttons.cend() ? nullptr : *it;
+    };
+    const KDecoration3::DecorationButton *outerLeft = outermost(left, rtl);
+    const KDecoration3::DecorationButton *outerRight = outermost(right, !rtl);
     for (KDecoration3::DecorationButton *button : left + right) {
         // A hidden outer button hands its reach to the next one; the groups
         // make new buttons when the layout changes.
         connect(button, &KDecoration3::DecorationButton::visibilityChanged, this, &Decoration::updateButtonsGeometry, Qt::UniqueConnection);
-        const qreal leftMargin = first != left.cend() && button == *first ? leftReach : 0;
-        const qreal rightMargin = last != right.crend() && button == *last ? rightReach : 0;
+        const qreal leftMargin = button == outerLeft ? leftReach : 0;
+        const qreal rightMargin = button == outerRight ? rightReach : 0;
         static_cast<Button *>(button)->setEdgeReach(QMarginsF(leftMargin, 0, rightMargin, 0));
     }
     for (auto group : {m_leftButtons, m_rightButtons}) {
