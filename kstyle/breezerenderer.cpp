@@ -623,7 +623,12 @@ void Renderer::renderButtonFrame(QPainter *painter,
     if (!enabled) {
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
-    if (tonal) {
+    if (stateProperties.destructiveTint.isValid() && !flat) {
+        qreal tint = AdwaitaMetrics::DestructiveTint + (AdwaitaMetrics::DestructiveHoverTint - AdwaitaMetrics::DestructiveTint) * hoverProgress;
+        tint += (AdwaitaMetrics::DestructivePressedTint - tint) * pressedProgress;
+        bgBrush = alphaColor(stateProperties.destructiveTint, tint);
+        penBrush = alphaColor(focusColor(activePalette), focusProgress);
+    } else if (tonal) {
         qreal overlayMix = AdwaitaMetrics::TonalHoverMix * hoverProgress;
         overlayMix += (AdwaitaMetrics::TonalPressedMix - overlayMix) * pressedProgress;
         bgBrush = KColorUtils::mix(buttonColor, buttonTextColor, overlayMix);

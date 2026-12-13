@@ -1021,6 +1021,16 @@ QPalette defaultButtonPalette(const QPalette &palette)
     return accent;
 }
 
+//* The Qt Quick button a qqc2-desktop-style item draws, if it is
+//* highlighted: its Button.qml hands `highlighted` to the style as focus,
+//* where GTK's suggested action takes the accent fill.
+const QObject *highlightedQuickButton(const QStyleOption *option)
+{
+    const QObject *item = option->styleObject;
+    const auto control = item ? item->property("control").value<QObject *>() : nullptr;
+    return control && control->property("highlighted").toBool() ? control : nullptr;
+}
+
 //* A dialog's destructive answer, as Discard, wears libadwaita's destructive
 //* fill under a white label, as GTK's destructive-action does.
 bool isDestructiveDialogButton(const QWidget *widget)
@@ -6234,6 +6244,10 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
         flat = buttonOption->features & QStyleOptionButton::Flat;
         defaultButton = bool(buttonOption->features & QStyleOptionButton::DefaultButton);
     }
+    if (const auto control = isQuickControl ? BigPrivate::highlightedQuickButton(option) : nullptr) {
+        defaultButton = !flat;
+        visualFocus = control->property("visualFocus").toBool();
+    }
 
     // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
     _animations->widgetStateEngine().updateState(animationTarget, AnimationFocus, down && enabled);
@@ -6252,14 +6266,17 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     stateProperties.checked = checked;
     stateProperties.flat = flat;
     const bool destructive = !flat && BigPrivate::isDestructiveDialogButton(widget);
-    stateProperties.defaultButton = defaultButton || destructive;
+    stateProperties.destructiveTint = destructive ? AdwaitaMetrics::destructiveTint().first : QColor();
+    // libadwaita's opaque destructive fill is a semantic face, as the default button's.
+    const bool opaqueDestructive = destructive && !stateProperties.destructiveTint.isValid();
+    stateProperties.defaultButton = defaultButton || opaqueDestructive;
     stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
     stateProperties.roundButton = roundButton;
     stateProperties.linkedLeft = linkedLeft;
     stateProperties.linkedRight = linkedRight;
 
     auto framePalette = BigPrivate::buttonFramePalette(option, isQuickControl ? nullptr : widget);
-    if (destructive) {
+    if (opaqueDestructive) {
         framePalette = BigPrivate::destructiveButtonPalette(framePalette);
     } else if (defaultButton && !flat) {
         framePalette = BigPrivate::defaultButtonPalette(framePalette);
@@ -7072,8 +7089,15 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     }
     QPalette contentPalette(palette);
     if (!flat && BigPrivate::isDestructiveDialogButton(widget)) {
-        contentPalette = BigPrivate::destructiveButtonPalette(contentPalette);
-    } else if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
+        const QColor tintText = AdwaitaMetrics::destructiveTint().second;
+        if (tintText.isValid()) {
+            contentPalette.setColor(QPalette::ButtonText, tintText);
+            contentPalette.setColor(QPalette::WindowText, tintText);
+        } else {
+            contentPalette = BigPrivate::destructiveButtonPalette(contentPalette);
+        }
+    } else if ((!flat && ((buttonOption->features & QStyleOptionButton::DefaultButton) || BigPrivate::highlightedQuickButton(option)))
+               || (checked && AdwaitaMetrics::tonalButtons())) {
         contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
     }
     if (!enabled) {

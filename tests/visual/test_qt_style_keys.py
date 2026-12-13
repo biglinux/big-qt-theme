@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
     QAbstractScrollArea,
     QApplication,
     QDialog,
+    QDialogButtonBox,
     QDockWidget,
     QFrame,
     QGraphicsScene,
@@ -219,6 +220,26 @@ class StyleKeysTest(unittest.TestCase):
         for channel, value in zip(edged.getRgb()[:3], expected):
             self.assertAlmostEqual(channel, value, delta=1)
         self.assertNotEqual(bare.rgb(), edged.rgb())
+
+    def test_destructive_answer_takes_bigstyle_tint(self) -> None:
+        self.addCleanup(reload_style_settings, self.application, self.stock_settings)
+        # BigStyle's GTK destructive-action: its hue at 15 % over the plane.
+        reload_style_settings(
+            self.application,
+            self.stock_settings,
+            "DestructiveTint=194,39,45\nDestructiveTintText=231,150,151\n",
+        )
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Discard)
+        box.resize(320, 50)
+        box.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(box))
+        self.addCleanup(box.close)
+        discard = box.button(QDialogButtonBox.StandardButton.Discard)
+        face = box.grab().toImage().pixelColor(discard.geometry().left() + 6, discard.geometry().center().y())
+        plane = window_color(self.application)
+        expected = [round(p * 0.85 + t * 0.15) for p, t in zip(plane.getRgb()[:3], (194, 39, 45))]
+        for channel, value in zip(face.getRgb()[:3], expected):
+            self.assertAlmostEqual(channel, value, delta=2)
 
     def test_shortcut_underline_follows_mnemonics(self) -> None:
         style = self.application.style()

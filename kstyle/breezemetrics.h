@@ -77,6 +77,11 @@ static constexpr qreal DarkPopoverEdgeAlpha = 0.10;
 // libadwaita's destructive_bg_color, light and dark, under white labels.
 static constexpr QRgb DestructiveLight = 0xe01b24;
 static constexpr QRgb DestructiveDark = 0xc01c28;
+// BigStyle's destructive tint over the plane, at rest, hovered and pressed
+// (DESTRUCTIVE_TINTS), whose label it measured on those fills.
+static constexpr qreal DestructiveTint = 0.15;
+static constexpr qreal DestructiveHoverTint = 0.22;
+static constexpr qreal DestructivePressedTint = 0.30;
 static constexpr qreal BorderAlpha = 0.15;
 static constexpr qreal SplitterSeparatorAlpha = 0.06;
 static constexpr qreal TabCloseRestingAlpha = 0.70;
@@ -322,6 +327,13 @@ inline qreal &entryEdgeCache()
     return value;
 }
 
+//* The destructive hue and its label, transparent where BigStyle sets none.
+inline std::pair<QColor, QColor> &destructiveTintCache()
+{
+    static std::pair<QColor, QColor> value;
+    return value;
+}
+
 //* A scroll bar's sizes, in pixels.
 struct ScrollBarSizes {
     int endMargin = 4;
@@ -382,6 +394,7 @@ inline void refreshConfigurationCache(const InternalSettings &decoration)
     refreshBlurAvailability();
     highContrastEdgeCache() = StyleConfigData::highContrastEdgeAlpha() / 100.0;
     entryEdgeCache() = StyleConfigData::entryEdgeAlpha() / 100.0;
+    destructiveTintCache() = {StyleConfigData::destructiveTint(), StyleConfigData::destructiveTintText()};
     scrollBarSizesCache() = {
         // LibreOffice's Qt renders scroll bars badly with margins at their ends.
         .endMargin = qAppName() == QLatin1String("soffice.bin") ? 0 : StyleConfigData::scrollBarTopBottomMargins(),
@@ -441,6 +454,18 @@ inline qreal highContrastEdge()
 inline qreal entryEdge()
 {
     return entryEdgeCache();
+}
+
+//* The hue a destructive answer is tinted with and its label, or invalid
+//* colours for libadwaita's opaque fill: BigStyle sets none, or high
+//* contrast keeps the fill.
+inline std::pair<QColor, QColor> destructiveTint()
+{
+    const auto &[tint, text] = destructiveTintCache();
+    if (highContrastCache() || tint.alpha() == 0 || text.alpha() == 0) {
+        return {};
+    }
+    return {tint, text};
 }
 
 //* The weight of an identifying edge, raised to that under high contrast.

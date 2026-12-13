@@ -12,9 +12,9 @@ from pathlib import Path
 # The offscreen platform has no OpenGL.
 os.environ["QT_QUICK_BACKEND"] = "software"
 
-from PyQt6.QtCore import QByteArray, Qt
+from PyQt6.QtCore import QByteArray, QPointF, Qt
 from PyQt6.QtQml import QQmlApplicationEngine
-from PyQt6.QtQuick import QQuickWindow
+from PyQt6.QtQuick import QQuickItem, QQuickWindow
 from PyQt6.QtQuickControls2 import QQuickStyle
 from PyQt6.QtTest import QTest
 from style_under_test import big_application, mapped_paths
@@ -33,6 +33,26 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: 200
         indeterminate: true
+    }
+}
+"""
+
+
+HIGHLIGHTED_WINDOW = b"""
+import QtQuick
+import QtQuick.Controls
+import org.kde.kirigami as Kirigami
+ApplicationWindow {
+    width: 260
+    height: 60
+    visible: true
+    // qqc2-desktop-style paints with Kirigami's colours, not the control's palette.
+    property color accent: suggested.Kirigami.Theme.highlightColor
+    Row {
+        anchors.centerIn: parent
+        spacing: 12
+        Button { id: suggested; objectName: "suggested"; text: "Suggested"; highlighted: true }
+        Button { objectName: "plain"; text: "Plain" }
     }
 }
 """
@@ -68,6 +88,24 @@ class QuickControlsTest(unittest.TestCase):
         before = self.window.grabWindow()
         QTest.qWait(BUSY_SAMPLE_MS)
         self.assertNotEqual(self.window.grabWindow(), before)
+
+    def test_highlighted_button_takes_accent(self) -> None:
+        # Kirigami marks a dialog's main action `highlighted`: GTK's suggested
+        # action, filled with the accent.
+        self.engine.loadData(QByteArray(HIGHLIGHTED_WINDOW))
+        window = self.engine.rootObjects()[-1]
+        self.assertTrue(QTest.qWaitForWindowExposed(window))
+        self.addCleanup(window.close)
+        image = window.grabWindow()
+        accent = window.property("accent")
+
+        def face(name: str) -> int:
+            button = window.findChild(QQuickItem, name)
+            point = button.mapToScene(QPointF(8, button.height() / 2))
+            return image.pixelColor(int(point.x()), int(point.y())).rgb()
+
+        self.assertEqual(face("suggested"), accent.rgb())
+        self.assertNotEqual(face("plain"), accent.rgb())
 
     def test_content_item_takes_drag_presses(self) -> None:
         # The style's window drag listens to presses that reach the content item.

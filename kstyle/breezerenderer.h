@@ -48,6 +48,9 @@ struct ButtonFrameState {
     //* a flat button of a toolbar or a location bar, which the tonal and
     //* moulded looks face at rest as GTK faces a header bar's
     bool toolBarButton = false;
+    //* a destructive answer's hue, laid over its plane as BigStyle tints it
+    //* for GTK; invalid for libadwaita's opaque fill
+    QColor destructiveTint;
 };
 
 //* A tab's state, as the style found the tab.
