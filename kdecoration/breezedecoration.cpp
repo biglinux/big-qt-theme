@@ -48,10 +48,8 @@ constexpr qreal CompactBarHeight = 30;
 constexpr qreal ButtonGap = 3;
 constexpr qreal BarPad = 7;
 constexpr qreal CompactBarPad = 5;
-// libadwaita rims a dark window with 7 % of white inside its edge, and rings
-// a light one with 5 % of black outside it.
+// libadwaita rims a dark window with 7 % of white inside its edge.
 constexpr qreal DarkOutlineAlpha = 0.07;
-constexpr qreal LightOutlineAlpha = 0.05;
 // Between the title and the buttons beside it.
 constexpr qreal TitleGap = 6;
 // Room the pointer has to resize a frame with no sides.
@@ -267,19 +265,20 @@ void Decoration::recalculateBorders()
         setBorderOutline(KDecoration3::BorderOutline());
     } else {
         // KWin draws the outline outside the window, so the rim takes the
-        // bar's colour with GTK's white in it rather than the white alone,
-        // which over a dark desktop would read as a dark ring.
-        QColor bar = titleBarColor();
-        bar.setAlpha(255);
-        QColor ink(Qt::black);
-        ink.setAlphaF(LightOutlineAlpha);
-        if (qGray(bar.rgb()) < 128) {
+        // window's colour with GTK's white in it rather than the white alone,
+        // which over a dark desktop would read as a dark ring. A light window
+        // has the frame shadow's ring alone, as in GTK.
+        QColor frame = window()->palette().color(window()->isActive() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
+        frame.setAlpha(255);
+        if (qGray(frame.rgb()) < 128) {
             const auto lift = [](float channel) {
                 return channel + (1 - channel) * DarkOutlineAlpha;
             };
-            ink = QColor::fromRgbF(lift(bar.redF()), lift(bar.greenF()), lift(bar.blueF()));
+            const QColor ink = QColor::fromRgbF(lift(frame.redF()), lift(frame.greenF()), lift(frame.blueF()));
+            setBorderOutline(KDecoration3::BorderOutline(KDecoration3::pixelSize(scale), ink, KDecoration3::BorderRadius(radius)));
+        } else {
+            setBorderOutline(KDecoration3::BorderOutline());
         }
-        setBorderOutline(KDecoration3::BorderOutline(KDecoration3::pixelSize(scale), ink, KDecoration3::BorderRadius(radius)));
     }
     updateShadow();
 }
@@ -421,11 +420,14 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(c
         boxSize = boxSize.expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(layer.radius));
     }
 
+    // The box sits ShadowOverlap inside the window, so the shadow reaches under
+    // its rounded corners; each layer spreads that much more to cast from
+    // the window's edge, as CSS does.
     BoxShadowRenderer renderer;
-    renderer.setBorderRadius(radius + 0.5);
+    renderer.setBorderRadius(std::max(qreal(0), radius - ShadowOverlap) + 0.5);
     renderer.setBoxSize(boxSize);
     for (const FrameShadowLayer &layer : layers) {
-        renderer.addShadow(layer.offset, layer.radius, layer.color);
+        renderer.addShadow(layer.offset, layer.radius, layer.color, layer.spread + ShadowOverlap);
     }
     QImage texture = renderer.render();
 

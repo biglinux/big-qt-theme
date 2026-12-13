@@ -20,45 +20,47 @@
 #include <QPlatformSurfaceEvent>
 #include <QToolBar>
 
-namespace
-{
-using Big::CompositeShadowParams;
-using Big::ShadowParams;
-
-const CompositeShadowParams s_shadowParams[] = {
-    // None
-    CompositeShadowParams(),
-    // Small
-    CompositeShadowParams(QPoint(0, 3), ShadowParams(QPoint(0, 0), 12, 0.26), ShadowParams(QPoint(0, -2), 6, 0.16)),
-    // Medium
-    CompositeShadowParams(QPoint(0, 4), ShadowParams(QPoint(0, 0), 16, 0.24), ShadowParams(QPoint(0, -2), 8, 0.14)),
-    // Large
-    CompositeShadowParams(QPoint(0, 5), ShadowParams(QPoint(0, 0), 20, 0.22), ShadowParams(QPoint(0, -3), 10, 0.12)),
-    // Very Large
-    CompositeShadowParams(QPoint(0, 6), ShadowParams(QPoint(0, 0), 24, 0.2), ShadowParams(QPoint(0, -3), 12, 0.1))};
-}
-
 namespace Big
 {
 
 //_____________________________________________________
-CompositeShadowParams WindowShadows::lookupShadowParams(int shadowSizeEnum)
+QList<ShadowParams> WindowShadows::lookupShadowParams(int shadowSizeEnum)
 {
+    // libadwaita's popover shadow (_popovers.scss) is the Large size: a one
+    // pixel ring, 0 1px 5px 1px at 9 % and 0 2px 14px 3px at 5 %. The other
+    // sizes narrow or widen the last.
+    int ambient = 14;
     switch (shadowSizeEnum) {
     case InternalSettings::EnumShadowSize::ShadowNone:
-        return s_shadowParams[0];
+        return {};
     case InternalSettings::EnumShadowSize::ShadowSmall:
-        return s_shadowParams[1];
+        ambient = 8;
+        break;
     case InternalSettings::EnumShadowSize::ShadowMedium:
-        return s_shadowParams[2];
-    case InternalSettings::EnumShadowSize::ShadowLarge:
-        return s_shadowParams[3];
+        ambient = 11;
+        break;
     case InternalSettings::EnumShadowSize::ShadowVeryLarge:
-        return s_shadowParams[4];
+        ambient = 20;
+        break;
     default:
-        // Fallback to the Large size.
-        return s_shadowParams[3];
+        break;
     }
+    return {ShadowParams{QPoint(), 0, 0.05, 1}, ShadowParams{QPoint(0, 1), 5, 0.09, 1}, ShadowParams{QPoint(0, 2), ambient, 0.05, 3}};
+}
+
+namespace
+{
+//* The layers in device pixels. The box sits Shadow_Overlap inside the
+//* window, so the shadow reaches under its rounded corners; each layer
+//* spreads that much more to cast from the window's edge, as CSS does.
+QList<ShadowParams> deviceLayers(QList<ShadowParams> layers, qreal dpr)
+{
+    for (ShadowParams &layer : layers) {
+        layer *= dpr;
+        layer.spread += Metrics::Shadow_Overlap;
+    }
+    return layers;
+}
 }
 
 //_____________________________________________________
@@ -176,8 +178,8 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
 {
     bool active = true;
 
-    CompositeShadowParams params = lookupShadowParams(_renderer->decorationConfig()->shadowSize(active));
-    if (params.isNone()) {
+    const QList<ShadowParams> cssLayers = lookupShadowParams(_renderer->decorationConfig()->shadowSize(active));
+    if (cssLayers.isEmpty()) {
         return TileSet();
     }
 
@@ -188,7 +190,7 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
     }
 
     const qreal dpr = devicePixelRatio(widget);
-    params *= dpr;
+    const QList<ShadowParams> params = deviceLayers(cssLayers, dpr);
 
     auto withOpacity = [](const QColor &color, qreal opacity) -> QColor {
         QColor c(color);
@@ -199,22 +201,26 @@ TileSet WindowShadows::shadowTiles(QWidget *widget)
     const QColor color = _renderer->decorationConfig()->shadowColor(active);
     const qreal strength = static_cast<qreal>(_renderer->decorationConfig()->shadowStrength(active)) / 255.0;
 
-    const QSize boxSize =
-        BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
+    QSize boxSize;
+    for (const ShadowParams &layer : std::as_const(params)) {
+        boxSize = boxSize.expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(layer.radius));
+    }
 
-    const qreal borderRadius = radius * dpr;
+    const qreal windowRadius = radius * dpr;
+    const qreal borderRadius = std::max(qreal(0), windowRadius - Metrics::Shadow_Overlap);
 
     BoxShadowRenderer shadowRenderer;
     shadowRenderer.setBorderRadius(borderRadius);
     shadowRenderer.setBoxSize(boxSize);
 
-    shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius, withOpacity(color, params.shadow1.opacity * strength));
-    shadowRenderer.addShadow(params.shadow2.offset, params.shadow2.radius, withOpacity(color, params.shadow2.opacity * strength));
+    for (const ShadowParams &layer : std::as_const(params)) {
+        shadowRenderer.addShadow(layer.offset, layer.radius, withOpacity(color, layer.opacity * strength), layer.spread);
+    }
 
     QImage shadowTexture = shadowRenderer.render();
 
     const QRect outerRect(QPoint(0, 0), shadowTexture.size());
-    BoxShadowRenderer::cutOutWindow(shadowTexture, outerRect - shadowExtent(params), borderRadius);
+    BoxShadowRenderer::cutOutWindow(shadowTexture, outerRect - shadowExtent(params), windowRadius);
 
     const QPoint innerRectTopLeft = outerRect.center();
     shadow.tiles = TileSet(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);
@@ -373,34 +379,36 @@ void WindowShadows::installShadows(QWidget *widget)
 }
 
 //_______________________________________________________
-QMargins WindowShadows::shadowExtent(const CompositeShadowParams &params)
+QMargins WindowShadows::shadowExtent(const QList<ShadowParams> &params)
 {
-    const QSize boxSize =
-        BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
-
-    const QSize shadowSize = BoxShadowRenderer::calculateMinimumShadowTextureSize(boxSize, params.shadow1.radius, params.shadow1.offset)
-                                 .expandedTo(BoxShadowRenderer::calculateMinimumShadowTextureSize(boxSize, params.shadow2.radius, params.shadow2.offset));
+    QSize boxSize;
+    for (const ShadowParams &layer : params) {
+        boxSize = boxSize.expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(layer.radius));
+    }
+    QSize shadowSize;
+    for (const ShadowParams &layer : params) {
+        shadowSize = shadowSize.expandedTo(BoxShadowRenderer::calculateMinimumShadowTextureSize(boxSize, layer.radius, layer.offset, layer.spread));
+    }
 
     const QRect shadowRect(QPoint(0, 0), shadowSize);
 
     QRect boxRect(QPoint(0, 0), boxSize);
     boxRect.moveCenter(shadowRect.center());
 
-    return QMargins(boxRect.left() - shadowRect.left() - Metrics::Shadow_Overlap - params.offset.x(),
-                    boxRect.top() - shadowRect.top() - Metrics::Shadow_Overlap - params.offset.y(),
-                    shadowRect.right() - boxRect.right() - Metrics::Shadow_Overlap + params.offset.x(),
-                    shadowRect.bottom() - boxRect.bottom() - Metrics::Shadow_Overlap + params.offset.y());
+    return QMargins(boxRect.left() - shadowRect.left() - Metrics::Shadow_Overlap,
+                    boxRect.top() - shadowRect.top() - Metrics::Shadow_Overlap,
+                    shadowRect.right() - boxRect.right() - Metrics::Shadow_Overlap,
+                    shadowRect.bottom() - boxRect.bottom() - Metrics::Shadow_Overlap);
 }
 
 //_______________________________________________________
 QMargins WindowShadows::shadowMargins(QWidget *widget) const
 {
-    CompositeShadowParams params = lookupShadowParams(_renderer->decorationConfig()->shadowSize(true));
-    if (params.isNone()) {
+    const QList<ShadowParams> cssLayers = lookupShadowParams(_renderer->decorationConfig()->shadowSize(true));
+    if (cssLayers.isEmpty()) {
         return QMargins();
     }
-    params *= devicePixelRatio(widget);
-    QMargins margins = shadowExtent(params);
+    QMargins margins = shadowExtent(deviceLayers(cssLayers, devicePixelRatio(widget)));
 
     if (widget->inherits("QBalloonTip")) {
         // Balloon tip needs special margins to deal with the arrow.

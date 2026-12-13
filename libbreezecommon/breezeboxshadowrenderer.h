@@ -41,8 +41,9 @@ public:
      * @param offset The offset of the shadow.
      * @param radius The blur radius.
      * @param color The color of the shadow.
+     * @param spread How far the box grows before it casts, as in CSS.
      **/
-    void addShadow(const QPoint &offset, int radius, const QColor &color);
+    void addShadow(const QPoint &offset, int radius, const QColor &color, int spread = 0);
 
     /**
      * Render the shadow.
@@ -68,8 +69,9 @@ public:
      * @param boxSize The size of the box.
      * @param radius The blur radius.
      * @param offset The offset of the shadow.
+     * @param spread How far the box grows before it casts.
      **/
-    static QSize calculateMinimumShadowTextureSize(const QSize &boxSize, int radius, const QPoint &offset);
+    static QSize calculateMinimumShadowTextureSize(const QSize &boxSize, int radius, const QPoint &offset, int spread = 0);
 
     /**
      * Clear the rounded rectangle a window covers from a rendered shadow, so a
@@ -85,6 +87,7 @@ private:
         QPoint offset;
         int radius;
         QColor color;
+        int spread;
     };
 
     QVector<Shadow> m_shadows;

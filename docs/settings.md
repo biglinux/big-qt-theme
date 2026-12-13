@@ -131,6 +131,6 @@ keys for the others. Menus and popups take the `Active` keys.
 
 | Key | Type, range | Default | Effect |
 |---|---|---|---|
-| `ShadowSizeActive`, `ShadowSizeInactive` | `ShadowNone`, `ShadowSmall`, `ShadowMedium`, `ShadowLarge`, `ShadowVeryLarge` | `ShadowLarge` | Size of the shadow; `ShadowNone` removes it |
-| `ShadowStrengthActive`, `ShadowStrengthInactive` | 25-255 | `255`, `128` | Opacity of the shadow |
+| `ShadowSizeActive`, `ShadowSizeInactive` | `ShadowNone`, `ShadowSmall`, `ShadowMedium`, `ShadowLarge`, `ShadowVeryLarge` | `ShadowLarge` | Size of the shadow; `ShadowLarge` is libadwaita's, the window's lighter out of focus; `ShadowNone` removes it |
+| `ShadowStrengthActive`, `ShadowStrengthInactive` | 25-255 | `255` | Opacity of the shadow, as a share of libadwaita's |
 | `ShadowColorActive`, `ShadowColorInactive` | colour | `0,0,0` | Colour of the shadow |

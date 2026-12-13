@@ -20,6 +20,8 @@ struct FrameShadowLayer {
     QPoint offset;
     int radius = 0;
     QColor color;
+    //* How far the window's box grows before it casts, as CSS's spread.
+    int spread = 0;
 
     bool operator==(const FrameShadowLayer &other) const = default;
 };

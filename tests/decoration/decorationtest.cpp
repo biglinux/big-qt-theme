@@ -70,6 +70,7 @@ public:
     void setWindowColor(const QColor &color)
     {
         m_palette.setColor(QPalette::Window, color);
+        Q_EMIT window()->paletteChanged(m_palette);
     }
 
     void announceIconChange()
@@ -628,20 +629,17 @@ private Q_SLOTS:
     {
         Frame frame;
         QVERIFY(frame.initialized);
+        // libadwaita: a light window has the shadow's one pixel ring alone.
+        QVERIFY(frame.decoration->borderOutline().isNull());
+        const QList<FrameShadowLayer> layers = frameShadowLayers(*frame.decoration->internalSettings(), true);
+        QCOMPARE(layers.last().radius, 0);
+        QCOMPARE(layers.last().spread, 1);
+
+        // A dark one a rim of 7 % white over the window's colour.
+        frame.window().setWindowColor(QColor(34, 34, 38));
         const KDecoration3::BorderOutline outline = frame.decoration->borderOutline();
-        QVERIFY(!outline.isNull());
         QCOMPARE(outline.thickness(), 1.0);
-        // libadwaita: a rim lighter than a dark window, a faint dark ring
-        // around a light one.
-        QColor bar = frame.decoration->titleBarColor();
-        bar.setAlpha(255);
-        if (qGray(bar.rgb()) < 128) {
-            QCOMPARE(outline.color().alpha(), 255);
-            QVERIFY(qGray(outline.color().rgb()) > qGray(bar.rgb()));
-        } else {
-            QCOMPARE(qGray(outline.color().rgb()), 0);
-            QVERIFY(outline.color().alpha() > 0 && outline.color().alphaF() < 0.1);
-        }
+        QCOMPARE(outline.color().rgb(), QColor(49, 49, 53).rgb());
         frame.window().setMaximized(true, true);
         QVERIFY(frame.decoration->borderOutline().isNull());
     }

@@ -241,7 +241,8 @@ static inline void mirrorTopLeftQuadrant(QImage &image)
 
 static void renderShadow(QPainter *painter, const QRect &rect, qreal borderRadius, const QPoint &offset, int radius, const QColor &color)
 {
-    const QSize inflation = calculateBlurExtent(radius);
+    // A shadow without blur is its box alone, as a CSS ring.
+    const QSize inflation = radius > 0 ? calculateBlurExtent(radius) : QSize(0, 0);
     const QSize size = rect.size() + 2 * inflation;
 
     const qreal dpr = painter->device()->devicePixelRatioF();
@@ -266,10 +267,12 @@ static void renderShadow(QPainter *painter, const QRect &rect, qreal borderRadiu
 
     // Because the shadow texture is symmetrical, that's enough to blur
     // only the top-left quadrant and then mirror it.
-    const QRect blurRect(0, 0, qCeil(shadow.width() * 0.5), qCeil(shadow.height() * 0.5));
-    const int scaledRadius = qRound(radius * dpr);
-    boxBlurAlpha(shadow, scaledRadius, blurRect);
-    mirrorTopLeftQuadrant(shadow);
+    if (radius > 0) {
+        const QRect blurRect(0, 0, qCeil(shadow.width() * 0.5), qCeil(shadow.height() * 0.5));
+        const int scaledRadius = qRound(radius * dpr);
+        boxBlurAlpha(shadow, scaledRadius, blurRect);
+        mirrorTopLeftQuadrant(shadow);
+    }
 
     // Give the shadow a tint of the desired color.
     shadowPainter.begin(&shadow);
@@ -294,12 +297,13 @@ void BoxShadowRenderer::setBorderRadius(qreal radius)
     m_borderRadius = radius;
 }
 
-void BoxShadowRenderer::addShadow(const QPoint &offset, int radius, const QColor &color)
+void BoxShadowRenderer::addShadow(const QPoint &offset, int radius, const QColor &color, int spread)
 {
     Shadow shadow = {};
     shadow.offset = offset;
     shadow.radius = radius;
     shadow.color = color;
+    shadow.spread = spread;
     m_shadows.append(shadow);
 }
 
@@ -311,7 +315,7 @@ QImage BoxShadowRenderer::render() const
 
     QSize canvasSize;
     for (const Shadow &shadow : std::as_const(m_shadows)) {
-        canvasSize = canvasSize.expandedTo(calculateMinimumShadowTextureSize(m_boxSize, shadow.radius, shadow.offset));
+        canvasSize = canvasSize.expandedTo(calculateMinimumShadowTextureSize(m_boxSize, shadow.radius, shadow.offset, shadow.spread));
     }
 
     QImage canvas(canvasSize, QImage::Format_ARGB32_Premultiplied);
@@ -322,7 +326,9 @@ QImage BoxShadowRenderer::render() const
 
     QPainter painter(&canvas);
     for (const Shadow &shadow : std::as_const(m_shadows)) {
-        renderShadow(&painter, boxRect, m_borderRadius, shadow.offset, shadow.radius, shadow.color);
+        // A spread box keeps its corners concentric with the box's.
+        const QMargins spread(shadow.spread, shadow.spread, shadow.spread, shadow.spread);
+        renderShadow(&painter, boxRect + spread, m_borderRadius + shadow.spread, shadow.offset, shadow.radius, shadow.color);
     }
     painter.end();
 
@@ -335,9 +341,9 @@ QSize BoxShadowRenderer::calculateMinimumBoxSize(int radius)
     return 2 * blurExtent + QSize(1, 1);
 }
 
-QSize BoxShadowRenderer::calculateMinimumShadowTextureSize(const QSize &boxSize, int radius, const QPoint &offset)
+QSize BoxShadowRenderer::calculateMinimumShadowTextureSize(const QSize &boxSize, int radius, const QPoint &offset, int spread)
 {
-    return boxSize + 2 * calculateBlurExtent(radius) + QSize(qAbs(offset.x()), qAbs(offset.y()));
+    return boxSize + 2 * calculateBlurExtent(radius) + 2 * QSize(spread, spread) + QSize(qAbs(offset.x()), qAbs(offset.y()));
 }
 
 void BoxShadowRenderer::cutOutWindow(QImage &shadow, const QRectF &window, qreal radius)
