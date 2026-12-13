@@ -563,6 +563,45 @@ private Q_SLOTS:
         }
     }
 
+    void outerButtonsReachScreenEdges()
+    {
+        Frame frame(KDecoration3::Style::Titled, {ButtonType::Menu});
+        QVERIFY(frame.initialized);
+        Button *menu = nullptr;
+        Button *close = nullptr;
+        for (Button *button : frame.decoration->findChildren<Button *>()) {
+            if (button->type() == ButtonType::Menu) {
+                menu = button;
+            } else if (button->type() == ButtonType::Close) {
+                close = button;
+            }
+        }
+        QVERIFY(menu && close);
+        const auto paintedButton = [](Button *button) {
+            QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+            canvas.fill(Qt::transparent);
+            QPainter painter(&canvas);
+            button->paint(&painter, canvas.rect());
+            return canvas;
+        };
+        const QImage closeBefore = paintedButton(close);
+        // Away from the edges the bar keeps its 5 pixels of padding.
+        QCOMPARE(menu->geometry().left(), 5.0);
+        QCOMPARE(close->geometry().right(), WindowWidth - 5);
+
+        frame.window().setMaximized(true, true);
+        QCOMPARE(menu->geometry().left(), 0.0);
+        QCOMPARE(close->geometry().right(), WindowWidth);
+        QVERIFY(close->contains(QPointF(WindowWidth - 0.5, 0.5)));
+        QCOMPARE(paintedButton(close), closeBefore);
+
+        frame.window().setMaximized(false, false);
+        QCOMPARE(close->geometry().right(), WindowWidth - 5);
+        frame.window().setAdjacentScreenEdges(Qt::RightEdge);
+        QCOMPARE(menu->geometry().left(), 5.0);
+        QCOMPARE(close->geometry().right(), WindowWidth);
+    }
+
     void animationFactorFollowsKdeglobals()
     {
         Frame frame;

@@ -37,8 +37,8 @@ using KDecoration3::ColorRole;
 
 namespace
 {
-// The bar as the Big compositor draws it, in logical pixels.
-constexpr qreal BarHeight = 28;
+// The bar's height for a title that fits, in logical pixels.
+constexpr qreal BarHeight = 30;
 // Between two buttons, and between the bar's end and its outer button.
 constexpr qreal ButtonGap = 3;
 constexpr qreal BarPad = 5;
@@ -193,6 +193,8 @@ bool Decoration::init()
     connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateTranslucency);
     connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateButtonsGeometry);
     connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateButtonsGeometry);
+    connect(c, &KDecoration3::DecoratedWindow::maximizedHorizontallyChanged, this, &Decoration::updateButtonsGeometry);
+    connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::updateButtonsGeometry);
     connect(c, &KDecoration3::DecoratedWindow::nextScaleChanged, this, &Decoration::recalculateBorders);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTitleBar);
     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTranslucency);
@@ -261,6 +263,10 @@ void Decoration::createButtons()
 {
     m_leftButtons = new KDecoration3::DecorationButtonGroup(KDecoration3::DecorationButtonGroup::Position::Left, this, &Button::create);
     m_rightButtons = new KDecoration3::DecorationButtonGroup(KDecoration3::DecorationButtonGroup::Position::Right, this, &Button::create);
+    // A hidden outer button hands its reach to the next one.
+    for (KDecoration3::DecorationButton *button : m_leftButtons->buttons() + m_rightButtons->buttons()) {
+        connect(button, &KDecoration3::DecorationButton::visibilityChanged, this, &Decoration::updateButtonsGeometry);
+    }
     updateButtonsGeometry();
 }
 
@@ -275,21 +281,31 @@ void Decoration::updateButtonsGeometry()
     if (!m_leftButtons) {
         return;
     }
-    const auto buttons = m_leftButtons->buttons() + m_rightButtons->buttons();
-    for (KDecoration3::DecorationButton *button : buttons) {
-        auto b = static_cast<Button *>(button);
-        b->setGeometry(QRectF(QPointF(0, 0), b->preferredSize()));
-    }
-    // The buttons sit in the bar above the line under it.
     // Integrated buttons are part of the bar: side by side, against its ends.
     const bool integrated = m_internalSettings->buttonShape() == InternalSettings::EnumButtonShape::ShapeIntegrated;
     const qreal gap = integrated ? 0 : ButtonGap;
     const qreal pad = integrated ? 0 : BarPad;
+    // Against a screen edge the outer button takes the pad, so a pointer
+    // pushed into the screen corner lands on it.
+    const qreal leftReach = isLeftEdge() ? pad : 0;
+    const qreal rightReach = isRightEdge() ? pad : 0;
+    const auto visible = [](const KDecoration3::DecorationButton *button) {
+        return button->isVisible();
+    };
+    const auto left = m_leftButtons->buttons();
+    const auto right = m_rightButtons->buttons();
+    const auto first = std::find_if(left.cbegin(), left.cend(), visible);
+    const auto last = std::find_if(right.crbegin(), right.crend(), visible);
+    for (KDecoration3::DecorationButton *button : left + right) {
+        const qreal leftMargin = first != left.cend() && button == *first ? leftReach : 0;
+        const qreal rightMargin = last != right.crend() && button == *last ? rightReach : 0;
+        static_cast<Button *>(button)->setEdgeReach(QMarginsF(leftMargin, 0, rightMargin, 0));
+    }
     for (auto group : {m_leftButtons, m_rightButtons}) {
         group->setSpacing(gap);
     }
-    m_leftButtons->setPos(QPointF(pad, 0));
-    m_rightButtons->setPos(QPointF(size().width() - m_rightButtons->geometry().width() - pad, 0));
+    m_leftButtons->setPos(QPointF(pad - leftReach, 0));
+    m_rightButtons->setPos(QPointF(size().width() - m_rightButtons->geometry().width() - pad + rightReach, 0));
     update();
 }
 
