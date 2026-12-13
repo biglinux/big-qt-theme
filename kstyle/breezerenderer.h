@@ -48,6 +48,9 @@ struct ButtonFrameState {
     //* a flat button of a toolbar or a location bar, which the tonal and
     //* moulded looks face at rest as GTK faces a header bar's
     bool toolBarButton = false;
+    //* a destructive answer's hue, laid over its plane as BigStyle tints it
+    //* for GTK; invalid for libadwaita's opaque fill
+    QColor destructiveTint;
 };
 
 //* A tab's state, as the style found the tab.
@@ -151,6 +154,17 @@ public:
     const QColor &titleBarColor(bool active) const
     {
         return active ? _activeTitleBarColor : _inactiveTitleBarColor;
+    }
+
+    //* the title bar's text colour
+    const QColor &selectionTextColor() const
+    {
+        return _selectionTextColor;
+    }
+
+    const QColor &titleBarTextColor(bool active) const
+    {
+        return active ? _activeTitleBarTextColor : _inactiveTitleBarTextColor;
     }
 
     qreal frameIntensityBias() const
@@ -290,8 +304,8 @@ public:
     //* radio button
     void renderRadioButton(QPainter *, const QRectF &, const QPalette &palette, RadioButtonState state, qreal animation = AnimationData::OpacityInvalid) const;
 
-    //* slider groove
-    void renderSliderGroove(QPainter *, const QRectF &, const QColor &fg) const;
+    //* the trough of a slider or progress bar, or the part of it filled
+    void renderTrough(QPainter *, const QRectF &, const QColor &color) const;
 
     //* reimplementation of protected method
     void initSliderStyleOption(const QSlider *, QStyleOptionSlider *) const;
@@ -304,9 +318,6 @@ public:
 
     //* dial groove
     void renderDialGroove(QPainter *, const QRectF &, const QColor &fg, qreal first, qreal last) const;
-
-    //* progress bar groove
-    void renderProgressBarGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
 
     //* progress bar contents (animated)
     void renderProgressBarBusyContents(QPainter *painter,
@@ -450,6 +461,9 @@ private:
     //@{
     QColor _activeTitleBarColor;
     QColor _inactiveTitleBarColor;
+    QColor _activeTitleBarTextColor;
+    QColor _selectionTextColor;
+    QColor _inactiveTitleBarTextColor;
     //@}
 
     qreal _contrastBias;

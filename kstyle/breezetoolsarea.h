@@ -47,6 +47,8 @@ public:
     void unregisterWidget(QWidget *widget);
 
     QRect toolsAreaRect(const QMainWindow &window) const;
+    //* The window's visible tool bars down its sides, in its coordinates.
+    QList<QRect> sideToolBarRects(const QMainWindow &window) const;
 
     bool hasHeaderColors();
 

@@ -121,6 +121,12 @@ QSizeF Button::preferredSize() const
     return QSizeF(width, d->barHeight());
 }
 
+void Button::setEdgeReach(const QMarginsF &reach)
+{
+    m_edgeReach = reach;
+    setGeometry(QRectF(QPointF(0, 0), preferredSize().grownBy(reach)));
+}
+
 void Button::updateAnimationState(bool hovered)
 {
     auto d = qobject_cast<Decoration *>(decoration());
@@ -147,7 +153,7 @@ void Button::paint(QPainter *painter, const QRectF &repaintRegion)
         return;
     }
 
-    const QRectF box = geometry();
+    const QRectF box = geometry().marginsRemoved(m_edgeReach);
     const qreal circle = d->buttonCircle();
     const QRectF circleRect(box.center() - QPointF(circle / 2, circle / 2), QSizeF(circle, circle));
 

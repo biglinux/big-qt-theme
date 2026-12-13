@@ -70,6 +70,7 @@ public:
     void setWindowColor(const QColor &color)
     {
         m_palette.setColor(QPalette::Window, color);
+        Q_EMIT window()->paletteChanged(m_palette);
     }
 
     void announceIconChange()
@@ -561,6 +562,147 @@ private Q_SLOTS:
             QCOMPARE(button->geometry().top(), 0.0);
             QCOMPARE(button->geometry().height(), bar);
         }
+    }
+
+    void outerButtonsReachScreenEdges()
+    {
+        Frame frame(KDecoration3::Style::Titled, {ButtonType::Menu});
+        QVERIFY(frame.initialized);
+        Button *menu = nullptr;
+        Button *close = nullptr;
+        for (Button *button : frame.decoration->findChildren<Button *>()) {
+            if (button->type() == ButtonType::Menu) {
+                menu = button;
+            } else if (button->type() == ButtonType::Close) {
+                close = button;
+            }
+        }
+        QVERIFY(menu && close);
+        const auto paintedButton = [](Button *button) {
+            QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+            canvas.fill(Qt::transparent);
+            QPainter painter(&canvas);
+            button->paint(&painter, canvas.rect());
+            return canvas;
+        };
+        // A floating window keeps GTK's 7 pixels at the bar's ends.
+        QCOMPARE(menu->geometry().left(), 7.0);
+        QCOMPARE(close->geometry().right(), WindowWidth - 7);
+
+        // Spanning the screen, the bar's 5 pixels go to the outer buttons, so
+        // a pointer pushed into the corner lands on them; the circle stays.
+        frame.window().setMaximized(true, true);
+        QCOMPARE(menu->geometry().left(), 0.0);
+        QCOMPARE(close->geometry().right(), WindowWidth);
+        QVERIFY(close->contains(QPointF(WindowWidth - 0.5, 0.5)));
+        const QImage closeMaximized = paintedButton(close);
+        for (int x = WindowWidth - 5; x < WindowWidth; ++x) {
+            for (int y = 0; y < closeMaximized.height(); ++y) {
+                QCOMPARE(closeMaximized.pixelColor(x, y).alpha(), 0);
+            }
+        }
+
+        frame.window().setMaximized(false, false);
+        QCOMPARE(close->geometry().right(), WindowWidth - 7);
+        frame.window().setAdjacentScreenEdges(Qt::RightEdge);
+        QCOMPARE(menu->geometry().left(), 7.0);
+        QCOMPARE(close->geometry().right(), WindowWidth);
+    }
+
+    void outerButtonsReachScreenEdgesRightToLeft()
+    {
+        // Right to left the groups swap sides and lay out from their right
+        // end: Close is the leftmost button, the window menu the rightmost.
+        QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+        auto restore = qScopeGuard([] {
+            QGuiApplication::setLayoutDirection(Qt::LeftToRight);
+        });
+        Frame frame(KDecoration3::Style::Titled, {ButtonType::Menu});
+        QVERIFY(frame.initialized);
+        Button *menu = nullptr;
+        Button *close = nullptr;
+        for (Button *button : frame.decoration->findChildren<Button *>()) {
+            if (button->type() == ButtonType::Menu) {
+                menu = button;
+            } else if (button->type() == ButtonType::Close) {
+                close = button;
+            }
+        }
+        QVERIFY(menu && close);
+        QCOMPARE(close->geometry().left(), 7.0);
+        QCOMPARE(menu->geometry().right(), WindowWidth - 7);
+
+        frame.window().setMaximized(true, true);
+        QCOMPARE(close->geometry().left(), 0.0);
+        QCOMPARE(menu->geometry().right(), WindowWidth);
+        QVERIFY(close->contains(QPointF(0.5, 0.5)));
+        // Close takes the reach, so its circle stays 10 pixels in from the
+        // screen's edge, the bar's 5 and its own 5.
+        QImage canvas(QSize(WindowWidth, WindowHeight), QImage::Format_ARGB32_Premultiplied);
+        canvas.fill(Qt::transparent);
+        QPainter painter(&canvas);
+        close->paint(&painter, canvas.rect());
+        painter.end();
+        for (int x = 0; x < 10; ++x) {
+            for (int y = 0; y < int(frame.decoration->borderTop()); ++y) {
+                QCOMPARE(canvas.pixelColor(x, y).alpha(), 0);
+            }
+        }
+    }
+
+    void hiddenOuterButtonHandsCornerOn()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        Button *maximize = nullptr;
+        Button *close = nullptr;
+        for (Button *button : frame.decoration->findChildren<Button *>()) {
+            if (button->type() == ButtonType::Maximize) {
+                maximize = button;
+            } else if (button->type() == ButtonType::Close) {
+                close = button;
+            }
+        }
+        QVERIFY(maximize && close);
+        close->setVisible(false);
+        frame.window().setMaximized(true, true);
+        QCOMPARE(maximize->geometry().right(), WindowWidth);
+        QVERIFY(maximize->contains(QPointF(WindowWidth - 0.5, 0.5)));
+    }
+
+    void barTightensWhenSpanningScreenHeight()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        const qreal floating = frame.decoration->barHeight();
+        frame.window().setMaximized(true, true);
+        const qreal maximized = frame.decoration->barHeight();
+        QCOMPARE(frame.decoration->borderTop(), maximized);
+        QVERIFY2(maximized < floating, qPrintable(QStringLiteral("maximized %1, floating %2").arg(maximized).arg(floating)));
+        frame.window().setMaximized(false, false);
+        frame.window().setAdjacentScreenEdges(Qt::TopEdge | Qt::BottomEdge | Qt::LeftEdge);
+        QCOMPARE(frame.decoration->barHeight(), maximized);
+        frame.window().setAdjacentScreenEdges({});
+        QCOMPARE(frame.decoration->barHeight(), floating);
+    }
+
+    void floatingWindowWearsOutline()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        // libadwaita: a light window has the shadow's one pixel ring alone.
+        QVERIFY(frame.decoration->borderOutline().isNull());
+        const QList<FrameShadowLayer> layers = frameShadowLayers(*frame.decoration->internalSettings(), true);
+        QCOMPARE(layers.last().radius, 0);
+        QCOMPARE(layers.last().spread, 1);
+
+        // A dark one a rim of 7 % white over the window's colour.
+        frame.window().setWindowColor(QColor(34, 34, 38));
+        const KDecoration3::BorderOutline outline = frame.decoration->borderOutline();
+        QCOMPARE(outline.thickness(), 1.0);
+        QCOMPARE(outline.color().rgb(), QColor(49, 49, 53).rgb());
+        frame.window().setMaximized(true, true);
+        QVERIFY(frame.decoration->borderOutline().isNull());
     }
 
     void animationFactorFollowsKdeglobals()

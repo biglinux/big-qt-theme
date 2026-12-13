@@ -21,8 +21,10 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
+    QComboBox,
     QFrame,
     QGroupBox,
+    QHBoxLayout,
     QHeaderView,
     QLineEdit,
     QListView,
@@ -345,6 +347,28 @@ class AdwaitaFrameTest(unittest.TestCase):
                 else:
                     self.assertGreaterEqual(min(painted), room.left())
 
+    def test_combo_stands_as_tall_as_entry(self) -> None:
+        # libadwaita gives entries and drop-down buttons one height.
+        window = QWidget()
+        window.setAutoFillBackground(True)
+        row = QHBoxLayout(window)
+        entry = QLineEdit()
+        combo = QComboBox()
+        combo.addItem("Choice")
+        row.addWidget(entry)
+        row.addWidget(combo)
+        window.show()
+        self.application.processEvents()
+        image = window.grab().toImage()
+        window.close()
+        background = image.pixelColor(1, 1)
+
+        def face_height(widget: QWidget) -> int:
+            x = widget.geometry().left() + 12
+            return sum(image.pixelColor(x, y) != background for y in range(image.height()))
+
+        self.assertEqual(face_height(combo), face_height(entry))
+
     def test_entry_icon_sits_at_entry_padding(self) -> None:
         # libadwaita's entry: padding-left 9px, a 16px icon (_entries.scss).
         line_edit = QLineEdit()
@@ -415,6 +439,17 @@ class AdwaitaFrameTest(unittest.TestCase):
                     & 0xFFFFFFFF
                 )
                 self.assertGreaterEqual(contrast_ratio(grid, QColor(base)), 1.2)
+
+    def test_tool_bar_keeps_window_without_title_bar_colours(self) -> None:
+        # A scheme with neither a header set nor [WM] colours leaves the bars
+        # the scheme's window plane, light here, in both states.
+        window = QMainWindow()
+        toolbar = window.addToolBar("Tools")
+        window.ensurePolished()
+        palette = toolbar.palette()
+        active = palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window)
+        self.assertGreater(active.lightnessF(), 0.5, active.name())
+        self.assertEqual(palette.color(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Window).name(), active.name())
 
     def test_side_panel_has_one_frame(self) -> None:
         frame = QListView()

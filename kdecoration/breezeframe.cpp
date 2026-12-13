@@ -11,24 +11,22 @@ namespace Big
 QList<FrameShadowLayer> frameShadowLayers(const InternalSettings &settings, bool active)
 {
     using Size = InternalSettings::EnumShadowSize;
-    // libadwaita's window shadow is the Large size: a wide ambient layer and
-    // a tight one under the edge. The other sizes widen or narrow the first.
-    QPoint ambientOffset(0, 4);
-    int ambientRadius = 20;
+    // libadwaita's window shadow (_window.scss) is the Large size: an ambient
+    // layer, a tight one under the edge and a one pixel ring; out of focus a
+    // fainter ambient layer and the ring. The other sizes narrow or widen the
+    // ambient blur.
+    int ambient = active ? 14 : 10;
     switch (settings.shadowSize(active ? InternalSettings::EnumShadowSizeActive::Active : InternalSettings::EnumShadowSizeActive::Inactive)) {
     case Size::ShadowNone:
         return {};
     case Size::ShadowSmall:
-        ambientOffset = QPoint(0, 2);
-        ambientRadius = 12;
+        ambient = active ? 8 : 6;
         break;
     case Size::ShadowMedium:
-        ambientOffset = QPoint(0, 3);
-        ambientRadius = 16;
+        ambient = active ? 11 : 8;
         break;
     case Size::ShadowVeryLarge:
-        ambientOffset = QPoint(0, 5);
-        ambientRadius = 24;
+        ambient = active ? 20 : 14;
         break;
     default:
         break;
@@ -42,10 +40,12 @@ QList<FrameShadowLayer> frameShadowLayers(const InternalSettings &settings, bool
         color.setAlphaF(opacity * strength / 255.0);
         return color;
     };
-    return {
-        FrameShadowLayer{ambientOffset, ambientRadius, tint(0.24)},
-        FrameShadowLayer{QPoint(0, 1), 4, tint(0.20)},
-    };
+    QList<FrameShadowLayer> layers{FrameShadowLayer{QPoint(), ambient, tint(active ? 0.15 : 0.08), 5}};
+    if (active) {
+        layers.append(FrameShadowLayer{QPoint(), 5, tint(0.10), 2});
+    }
+    layers.append(FrameShadowLayer{QPoint(), 0, tint(0.05), 1});
+    return layers;
 }
 
 QPainterPath titleBarShape(const QRectF &bar, qreal radius)

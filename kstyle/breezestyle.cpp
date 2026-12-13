@@ -22,6 +22,7 @@
 #include "breezetranslucentbackground.h"
 #include "breezewindowdrag.h"
 #include "breezewindowshadows.h"
+#include "fontweight.h"
 #include "portalappearance.h"
 #include "titlebaropacity.h"
 #include "windowbuttonglyph.h"
@@ -55,6 +56,7 @@
 #include <QListView>
 #include <QMainWindow>
 #include <QMenu>
+#include <QMenuBar>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -76,6 +78,7 @@
 #include <QTreeView>
 #include <QWindow>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -121,6 +124,8 @@ constexpr auto SidePanelFontProperty = "_bigAdwaitaSidePanelFont";
 constexpr auto SidePanelAutoFillProperty = "_bigAdwaitaSidePanelAutoFill";
 constexpr auto TextSelectionPaletteProperty = "_bigAdwaitaTextSelectionPalette";
 constexpr auto SpinBoxEditorPaletteProperty = "_bigAdwaitaSpinBoxEditorPalette";
+// On a window in its title bar's tone: the palette it had before.
+constexpr auto TitleBarTonePaletteProperty = "_bigTitleBarTonePalette";
 constexpr auto ComboPopupMinimumWidthProperty = "_bigAdwaitaComboPopupMinimumWidth";
 constexpr auto PushButtonAutoDefaultProperty = "_bigAdwaitaPushButtonAutoDefault";
 constexpr auto BarContentsMarginsProperty = "_bigAdwaitaBarContentsMargins";
@@ -386,8 +391,7 @@ QFont groupBoxTitleFont(const QStyleOptionGroupBox *option, const QWidget *widge
 {
     QFont font = widget ? widget->font() : qApp->font("QGroupBox");
     if (option->features == QStyleOptionFrame::Flat && !(option->subControls & QStyle::SC_GroupBoxCheckBox)) {
-        font = scaledFont(font, Big::AdwaitaMetrics::GroupBoxTitleFontScale);
-        font.setBold(true);
+        font = Big::withWeight(scaledFont(font, Big::AdwaitaMetrics::GroupBoxTitleFontScale), QFont::Bold);
     }
     return font;
 }
@@ -894,7 +898,13 @@ QColor widgetSurfaceColor(const QPalette &fallbackPalette, const QWidget *widget
         surfaceWidget = surfaceWidget->parentWidget();
     }
 
-    return surfaceWidget ? surfaceWidget->palette().color(group, surfaceWidget->backgroundRole()) : fallbackPalette.color(group, QPalette::Window);
+    if (!surfaceWidget) {
+        return fallbackPalette.color(group, QPalette::Window);
+    }
+    // A tool bar keeps Qt's Button role, but paints nothing: it lies on the
+    // tools area, in its Window.
+    const auto role = qobject_cast<const QToolBar *>(surfaceWidget) ? QPalette::Window : surfaceWidget->backgroundRole();
+    return surfaceWidget->palette().color(group, role);
 }
 
 //* An entry's fill over its plane: under depth a well, darker than the plane in either scheme.
@@ -905,6 +915,41 @@ QColor entryFill(const QColor &surface, const QColor &text)
         return wellTone;
     }
     return KColorUtils::mix(surface, text, Big::AdwaitaMetrics::EntryFillMix);
+}
+
+//* A window without bars takes the bar's tone; a main window paints its own
+//* tools area, which comes and goes with its bars.
+bool takesTitleBarTone(const QWidget *widget)
+{
+    if (!widget || !widget->isWindow() || qobject_cast<const QMainWindow *>(widget) || (widget->windowFlags() & Qt::FramelessWindowHint)) {
+        return false;
+    }
+    const auto type = widget->windowType();
+    return type == Qt::Window || type == Qt::Dialog;
+}
+
+//* The menu bar and tool bars a window's layout opens with: its tools area.
+QList<QWidget *> windowBars(const QWidget *window)
+{
+    QList<QWidget *> bars;
+    const auto vLayout = qobject_cast<QVBoxLayout *>(window->layout());
+    if (!vLayout) {
+        return bars;
+    }
+    // A hidden bar keeps a geometry the layout no longer sets.
+    if (vLayout->menuBar() && !vLayout->menuBar()->isHidden()) {
+        bars.append(vLayout->menuBar());
+    }
+    for (int i = 0, count = vLayout->count(); i < count; i++) {
+        const auto toolBar = qobject_cast<QToolBar *>(vLayout->itemAt(i)->widget());
+        if (!toolBar) {
+            break;
+        }
+        if (!toolBar->isHidden()) {
+            bars.append(toolBar);
+        }
+    }
+    return bars;
 }
 
 void updateTextSelectionPalette(QWidget *widget, bool focused)
@@ -1006,6 +1051,16 @@ QPalette defaultButtonPalette(const QPalette &palette)
         accent.setColor(group, QPalette::WindowText, Big::accentForeground(palette, group));
     }
     return accent;
+}
+
+//* The Qt Quick button a qqc2-desktop-style item draws, if it is
+//* highlighted: its Button.qml hands `highlighted` to the style as focus,
+//* where GTK's suggested action takes the accent fill.
+const QObject *highlightedQuickButton(const QStyleOption *option)
+{
+    const QObject *item = option->styleObject;
+    const auto control = item ? item->property("control").value<QObject *>() : nullptr;
+    return control && control->property("highlighted").toBool() ? control : nullptr;
 }
 
 //* A dialog's destructive answer, as Discard, wears libadwaita's destructive
@@ -1666,6 +1721,11 @@ void Style::unpolish(QWidget *widget)
             graphicsView->scene()->setPalette(QPalette());
         }
         widget->setProperty(ItemListPaletteProperty, QVariant());
+    }
+
+    if (const QVariant tonePalette = widget->property(TitleBarTonePaletteProperty); tonePalette.isValid()) {
+        BigPrivate::setStylePalette(widget, tonePalette.value<QPalette>());
+        widget->setProperty(TitleBarTonePaletteProperty, QVariant());
     }
 
     const QVariant sidePanelPalette = widget->property(SidePanelPaletteProperty);
@@ -2742,7 +2802,7 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
                 adjustedOption.palette.setColor(group, QPalette::HighlightedText, adjustedOption.palette.color(group, QPalette::Text));
             }
             if (StyleConfigData::sidebarCurrentTint() > 0 && BigPrivate::isNavigationSidebarItem(widget, viewOption)) {
-                adjustedOption.font.setBold(true);
+                adjustedOption.font = withWeight(adjustedOption.font, QFont::Bold);
             }
             ParentStyleClass::drawControl(element, &adjustedOption, painter, widget);
             return;
@@ -3034,6 +3094,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     switch (event->type()) {
     case QEvent::Paint:
     case QEvent::Show:
+    case QEvent::Hide:
+    case QEvent::WindowActivate:
+    case QEvent::WindowDeactivate:
     case QEvent::FocusIn:
     case QEvent::FocusOut:
     case QEvent::Enter:
@@ -3134,6 +3197,28 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         if (widget->property(TranslucentPlaneProperty).toBool()) {
             updateTranslucentPlanes(widget);
         }
+        if (BigPrivate::takesTitleBarTone(widget)) {
+            updateTitleBarTonePalette(widget);
+        }
+    }
+
+    // A bar shown or hidden in a window's layout gives or takes its tools area.
+    if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && (qobject_cast<QToolBar *>(object) || qobject_cast<QMenuBar *>(object))) {
+        if (auto window = static_cast<QWidget *>(object)->parentWidget(); BigPrivate::takesTitleBarTone(window)) {
+            updateTitleBarTonePalette(window);
+        }
+    }
+
+    // A palette that still holds the bar's tone only passed down from the
+    // application's; another Window is the program's own, and the original.
+    if (event->type() == QEvent::PaletteChange && !BigPrivate::stylePaletteChanges && object->property(TitleBarTonePaletteProperty).isValid()) {
+        auto widget = static_cast<QWidget *>(object);
+        QColor tone = _toolsArea->palette().color(QPalette::Active, QPalette::Window);
+        tone.setAlpha(255);
+        if (widget->palette().color(QPalette::Active, QPalette::Window) != tone) {
+            widget->setProperty(TitleBarTonePaletteProperty, QVariant());
+            updateTitleBarTonePalette(widget);
+        }
     }
 
     // Dolphin turns KUrlNavigator's own background off in its toolbar; as GTK's
@@ -3150,6 +3235,19 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             option.state &= ~State_HasFocus;
             drawFrameLineEditPrimitive(&option, &painter, navigator);
         }
+    }
+
+    // KIO draws the path's crumbs in the active text whatever the window's
+    // state; out of focus they take the inactive text the field under them
+    // follows, as GTK fades its header bar's content.
+    if ((event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Show)
+        && object->inherits("KUrlNavigator")) {
+        auto navigator = static_cast<QWidget *>(object);
+        const QPalette inherited = navigator->parentWidget() ? navigator->parentWidget()->palette() : qApp->palette();
+        const auto state = navigator->isActiveWindow() ? QPalette::Active : QPalette::Inactive;
+        QPalette palette = navigator->palette();
+        palette.setColor(QPalette::Active, QPalette::Text, inherited.color(state, QPalette::Text));
+        BigPrivate::setStylePalette(navigator, palette);
     }
 
     if (auto mw = qobject_cast<QMainWindow *>(object)) {
@@ -3282,12 +3380,9 @@ bool Style::eventFilterPageViewHeader(QWidget *widget, QEvent *event)
 {
     if (event->type() == QEvent::Paint) {
         QPainter painter(widget);
-        const auto &palette(_toolsArea->palette());
-
-        painter.setBrush(palette.color(QPalette::Window));
+        painter.setBrush(_toolsArea->palette().color(widget->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window));
         painter.setPen(Qt::NoPen);
         painter.drawRect(widget->rect());
-
     }
 
     return false;
@@ -3484,8 +3579,24 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
 }
 
 //____________________________________________________________________________
+void Style::repaintToolsAreaOnActivation(QWidget *window, QEvent *event) const
+{
+    // Qt repaints a widget on activation only when its own palette changes with
+    // it; the window paints the tools area, and the sidebars that take its tone,
+    // from the tools palette, which follows the title bar.
+    if ((event->type() != QEvent::WindowActivate && event->type() != QEvent::WindowDeactivate) || window->window() != window) {
+        return;
+    }
+    const QPalette &tools = _toolsArea->palette();
+    if (tools.color(QPalette::Active, QPalette::Window) != tools.color(QPalette::Inactive, QPalette::Window)) {
+        window->update();
+    }
+}
+
+//____________________________________________________________________________
 bool Style::eventFilterMainWindow(QMainWindow *mw, QEvent *event)
 {
+    repaintToolsAreaOnActivation(mw, event);
     if (event->type() == QEvent::Paint && mw && mw->window() == mw) {
         QPainter painter(mw);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
@@ -3495,8 +3606,45 @@ bool Style::eventFilterMainWindow(QMainWindow *mw, QEvent *event)
 }
 
 //____________________________________________________________________________
+void Style::updateTitleBarTonePalette(QWidget *window) const
+{
+    // A window without bars of its own lies, all of it, in its title bar's
+    // tone, as a GTK dialog's body continues its flat header bar. A window the
+    // program dresses in a palette other than the scheme's keeps it.
+    const QVariant stored = window->property(TitleBarTonePaletteProperty);
+    const QPalette original = stored.isValid() ? stored.value<QPalette>().resolve(qApp->palette()) : window->palette();
+    const QColor schemeWindow = KColorScheme(QPalette::Active, KColorScheme::Window, _renderer->colorSchemeConfig()).background().color();
+    // A bar whose tone the window's text does not read on, active or inactive,
+    // leaves the window's own; disabled text is dim by design.
+    const bool readable = std::ranges::all_of(std::array{QPalette::Active, QPalette::Inactive}, [&](QPalette::ColorGroup group) {
+        QColor tone = _toolsArea->palette().color(group, QPalette::Window);
+        tone.setAlpha(255);
+        return BigPrivate::contrastRatio(original.color(group, QPalette::WindowText), tone) >= 4.5;
+    });
+    if (!BigPrivate::windowBars(window).isEmpty() || original.color(QPalette::Active, QPalette::Window) != schemeWindow || !readable) {
+        if (stored.isValid()) {
+            BigPrivate::setStylePalette(window, original);
+            window->setProperty(TitleBarTonePaletteProperty, QVariant());
+        }
+        return;
+    }
+    if (!stored.isValid()) {
+        window->setProperty(TitleBarTonePaletteProperty, original);
+    }
+    QPalette palette = original;
+    for (const QPalette::ColorGroup group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        // The window's opacity is its painter's to give.
+        QColor plane = _toolsArea->palette().color(group, QPalette::Window);
+        plane.setAlpha(255);
+        palette.setColor(group, QPalette::Window, plane);
+    }
+    BigPrivate::setStylePalette(window, palette);
+}
+
+//____________________________________________________________________________
 bool Style::eventFilterDialog(QDialog *dialog, QEvent *event)
 {
+    repaintToolsAreaOnActivation(dialog, event);
     if (event->type() == QEvent::Paint) {
         QPainter painter(dialog);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
@@ -3564,6 +3712,19 @@ void Style::drawMainWindow(QPainter *painter, const QMainWindow *mw) const
         painter->drawRect(bg);
         drawToolsAreaBackground(painter, mw, rect, plane);
     }
+    // Bars down the sides take the tools area's tone, opaque: the blur
+    // behind a translucent tools area covers only its band under the title.
+    const QList<QRect> sides = _toolsArea->sideToolBarRects(*mw);
+    if (!sides.isEmpty()) {
+        QColor side = plane ? AdwaitaMetrics::layoutRecipe().plane
+                            : _toolsArea->palette().color(mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
+        side.setAlpha(255);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(side);
+        for (const QRect &rect : sides) {
+            painter->drawRect(rect);
+        }
+    }
 }
 
 //* A translucent window lets the desktop through everywhere, so the blur covers
@@ -3607,51 +3768,24 @@ void Style::drawDialog(QPainter *painter, const QDialog *dialog) const
         blurBehindTranslucentWindow(dialog);
     }
 
-    auto vLayout = qobject_cast<QVBoxLayout *>(dialog->layout());
-    if (vLayout) {
-        QRect rect(0, 0, dialog->width(), 0);
-        const auto color = _toolsArea->palette().brush(dialog->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
-
-        // A hidden bar keeps a geometry the layout no longer sets.
-        if (vLayout->menuBar() && !vLayout->menuBar()->isHidden()) {
-            rect.setHeight(rect.height() + vLayout->menuBar()->rect().height());
+    int toolsHeight = 0;
+    const auto bars = BigPrivate::windowBars(dialog);
+    if (!bars.isEmpty()) {
+        const auto vLayout = static_cast<const QVBoxLayout *>(dialog->layout());
+        for (const QWidget *bar : bars) {
+            toolsHeight += bar->height() + (qobject_cast<const QToolBar *>(bar) ? vLayout->spacing() : 0);
         }
-
-        for (int i = 0, count = vLayout->count(); i < count; i++) {
-            const auto toolBar = qobject_cast<QToolBar *>(vLayout->itemAt(i)->widget());
-            if (!toolBar) {
-                break;
-            }
-            if (!toolBar->isHidden()) {
-                rect.setHeight(rect.height() + toolBar->rect().height() + vLayout->spacing());
-            }
+        if (toolsHeight > 0) {
+            // The layout's top margin and the separator.
+            toolsHeight += 1 + vLayout->contentsMargins().top();
         }
+    }
 
-        if (rect.height() > 0) {
-            // We found either a QMenuBar or a QToolBar
-
-            // Add contentsMargins + separator
-            rect.setHeight(rect.height() + 1 + vLayout->contentsMargins().top());
-
-            auto bg = dialog->rect();
-            bg.setTop(rect.height());
-
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(windowColor);
-            painter->drawRect(bg);
-            drawToolsAreaBackground(painter, dialog, rect);
-        } else {
-            auto bg = dialog->rect();
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(windowColor);
-            painter->drawRect(bg);
-        }
-    } else {
-        auto bg = dialog->rect();
-
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(windowColor);
-        painter->drawRect(bg);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(windowColor);
+    painter->drawRect(dialog->rect().adjusted(0, toolsHeight, 0, 0));
+    if (toolsHeight > 0) {
+        drawToolsAreaBackground(painter, dialog, QRect(0, 0, dialog->width(), toolsHeight));
     }
 }
 
@@ -4005,6 +4139,15 @@ void Style::loadConfiguration()
     _renderer->loadConfig();
     applyContrastPalette();
 
+    // Entries below derive their fill from the planes these set.
+    _toolsArea->configUpdated();
+    // Every window may take or lose the tone under the new colors.
+    for (QWidget *window : qApp->topLevelWidgets()) {
+        if (window->isVisible() && BigPrivate::takesTitleBarTone(window)) {
+            updateTitleBarTonePalette(window);
+        }
+    }
+
     for (QWidget *widget : qApp->allWidgets()) {
         const QVariant originalSelectionPalette = widget->property(TextSelectionPaletteProperty);
         if (originalSelectionPalette.isValid()) {
@@ -4066,8 +4209,6 @@ void Style::loadConfiguration()
         }
         window->update();
     }
-
-    _toolsArea->configUpdated();
 
     loadGlobalAnimationSettings();
 
@@ -5196,9 +5337,15 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
     size.rwidth() += Metrics::MenuButton_IndicatorWidth + 2;
     size.rwidth() += Metrics::Button_ItemSpacing;
 
-    size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight));
+    const bool buttonFace = comboBoxOption->frame && !comboBoxOption->editable;
     if (AdwaitaMetrics::raisedRoom()) {
-        size += AdwaitaMetrics::depthRoomGrowth(comboBoxOption->frame && !comboBoxOption->editable);
+        size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight));
+        size += AdwaitaMetrics::depthRoomGrowth(buttonFace);
+    } else {
+        // A button face is inset by the shadow's room (Renderer::shadowedRect):
+        // the combo grows by it to stand as tall as an entry beside it.
+        const int faceRoom = buttonFace ? 2 * qRound(PenWidth::Shadow) : 0;
+        size.setHeight(qMax(size.height(), AdwaitaMetrics::ControlHeight + faceRoom));
     }
     return size;
 }
@@ -5536,8 +5683,7 @@ QSize Style::menuItemSizeFromContents(const QStyleOption *option, const QSize &c
         // If the menu item is a section, add width for text
         // and make height the same as other menu items, plus extra top padding.
         if (!menuItemOption->text.isEmpty()) {
-            auto font = menuItemOption->font;
-            font.setBold(true);
+            const auto font = withWeight(menuItemOption->font, QFont::Bold);
             QFontMetrics fm(font);
             QRect textRect = fm.boundingRect({}, Qt::TextSingleLine | Qt::TextHideMnemonic, menuItemOption->text);
             w = qMax(w, textRect.width());
@@ -5855,20 +6001,23 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     const qreal opacity(_animations->inputWidgetEngine().frameOpacity(animationTarget));
 
     // render
-    QPalette activePalette(palette);
-    activePalette.setCurrentColorGroup(QPalette::Active);
+    // An inactive window's field lies on its plane's inactive tone, which the
+    // tools area takes from the title bar, in that state's text.
+    const auto group = palette.currentColorGroup() == QPalette::Inactive ? QPalette::Inactive : QPalette::Active;
     // Kirigami SearchField deliberately uses the View color set, whose
     // white surface makes a subtle entry overlay disappear against KCM
     // chrome. Adwaita entries are composed over the window surface.
     const auto surface =
-        isQuickControl ? QApplication::palette().color(QPalette::Active, QPalette::Window) : BigPrivate::widgetSurfaceColor(activePalette, widget);
-    const auto background = BigPrivate::entryFill(surface, activePalette.color(QPalette::Text));
+        isQuickControl ? QApplication::palette().color(QPalette::Active, QPalette::Window) : BigPrivate::widgetSurfaceColor(palette, widget, group);
+    const auto background = BigPrivate::entryFill(surface, palette.color(group, QPalette::Text));
     const qreal focusProgress = mode == AnimationFocus && opacity != AnimationData::OpacityInvalid ? qBound(0.0, opacity, 1.0) : (hasFocus ? 1.0 : 0.0);
     QPen outline(Qt::NoPen);
     if (focusProgress > 0) {
         outline = QPen(_renderer->alphaColor(_renderer->focusColor(palette), focusProgress), AdwaitaMetrics::FocusOutlineWidth);
     } else if (AdwaitaMetrics::highContrast()) {
-        outline = QPen(KColorUtils::mix(surface, activePalette.color(QPalette::Text), AdwaitaMetrics::highContrastEdge()), PenWidth::Frame);
+        outline = QPen(KColorUtils::mix(surface, palette.color(group, QPalette::Text), AdwaitaMetrics::highContrastEdge()), PenWidth::Frame);
+    } else if (AdwaitaMetrics::entryEdge() > 0) {
+        outline = QPen(KColorUtils::mix(surface, palette.color(group, QPalette::Text), AdwaitaMetrics::entryEdge()), PenWidth::Frame);
     }
     _renderer->renderEntryFrame(painter, QRectF(rect), surface, background, outline, enabled);
     return true;
@@ -6197,6 +6346,10 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
         flat = buttonOption->features & QStyleOptionButton::Flat;
         defaultButton = bool(buttonOption->features & QStyleOptionButton::DefaultButton);
     }
+    if (const auto control = isQuickControl ? BigPrivate::highlightedQuickButton(option) : nullptr) {
+        defaultButton = !flat;
+        visualFocus = control->property("visualFocus").toBool();
+    }
 
     // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
     _animations->widgetStateEngine().updateState(animationTarget, AnimationFocus, down && enabled);
@@ -6215,14 +6368,17 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     stateProperties.checked = checked;
     stateProperties.flat = flat;
     const bool destructive = !flat && BigPrivate::isDestructiveDialogButton(widget);
-    stateProperties.defaultButton = defaultButton || destructive;
+    stateProperties.destructiveTint = destructive ? AdwaitaMetrics::destructiveTint().first : QColor();
+    // libadwaita's opaque destructive fill is a semantic face, as the default button's.
+    const bool opaqueDestructive = destructive && !stateProperties.destructiveTint.isValid();
+    stateProperties.defaultButton = defaultButton || opaqueDestructive;
     stateProperties.isActiveWindow = widget ? widget->isActiveWindow() : true;
     stateProperties.roundButton = roundButton;
     stateProperties.linkedLeft = linkedLeft;
     stateProperties.linkedRight = linkedRight;
 
     auto framePalette = BigPrivate::buttonFramePalette(option, isQuickControl ? nullptr : widget);
-    if (destructive) {
+    if (opaqueDestructive) {
         framePalette = BigPrivate::destructiveButtonPalette(framePalette);
     } else if (defaultButton && !flat) {
         framePalette = BigPrivate::defaultButtonPalette(framePalette);
@@ -6569,29 +6725,33 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         rect.adjust(horizontalInset, verticalInset, -horizontalInset, -verticalInset);
     }
 
+    // Qt Quick labels a selected row in the selection text: where that reads on
+    // the plane the row is GTK's neutral sidebar row, else the active accent.
+    const bool quickSelection = selected && !hasCustomBackground && !isNavigationSidebar && isQtQuickControl(option);
+    const bool quickAccent =
+        quickSelection && BigPrivate::contrastRatio(_renderer->selectionTextColor(), palette.color(QPalette::Active, QPalette::Window)) < 4.5;
+    const bool neutralRow = isNavigationSidebar || (quickSelection && !quickAccent);
+
     // define color
     QColor color;
     if (hasCustomBackground && hasSolidBackground) {
         color = viewItemOption->backgroundBrush.color();
+    } else if (quickAccent) {
+        color = palette.color(QPalette::Active, AccentRole);
     } else {
-        color = isNavigationSidebar ? palette.color(QPalette::Active, QPalette::WindowText)
-                                    : palette.color(colorGroup, isCompletionBox ? QPalette::Text : AccentRole);
+        color = neutralRow ? palette.color(QPalette::Active, QPalette::WindowText) : palette.color(colorGroup, isCompletionBox ? QPalette::Text : AccentRole);
     }
 
-    // Qt Quick delegates paint their own label in the color scheme's
-    // selection text, white in most schemes, which only reads on a full accent.
-    const bool quickSelection = selected && !hasCustomBackground && !isNavigationSidebar && isQtQuickControl(option);
-
     // change color to implement mouse over
-    if (!hasCustomBackground && !quickSelection) {
+    if (!hasCustomBackground && !quickAccent) {
         if (selected) {
-            const qreal opacity = isNavigationSidebar ? state.testFlag(State_Sunken) ? AdwaitaMetrics::SelectedPressedOverlayAlpha
-                    : mouseOver                                                      ? AdwaitaMetrics::SelectedHoverOverlayAlpha
-                    : AdwaitaMetrics::isAdwaitaCompactMode()                         ? AdwaitaMetrics::CompactNavigationSidebarSelectedOverlayAlpha
-                                                                                     : AdwaitaMetrics::SelectedOverlayAlpha
-                : state.testFlag(State_Sunken)        ? AdwaitaMetrics::ViewSelectedPressedOverlayAlpha
-                : mouseOver                           ? AdwaitaMetrics::ViewSelectedHoverOverlayAlpha
-                                                      : AdwaitaMetrics::ViewSelectedOverlayAlpha;
+            const qreal opacity = neutralRow   ? state.testFlag(State_Sunken) ? AdwaitaMetrics::SelectedPressedOverlayAlpha
+                    : mouseOver                                             ? AdwaitaMetrics::SelectedHoverOverlayAlpha
+                    : AdwaitaMetrics::isAdwaitaCompactMode()                ? AdwaitaMetrics::CompactNavigationSidebarSelectedOverlayAlpha
+                                                                            : AdwaitaMetrics::SelectedOverlayAlpha
+                : state.testFlag(State_Sunken) ? AdwaitaMetrics::ViewSelectedPressedOverlayAlpha
+                : mouseOver                    ? AdwaitaMetrics::ViewSelectedHoverOverlayAlpha
+                                               : AdwaitaMetrics::ViewSelectedOverlayAlpha;
             color.setAlphaF(opacity);
         } else if (mouseOver) {
             color = palette.color(isNavigationSidebar ? QPalette::Active : colorGroup, QPalette::WindowText);
@@ -7035,8 +7195,15 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     }
     QPalette contentPalette(palette);
     if (!flat && BigPrivate::isDestructiveDialogButton(widget)) {
-        contentPalette = BigPrivate::destructiveButtonPalette(contentPalette);
-    } else if ((!flat && (buttonOption->features & QStyleOptionButton::DefaultButton)) || (checked && AdwaitaMetrics::tonalButtons())) {
+        const QColor tintText = AdwaitaMetrics::destructiveTint().second;
+        if (tintText.isValid()) {
+            contentPalette.setColor(QPalette::ButtonText, tintText);
+            contentPalette.setColor(QPalette::WindowText, tintText);
+        } else {
+            contentPalette = BigPrivate::destructiveButtonPalette(contentPalette);
+        }
+    } else if ((!flat && ((buttonOption->features & QStyleOptionButton::DefaultButton) || BigPrivate::highlightedQuickButton(option)))
+               || (checked && AdwaitaMetrics::tonalButtons())) {
         contentPalette = BigPrivate::defaultButtonPalette(contentPalette);
     }
     if (!enabled) {
@@ -7630,8 +7797,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             contentsRect.adjust(0, Metrics::MenuItem_MarginHeight, 0, 0);
             int flags = visualAlignment(option->direction, Qt::AlignLeft) | Qt::AlignVCenter;
             flags |= Qt::TextSingleLine | Qt::TextHideMnemonic | Qt::TextDontClip;
-            auto font = menuItemOption->font;
-            font.setBold(true);
+            const auto font = withWeight(menuItemOption->font, QFont::Bold);
             QFontMetrics fm(font);
             auto textRect = fm.boundingRect(contentsRect, flags, menuItemOption->text);
             const auto &labelColor = palette.color(QPalette::Current, QPalette::WindowText);
@@ -7950,9 +8116,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             }
         }
 
-        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(AccentRole));
-
-        _renderer->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
+        const auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(AccentRole));
+        _renderer->renderTrough(painter, rect, contentsColor);
         painter->setClipRegion(oldClipRegion);
     }
 
@@ -7963,8 +8128,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 bool Style::drawProgressBarGrooveControl(const QStyleOption *option, QPainter *painter, const QWidget *) const
 {
     const auto &palette(option->palette);
-    const auto color(_renderer->alphaColor(palette.color(QPalette::WindowText), 0.2));
-    _renderer->renderProgressBarGroove(painter, option->rect, color, palette.color(QPalette::Window));
+    // libadwaita's progress bar shares the slider's trough.
+    _renderer->renderTrough(painter, option->rect, _renderer->alphaColor(palette.color(QPalette::WindowText), AdwaitaMetrics::TroughOverlayAlpha));
     return true;
 }
 
@@ -8821,7 +8986,7 @@ bool Style::drawDockWidgetTitleControl(const QStyleOption *option, QPainter *pai
     const bool reverseLayout(option->direction == Qt::RightToLeft);
     painter->save();
     auto titleFont = painter->font();
-    titleFont.setBold(true);
+    titleFont = withWeight(titleFont, QFont::Bold);
     painter->setFont(titleFont);
 
     // cast to v2 to check vertical bar
@@ -9464,9 +9629,9 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             }
 
             // Background
-            _renderer->renderSliderGroove(painter, leftRect.united(rightRect), grooveColor);
+            _renderer->renderTrough(painter, leftRect.united(rightRect), grooveColor);
             // Fill
-            _renderer->renderSliderGroove(painter, upsideDown ? rightRect : leftRect, highlight);
+            _renderer->renderTrough(painter, upsideDown ? rightRect : leftRect, highlight);
 
         } else {
             auto topRect(grooveRect);
@@ -9475,9 +9640,9 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
             bottomRect.setTop(handleRect.top() + Metrics::Slider_ControlThickness / 2);
 
             // Background
-            _renderer->renderSliderGroove(painter, topRect.united(bottomRect), grooveColor);
+            _renderer->renderTrough(painter, topRect.united(bottomRect), grooveColor);
             // Fill
-            _renderer->renderSliderGroove(painter, upsideDown ? bottomRect : topRect, highlight);
+            _renderer->renderTrough(painter, upsideDown ? bottomRect : topRect, highlight);
         }
     }
 
@@ -9688,7 +9853,7 @@ bool Style::drawTitleBarComplexControl(const QStyleOptionComplex *option, QPaint
         palette.setColor(QPalette::WindowText, palette.color(QPalette::ButtonText));
         const auto textRect(subControlRect(CC_TitleBar, option, SC_TitleBarLabel, widget));
         auto font = painter->font();
-        font.setWeight(QFont::DemiBold);
+        font = withWeight(font, QFont::DemiBold);
         painter->setFont(font);
         ParentStyleClass::drawItemText(painter, textRect, Qt::AlignCenter, palette, active, titleBarOption->text, QPalette::WindowText);
     }
@@ -9800,16 +9965,16 @@ void Style::renderSpinBoxArrow(const SubControl &subControl, const QStyleOptionS
     const qreal animatedHoverOpacity = _animations->spinBoxEngine().opacity(widget, subControl);
     const qreal hoverOpacity = animatedHoverOpacity == AnimationData::OpacityInvalid ? (isHovered ? 1.0 : 0.0) : animatedHoverOpacity;
     const qreal pressedOpacity = isPressed ? 1.0 : 0.0;
-    QPalette activePalette(palette);
-    activePalette.setCurrentColorGroup(QPalette::Active);
-    const QColor parentSurface = BigPrivate::widgetSurfaceColor(activePalette, widget);
-    const QColor surface = option->frame ? BigPrivate::entryFill(parentSurface, activePalette.color(QPalette::Text)) : parentSurface;
-    const QColor text = activePalette.color(QPalette::Text);
+    // The same state as the field the step sits in (drawFrameLineEditPrimitive).
+    const auto group = palette.currentColorGroup() == QPalette::Inactive ? QPalette::Inactive : QPalette::Active;
+    const QColor parentSurface = BigPrivate::widgetSurfaceColor(palette, widget, group);
+    const QColor surface = option->frame ? BigPrivate::entryFill(parentSurface, palette.color(group, QPalette::Text)) : parentSurface;
+    const QColor text = palette.color(group, QPalette::Text);
 
     if (!option->frame) {
         const qreal hoverMix = AdwaitaMetrics::ButtonFillMix + (AdwaitaMetrics::ButtonHoverMix - AdwaitaMetrics::ButtonFillMix) * hoverOpacity;
         const qreal fillMix = hoverMix + (AdwaitaMetrics::ButtonPressedMix - hoverMix) * pressedOpacity;
-        QColor fillColor = KColorUtils::mix(surface, activePalette.color(QPalette::ButtonText), fillMix);
+        QColor fillColor = KColorUtils::mix(surface, palette.color(group, QPalette::ButtonText), fillMix);
         QColor symbolColor = text;
         if (!enabled) {
             fillColor = KColorUtils::mix(surface, fillColor, AdwaitaMetrics::DisabledOpacity);

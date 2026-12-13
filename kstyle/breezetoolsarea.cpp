@@ -92,6 +92,23 @@ QRect ToolsArea::toolsAreaRect(const QMainWindow &window) const
     return QRect(0, 0, window.width(), itemHeight);
 }
 
+QList<QRect> ToolsArea::sideToolBarRects(const QMainWindow &window) const
+{
+    QList<QRect> rects;
+    const auto windowIt = std::find_if(_windows.begin(), _windows.end(), [&window](const WindowToolBars &windowToolBars) {
+        return &window == windowToolBars.window;
+    });
+    if (windowIt == _windows.end()) {
+        return rects;
+    }
+    for (const auto &item : windowIt->toolBars) {
+        if (!item.isNull() && item->isVisible() && !item->isFloating() && (window.toolBarArea(item) & (Qt::LeftToolBarArea | Qt::RightToolBarArea))) {
+            rects.append(QRect(item->mapTo(&window, QPoint(0, 0)), item->size()));
+        }
+    }
+    return rects;
+}
+
 bool ToolsArea::tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<QWidget> widget)
 {
     Q_ASSERT(!widget.isNull());
@@ -102,7 +119,8 @@ bool ToolsArea::tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<
         return false;
     }
 
-    if (window->toolBarArea(toolbar) == Qt::TopToolBarArea) {
+    // Bars down a window's side continue the title bar as the top ones do.
+    if (window->toolBarArea(toolbar) & (Qt::TopToolBarArea | Qt::LeftToolBarArea | Qt::RightToolBarArea)) {
         widget->setProperty("breeze_has_toolsarea_palette", true);
         widget->setPalette(palette());
         appendIfNotAlreadyExists(window, toolbar);
@@ -133,20 +151,28 @@ void ToolsArea::configUpdated()
         _palette.setBrush(QPalette::Inactive, QPalette::WindowText, inactive.foreground());
     }
 
-    // the title bar's opacity, when the tools area continues the bar
-    if (_colorSchemeHasHeaderColor) {
-        if (_renderer->decorationConfig()->applyOpacityToHeader()) {
-            // override active with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Active, QPalette::Window, _renderer->titleBarColor(true));
-
-            // override inactive with colour with opacity from decoration if needed
-            _palette.setColor(QPalette::Inactive, QPalette::Window, _renderer->titleBarColor(false));
-
-            if (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
-                || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255) {
-                translucent = true;
+    // The tools area continues the title bar, active and inactive, in its color
+    // and text (Renderer::titleBarColor); the bar's opacity only where asked.
+    const bool barOpacity = _renderer->decorationConfig()->applyOpacityToHeader();
+    for (const bool active : {true, false}) {
+        const auto group = active ? QPalette::Active : QPalette::Inactive;
+        if (QColor bar = _renderer->titleBarColor(active); bar.isValid()) {
+            if (!barOpacity) {
+                bar.setAlpha(255);
+            }
+            _palette.setColor(group, QPalette::Window, bar);
+        }
+        if (const QColor text = _renderer->titleBarTextColor(active); text.isValid()) {
+            for (const auto role : {QPalette::WindowText, QPalette::ButtonText, QPalette::Text}) {
+                _palette.setColor(group, role, text);
             }
         }
+    }
+
+    if (barOpacity
+        && (_palette.color(QPalette::Active, QPalette::Window).alpha() < 255 || _palette.color(QPalette::Inactive, QPalette::Window).alpha() < 255
+            || _palette.color(QPalette::Disabled, QPalette::Window).alpha() < 255)) {
+        translucent = true;
     }
 
     if (translucent != _translucent) {

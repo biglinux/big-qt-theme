@@ -230,6 +230,23 @@
       <default></default>
     </entry>
 
+    <entry name="EntryEdgeAlpha" type="Int">
+      <label>Weight of the text colour, in percent, that an entry's edge is drawn in; 0 leaves the entry its fill alone, as libadwaita draws it</label>
+      <default>0</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="DestructiveTint" type="Color">
+      <label>Hue a dialog's destructive answer is tinted with over its plane; transparent keeps libadwaita's opaque fill</label>
+      <default>0,0,0,0</default>
+    </entry>
+
+    <entry name="DestructiveTintText" type="Color">
+      <label>Label of a tinted destructive answer, legible on its tints</label>
+      <default>0,0,0,0</default>
+    </entry>
+
     <entry name="HighContrastEdgeAlpha" type="Int">
       <label>Weight of the text colour, in percent, that control edges are drawn in under high contrast</label>
       <default>50</default>

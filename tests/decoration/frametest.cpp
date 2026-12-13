@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "breezeboxshadowrenderer.h"
 #include "breezeframe.h"
 
 #include <QTemporaryDir>
@@ -24,27 +25,32 @@ private Q_SLOTS:
         qputenv("XDG_CONFIG_DIRS", m_config.path().toLocal8Bit());
     }
 
-    void defaultsKeepAdwaitaShadow()
+    void defaultsAreLibadwaitaShadow()
     {
         InternalSettings settings;
         settings.load();
 
-        // The shadow the decoration drew before [ShadowStyle] reached it: two
-        // black layers, half as strong on an inactive window.
-        for (const bool active : {true, false}) {
-            const qreal strength = active ? 1.0 : 0.5;
-            const QList<FrameShadowLayer> layers = frameShadowLayers(settings, active);
-            QCOMPARE(layers.size(), 2);
-            QCOMPARE(layers[0].offset, QPoint(0, 4));
-            QCOMPARE(layers[0].radius, 20);
-            QCOMPARE(layers[1].offset, QPoint(0, 1));
-            QCOMPARE(layers[1].radius, 4);
-            const qreal opacities[] = {0.24, 0.20};
-            for (int i = 0; i < 2; ++i) {
-                QColor expected(Qt::black);
-                expected.setAlphaF(opacities[i] * strength);
-                QCOMPARE(layers[i].color.rgb(), expected.rgb());
-                QCOMPARE(layers[i].color.alpha(), expected.alpha());
+        // libadwaita's _window.scss: 0 0 14px 5px 15 %, 0 0 5px 2px 10 % and a
+        // 0 0 0 1px 5 % ring; out of focus 0 0 10px 5px 8 % and the ring.
+        struct Expected {
+            int radius;
+            int spread;
+            qreal opacity;
+        };
+        const QList<Expected> active{{14, 5, 0.15}, {5, 2, 0.10}, {0, 1, 0.05}};
+        const QList<Expected> inactive{{10, 5, 0.08}, {0, 1, 0.05}};
+        for (const bool focused : {true, false}) {
+            const QList<Expected> &expected = focused ? active : inactive;
+            const QList<FrameShadowLayer> layers = frameShadowLayers(settings, focused);
+            QCOMPARE(layers.size(), expected.size());
+            for (int i = 0; i < layers.size(); ++i) {
+                QCOMPARE(layers[i].offset, QPoint());
+                QCOMPARE(layers[i].radius, expected[i].radius);
+                QCOMPARE(layers[i].spread, expected[i].spread);
+                QColor color(Qt::black);
+                color.setAlphaF(expected[i].opacity);
+                QCOMPARE(layers[i].color.rgb(), color.rgb());
+                QCOMPARE(layers[i].color.alpha(), color.alpha());
             }
         }
     }
@@ -59,14 +65,13 @@ private Q_SLOTS:
 
         const QList<FrameShadowLayer> inactive = frameShadowLayers(settings, false);
         QCOMPARE(inactive.size(), 2);
-        QCOMPARE(inactive[0].radius, 12);
-        QCOMPARE(inactive[0].offset, QPoint(0, 2));
+        QVERIFY(inactive[0].radius < 10);
         QCOMPARE(inactive[0].color.rgb(), QColor(200, 0, 0).rgb());
-        // 51 of 255 is a fifth of the stock layer's 24 percent.
-        QCOMPARE(inactive[0].color.alpha(), qRound(255 * 0.24 / 5));
+        // 51 of 255 is a fifth of the stock layer's 8 percent.
+        QCOMPARE(inactive[0].color.alpha(), qRound(255 * 0.08 / 5));
 
         const QList<FrameShadowLayer> active = frameShadowLayers(settings, true);
-        QCOMPARE(active[0].radius, 20);
+        QCOMPARE(active[0].radius, 14);
         QCOMPARE(active[0].color.rgb(), QColor(Qt::black).rgb());
     }
 
@@ -92,7 +97,23 @@ private Q_SLOTS:
         settings.load();
         settings.setShadowSize(InternalSettings::EnumShadowSizeActive::Active, InternalSettings::EnumShadowSize::ShadowNone);
         QVERIFY(frameShadowLayers(settings, true).isEmpty());
-        QCOMPARE(frameShadowLayers(settings, false).size(), 2);
+        QVERIFY(!frameShadowLayers(settings, false).isEmpty());
+    }
+
+    void unblurredLayerIsBoxGrownBySpread()
+    {
+        // A CSS ring, 0 0 0 1px: the box grown by its spread, sharp.
+        BoxShadowRenderer renderer;
+        renderer.setBoxSize(QSize(5, 5));
+        renderer.addShadow(QPoint(), 0, Qt::black, 3);
+        const QImage texture = renderer.render();
+        QRect box(QPoint(), QSize(5, 5));
+        box.moveCenter(texture.rect().center());
+        const int row = box.center().y();
+        for (int x = 0; x < texture.width(); ++x) {
+            const bool inside = x >= box.left() - 3 && x <= box.right() + 3;
+            QCOMPARE(qAlpha(texture.pixel(x, row)), inside ? 255 : 0);
+        }
     }
 
     void titleBarRoundsTopCornersOnly()

@@ -21,51 +21,18 @@
 namespace Big
 {
 
+//* One layer of a shadow: a CSS box-shadow, offset, blurred and spread.
 struct ShadowParams {
-    ShadowParams() = default;
-
-    ShadowParams(const QPoint &offset, int radius, qreal opacity)
-        : offset(offset)
-        , radius(radius)
-        , opacity(opacity)
-    {
-    }
-
     QPoint offset;
     int radius = 0;
     qreal opacity = 0;
+    int spread = 0;
 
     void operator*=(qreal factor)
     {
         offset *= factor;
         radius = qRound(radius * factor);
-    }
-};
-
-struct CompositeShadowParams {
-    CompositeShadowParams() = default;
-
-    CompositeShadowParams(const QPoint &offset, const ShadowParams &shadow1, const ShadowParams &shadow2)
-        : offset(offset)
-        , shadow1(shadow1)
-        , shadow2(shadow2)
-    {
-    }
-
-    bool isNone() const
-    {
-        return qMax(shadow1.radius, shadow2.radius) == 0;
-    }
-
-    QPoint offset;
-    ShadowParams shadow1;
-    ShadowParams shadow2;
-
-    void operator*=(qreal factor)
-    {
-        offset *= factor;
-        shadow1 *= factor;
-        shadow2 *= factor;
+        spread = qRound(spread * factor);
     }
 };
 
@@ -82,7 +49,7 @@ public:
     ~WindowShadows() override;
 
     //* shadow params from size enum
-    static CompositeShadowParams lookupShadowParams(int shadowSizeEnum);
+    static QList<ShadowParams> lookupShadowParams(int shadowSizeEnum);
 
     //* reset
     void reset();
@@ -107,7 +74,7 @@ public:
     static qreal devicePixelRatio(QWidget *);
 
     //* how far past the window a shadow of these params reaches, in their pixels
-    static QMargins shadowExtent(const CompositeShadowParams &);
+    static QMargins shadowExtent(const QList<ShadowParams> &);
 
     //* the shadow margins for the given widget, in the pixels of its shadow tiles
     QMargins shadowMargins(QWidget *) const;

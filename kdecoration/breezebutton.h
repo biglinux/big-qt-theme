@@ -33,6 +33,10 @@ public:
     //* the button's slot in the bar, as tall as the bar
     QSizeF preferredSize() const;
 
+    //* Sizes the button to its slot grown by @p reach, room it takes
+    //* beyond the slot without moving what it draws.
+    void setEdgeReach(const QMarginsF &reach);
+
 private Q_SLOTS:
     void updateAnimationState(bool hovered);
 
@@ -42,6 +46,7 @@ private:
     QVariantAnimation *m_animation;
     //* hover progress, 0 to 1
     qreal m_hover = 0;
+    QMarginsF m_edgeReach;
 };
 
 } // namespace Big

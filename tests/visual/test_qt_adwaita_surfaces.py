@@ -131,7 +131,37 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             self.assertEqual(menu_margins, (4, 4))
             self.assertEqual(menu_bar_size.height(), text_height + 2 * 6)
 
-    def test_progress_bar_is_six_pixels_thick(self) -> None:
+    def test_menu_separator_is_text_tint(self) -> None:
+        # libadwaita's separator is its text at the border weight, so on a
+        # dark menu it is lighter than the menu, on a light one darker.
+        style = self.application.style()
+        for name, surface, text in (("dark", QColor(54, 54, 58), QColor(255, 255, 255)), ("light", QColor(255, 255, 255), QColor(47, 47, 52))):
+            with self.subTest(scheme=name):
+                menu = QMenu()
+                menu.ensurePolished()
+                option = QStyleOptionMenuItem()
+                option.initFrom(menu)
+                option.menuItemType = QStyleOptionMenuItem.MenuItemType.Separator
+                option.text = ""
+                option.rect = QRect(0, 0, 120, 9)
+                for role, color in ((QPalette.ColorRole.Window, surface), (QPalette.ColorRole.Button, surface), (QPalette.ColorRole.WindowText, text)):
+                    option.palette.setColor(role, color)
+                image = QImage(option.rect.size(), QImage.Format.Format_ARGB32)
+                image.fill(surface)
+                painter = QPainter(image)
+                style.drawControl(QStyle.ControlElement.CE_MenuItem, option, painter, menu)
+                painter.end()
+                line = [image.pixelColor(60, y) for y in range(image.height())]
+                drawn = [color for color in line if color != surface]
+                self.assertTrue(drawn, "no separator drawn")
+                if name == "dark":
+                    self.assertTrue(all(color.lightness() > surface.lightness() for color in drawn), [c.name() for c in drawn])
+                else:
+                    self.assertTrue(all(color.lightness() < surface.lightness() for color in drawn), [c.name() for c in drawn])
+
+    def test_progress_bar_matches_adwaita(self) -> None:
+        # libadwaita's _progress-bar.scss: an 8 px trough, its progress filled
+        # with the accent like a slider's.
         progress_bar = QProgressBar()
         progress_bar.resize(160, 24)
         progress_bar.setRange(0, 100)
@@ -162,10 +192,20 @@ class AdwaitaSurfaceTest(unittest.TestCase):
             progress_bar,
         )
 
-        self.assertEqual(groove.height(), 6)
-        self.assertEqual(contents.height(), 6)
+        self.assertEqual(groove.height(), 8)
+        self.assertEqual(contents.height(), 8)
         self.assertEqual(contents.width(), groove.width() // 2)
-        self.assertEqual(size, QSize(6, 6))
+        self.assertEqual(size, QSize(8, 8))
+
+        image = QImage(progress_bar.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        filled = QStyleOptionProgressBar(option)
+        filled.rect = contents
+        style.drawControl(QStyle.ControlElement.CE_ProgressBarContents, filled, painter, progress_bar)
+        painter.end()
+        accent = option.palette.color(QPalette.ColorRole.Accent)
+        self.assertEqual(image.pixelColor(contents.center()).rgba(), accent.rgba())
 
     def test_push_buttons_follow_adwaita_icon_setting(self) -> None:
         has_icons = bool(

@@ -122,23 +122,34 @@ void Renderer::loadConfig()
     _contrastBias = 0.2;
 #endif
 
-    // The title bar's colour, which the tools area under it continues: the
-    // scheme's header, its alpha the bar's opacity.
+    // The title bar's colours, which the tools area under it continues: the
+    // scheme's header, or its [WM] colours without one, as KWin's decoration
+    // palette reads them; invalid where the scheme sets neither. The
+    // background's alpha is the bar's opacity.
     const bool hasHeaderColors = KColorScheme::isColorSetSupported(_colorSchemeConfig, KColorScheme::Header);
     if (hasHeaderColors) {
-        _activeTitleBarColor = KColorScheme(QPalette::Active, KColorScheme::Header, _colorSchemeConfig).background().color();
-        _inactiveTitleBarColor = KColorScheme(QPalette::Inactive, KColorScheme::Header, _colorSchemeConfig).background().color();
+        const KColorScheme active(QPalette::Active, KColorScheme::Header, _colorSchemeConfig);
+        const KColorScheme inactive(QPalette::Inactive, KColorScheme::Header, _colorSchemeConfig);
+        _activeTitleBarColor = active.background().color();
+        _inactiveTitleBarColor = inactive.background().color();
+        _activeTitleBarTextColor = active.foreground().color();
+        _inactiveTitleBarTextColor = inactive.foreground().color();
     } else {
         const KConfigGroup wm(_colorSchemeConfig, QStringLiteral("WM"));
-        _activeTitleBarColor = wm.readEntry("activeBackground", QColor(Qt::black));
-        _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor(Qt::black));
+        _activeTitleBarColor = wm.readEntry("activeBackground", QColor());
+        _inactiveTitleBarColor = wm.readEntry("inactiveBackground", QColor());
+        _activeTitleBarTextColor = wm.readEntry("activeForeground", QColor());
+        _inactiveTitleBarTextColor = wm.readEntry("inactiveForeground", QColor());
     }
-    if (_activeTitleBarColor.alpha() == 255) {
+    if (_activeTitleBarColor.isValid() && _activeTitleBarColor.alpha() == 255) {
         _activeTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, true, false, AdwaitaMetrics::opaqueSurfaces()));
     }
-    if (_inactiveTitleBarColor.alpha() == 255) {
+    if (_inactiveTitleBarColor.isValid() && _inactiveTitleBarColor.alpha() == 255) {
         _inactiveTitleBarColor.setAlpha(titleBarAlpha(*_decorationConfig, false, false, AdwaitaMetrics::opaqueSurfaces()));
     }
+
+    // Kirigami's highlightedTextColor, which a Qt Quick option's palette lacks.
+    _selectionTextColor = KColorScheme(QPalette::Active, KColorScheme::Selection, _colorSchemeConfig).foreground().color();
 }
 
 //____________________________________________________________________
@@ -222,8 +233,9 @@ QColor Renderer::arrowColor(const QPalette &palette, bool mouseOver, bool hasFoc
 //______________________________________________________________________________
 QColor Renderer::separatorColor(const QPalette &palette) const
 {
-    const qreal opacity = palette.color(QPalette::Window).lightnessF() < 0.5 ? 0.36 : 0.07;
-    return shadowColor(palette, opacity);
+    // GTK's separator: its text at the border weight, which lightens a dark
+    // surface and darkens a light one.
+    return alphaColor(palette.color(QPalette::WindowText), AdwaitaMetrics::BorderAlpha);
 }
 
 //____________________________________________________________________
@@ -623,7 +635,12 @@ void Renderer::renderButtonFrame(QPainter *painter,
     if (!enabled) {
         painter->setOpacity(painter->opacity() * AdwaitaMetrics::disabledOpacity(flat, checked));
     }
-    if (tonal) {
+    if (stateProperties.destructiveTint.isValid() && !flat) {
+        qreal tint = AdwaitaMetrics::DestructiveTint + (AdwaitaMetrics::DestructiveHoverTint - AdwaitaMetrics::DestructiveTint) * hoverProgress;
+        tint += (AdwaitaMetrics::DestructivePressedTint - tint) * pressedProgress;
+        bgBrush = alphaColor(stateProperties.destructiveTint, tint);
+        penBrush = alphaColor(focusColor(activePalette), focusProgress);
+    } else if (tonal) {
         qreal overlayMix = AdwaitaMetrics::TonalHoverMix * hoverProgress;
         overlayMix += (AdwaitaMetrics::TonalPressedMix - overlayMix) * pressedProgress;
         bgBrush = KColorUtils::mix(buttonColor, buttonTextColor, overlayMix);
@@ -1582,26 +1599,17 @@ void Renderer::renderRadioButton(QPainter *painter, const QRectF &rect, const QP
 }
 
 //______________________________________________________________________________
-void Renderer::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &fg) const
+void Renderer::renderTrough(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
-    // setup painter
+    if (!color.isValid()) {
+        return;
+    }
     painter->setRenderHint(QPainter::Antialiasing, true);
-
-    QRectF baseRect(rect);
-    baseRect.adjust(0.5, 0.5, -0.5, -0.5);
-    qreal radius;
-    if (AdwaitaMetrics::frameRadius() < 0.4) {
-        radius = 0;
-    } else {
-        radius = 0.5 * AdwaitaMetrics::SliderGrooveThickness;
-    }
-
-    if (fg.isValid()) {
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(fg);
-        painter->drawRoundedRect(baseRect, radius, radius);
-    }
-    return;
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(color);
+    // A pill, as libadwaita rounds its scale and progress troughs.
+    const qreal radius = AdwaitaMetrics::frameRadius() < 0.4 ? 0 : 0.5 * std::min(rect.width(), rect.height());
+    painter->drawRoundedRect(rect, radius, radius);
 }
 
 //______________________________________________________________________________
@@ -1697,31 +1705,6 @@ void Renderer::renderSliderHandle(QPainter *painter, const QRectF &rect, const Q
 
     // render
     painter->drawEllipse(frameRect);
-}
-
-//______________________________________________________________________________
-void Renderer::renderProgressBarGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
-{
-    // setup painter
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    QRectF baseRect(rect);
-    baseRect.adjust(0.5, 0.5, -0.5, -0.5);
-    qreal radius;
-    if (AdwaitaMetrics::frameRadius() < 0.4) {
-        radius = 0;
-    } else {
-        radius = 0.5 * Metrics::ProgressBar_Thickness;
-    }
-
-    // content
-    if (fg.isValid()) {
-        QColor outline(fg);
-        outline.setAlphaF(frameIntensityBias());
-        painter->setPen(QPen(outline, PenWidth::Frame));
-        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
-        painter->drawRoundedRect(baseRect, radius, radius);
-    }
 }
 
 //______________________________________________________________________________
