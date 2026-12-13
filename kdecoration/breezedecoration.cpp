@@ -361,6 +361,24 @@ void Decoration::updateButtonsGeometry()
     }
     m_leftButtons->setPos(QPointF(pad - leftReach, 0));
     m_rightButtons->setPos(QPointF(size().width() - m_rightButtons->geometry().width() - pad + rightReach, 0));
+    // KDecoration3 keeps the spacing after a visible button whose followers
+    // are hidden, so each group moves until its outer visible button meets
+    // the edge.
+    const auto visibleBounds = [&visible](const QList<KDecoration3::DecorationButton *> &buttons) {
+        QRectF bounds;
+        for (const KDecoration3::DecorationButton *button : buttons) {
+            if (visible(button)) {
+                bounds |= button->geometry();
+            }
+        }
+        return bounds;
+    };
+    if (const QRectF bounds = visibleBounds(left); bounds.isValid()) {
+        m_leftButtons->setPos(m_leftButtons->geometry().topLeft() + QPointF(pad - leftReach - bounds.left(), 0));
+    }
+    if (const QRectF bounds = visibleBounds(right); bounds.isValid()) {
+        m_rightButtons->setPos(m_rightButtons->geometry().topLeft() + QPointF(size().width() - pad + rightReach - bounds.right(), 0));
+    }
     update();
 }
 

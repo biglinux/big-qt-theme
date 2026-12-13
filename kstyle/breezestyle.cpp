@@ -4137,8 +4137,9 @@ void Style::loadConfiguration()
 
     // Entries below derive their fill from the planes these set.
     _toolsArea->configUpdated();
+    // Every window may take or lose the tone under the new colors.
     for (QWidget *window : qApp->topLevelWidgets()) {
-        if (window->property(TitleBarTonePaletteProperty).isValid()) {
+        if (window->isVisible() && BigPrivate::takesTitleBarTone(window)) {
             updateTitleBarTonePalette(window);
         }
     }

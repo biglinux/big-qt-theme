@@ -650,6 +650,26 @@ private Q_SLOTS:
         }
     }
 
+    void hiddenOuterButtonHandsCornerOn()
+    {
+        Frame frame;
+        QVERIFY(frame.initialized);
+        Button *maximize = nullptr;
+        Button *close = nullptr;
+        for (Button *button : frame.decoration->findChildren<Button *>()) {
+            if (button->type() == ButtonType::Maximize) {
+                maximize = button;
+            } else if (button->type() == ButtonType::Close) {
+                close = button;
+            }
+        }
+        QVERIFY(maximize && close);
+        close->setVisible(false);
+        frame.window().setMaximized(true, true);
+        QCOMPARE(maximize->geometry().right(), WindowWidth);
+        QVERIFY(maximize->contains(QPointF(WindowWidth - 0.5, 0.5)));
+    }
+
     void barTightensWhenSpanningScreenHeight()
     {
         Frame frame;
