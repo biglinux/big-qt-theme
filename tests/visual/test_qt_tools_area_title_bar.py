@@ -151,6 +151,16 @@ class ToolsAreaTitleBarTest(unittest.TestCase):
         self.addCleanup(window.close)
         self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), WINDOW)
 
+    def test_unreadable_inactive_tone_keeps_window(self) -> None:
+        # Text that reads on the active bar but not on the inactive one.
+        window = QWidget()
+        palette = window.palette()
+        palette.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.WindowText, QColor(32, 32, 32))
+        window.setPalette(palette)
+        window.show()
+        self.addCleanup(window.close)
+        self.assertEqual(window.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window), WINDOW)
+
     def test_dialog_with_bars_keeps_window(self) -> None:
         dialog = QDialog()
         layout = QVBoxLayout(dialog)

@@ -78,6 +78,7 @@
 #include <QTreeView>
 #include <QWindow>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -3613,10 +3614,13 @@ void Style::updateTitleBarTonePalette(QWidget *window) const
     const QVariant stored = window->property(TitleBarTonePaletteProperty);
     const QPalette original = stored.isValid() ? stored.value<QPalette>().resolve(qApp->palette()) : window->palette();
     const QColor schemeWindow = KColorScheme(QPalette::Active, KColorScheme::Window, _renderer->colorSchemeConfig()).background().color();
-    // A bar whose tone the window's text does not read on leaves the window's own.
-    QColor tone = _toolsArea->palette().color(QPalette::Active, QPalette::Window);
-    tone.setAlpha(255);
-    const bool readable = BigPrivate::contrastRatio(original.color(QPalette::Active, QPalette::WindowText), tone) >= 4.5;
+    // A bar whose tone the window's text does not read on, active or inactive,
+    // leaves the window's own; disabled text is dim by design.
+    const bool readable = std::ranges::all_of(std::array{QPalette::Active, QPalette::Inactive}, [&](QPalette::ColorGroup group) {
+        QColor tone = _toolsArea->palette().color(group, QPalette::Window);
+        tone.setAlpha(255);
+        return BigPrivate::contrastRatio(original.color(group, QPalette::WindowText), tone) >= 4.5;
+    });
     if (!BigPrivate::windowBars(window).isEmpty() || original.color(QPalette::Active, QPalette::Window) != schemeWindow || !readable) {
         if (stored.isValid()) {
             BigPrivate::setStylePalette(window, original);
