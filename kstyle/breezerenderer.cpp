@@ -230,8 +230,9 @@ QColor Renderer::arrowColor(const QPalette &palette, bool mouseOver, bool hasFoc
 //______________________________________________________________________________
 QColor Renderer::separatorColor(const QPalette &palette) const
 {
-    const qreal opacity = palette.color(QPalette::Window).lightnessF() < 0.5 ? 0.36 : 0.07;
-    return shadowColor(palette, opacity);
+    // GTK's separator: its text at the border weight, which lightens a dark
+    // surface and darkens a light one.
+    return alphaColor(palette.color(QPalette::WindowText), AdwaitaMetrics::BorderAlpha);
 }
 
 //____________________________________________________________________
