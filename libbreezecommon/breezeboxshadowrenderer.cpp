@@ -254,15 +254,12 @@ static void renderShadow(QPainter *painter, const QRect &rect, qreal borderRadiu
     QRect boxRect(QPoint(0, 0), rect.size());
     boxRect.moveCenter(QRect(QPoint(0, 0), size).center());
 
-    const qreal xRadius = 2.0 * borderRadius / boxRect.width();
-    const qreal yRadius = 2.0 * borderRadius / boxRect.height();
-
     QPainter shadowPainter;
     shadowPainter.begin(&shadow);
     shadowPainter.setRenderHint(QPainter::Antialiasing);
     shadowPainter.setPen(Qt::NoPen);
     shadowPainter.setBrush(Qt::black);
-    shadowPainter.drawRoundedRect(boxRect, xRadius, yRadius);
+    shadowPainter.drawRoundedRect(boxRect, borderRadius, borderRadius);
     shadowPainter.end();
 
     // Because the shadow texture is symmetrical, that's enough to blur
