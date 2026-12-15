@@ -122,6 +122,7 @@ bool ToolsArea::tryRegisterToolBar(QPointer<const QMainWindow> window, QPointer<
     // Bars down a window's side continue the title bar as the top ones do.
     if (window->toolBarArea(toolbar) & (Qt::TopToolBarArea | Qt::LeftToolBarArea | Qt::RightToolBarArea)) {
         widget->setProperty("breeze_has_toolsarea_palette", true);
+        widget->setContentsMargins(0, 0, 0, 2);
         widget->setPalette(palette());
         appendIfNotAlreadyExists(window, toolbar);
         return true;
