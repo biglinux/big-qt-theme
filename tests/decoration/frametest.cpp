@@ -116,6 +116,21 @@ private Q_SLOTS:
         }
     }
 
+    void boxCornerIsRoundedByBorderRadius()
+    {
+        // Sharp, so the corner pixel is covered or not, never blurred.
+        BoxShadowRenderer renderer;
+        renderer.setBoxSize(QSize(41, 41));
+        renderer.setBorderRadius(12);
+        renderer.addShadow(QPoint(), 0, Qt::black, 0);
+        const QImage texture = renderer.render();
+        QRect box(QPoint(), QSize(41, 41));
+        box.moveCenter(texture.rect().center());
+        QCOMPARE(qAlpha(texture.pixel(box.topLeft())), 0);
+        QCOMPARE(qAlpha(texture.pixel(box.left() + 12, box.top() + 12)), 255);
+        QCOMPARE(qAlpha(texture.pixel(box.center().x(), box.top())), 255);
+    }
+
     void titleBarRoundsTopCornersOnly()
     {
         const QRectF bar(0, 0, 100, 28);

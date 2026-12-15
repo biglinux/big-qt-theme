@@ -37,6 +37,7 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QMenu,
     QStyle,
+    QStyledItemDelegate,
     QStyleOptionFrame,
     QStyleOptionSlider,
     QStyleOptionViewItem,
@@ -296,6 +297,39 @@ class StyleKeysTest(unittest.TestCase):
         self.assertEqual(
             heights, [ITEM_VIEW_HEIGHT, SIDEBAR_ITEM_HEIGHT, ITEM_VIEW_HEIGHT]
         )
+
+    def test_icon_sidebar_selection_has_square_corners(self) -> None:
+        """Guards: render: a row with no margin leaves no wedge of the pane at its corners."""
+
+        class FullWidthDelegate(QStyledItemDelegate):
+            def sizeHint(self, option, index) -> QSize:
+                return QSize(self.parent().viewport().width(), 80)
+
+        view = QListView()
+        view.setViewMode(QListView.ViewMode.IconMode)
+        view.setMovement(QListView.Movement.Static)
+        view.setWrapping(False)
+        view.setSpacing(0)
+        view.setItemDelegate(FullWidthDelegate(view))
+        model = QStringListModel(["Interface", "Display"])
+        view.setModel(model)
+        view.setCurrentIndex(model.index(0))
+        view.resize(130, 300)
+        view.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(view))
+        self.addCleanup(view.close)
+
+        image = view.grab().toImage()
+        row = view.visualRect(model.index(0))
+        # The row paints from one pixel below its top, the sidebar's inset.
+        top_corner = image.pixelColor(row.left(), row.top() + 1)
+        bottom_corner = image.pixelColor(row.right(), row.bottom() - 1)
+        side = image.pixelColor(row.left(), row.center().y())
+        unselected = view.visualRect(model.index(1))
+        pane = image.pixelColor(unselected.left(), unselected.center().y())
+        self.assertNotEqual(side.name(), pane.name())
+        self.assertEqual(top_corner.name(), side.name())
+        self.assertEqual(bottom_corner.name(), side.name())
 
     def test_dialog_band_skips_hidden_toolbar(self) -> None:
         def top_and_window(toolbar_shown: bool) -> tuple[QColor, QColor]:

@@ -41,8 +41,8 @@ namespace
 {
 // The bar's height for a title that fits, in logical pixels: roomier on a
 // window that floats, tight where the window spans the screen's height.
-constexpr qreal BarHeight = 40;
-constexpr qreal CompactBarHeight = 30;
+constexpr qreal BarHeight = 38;
+constexpr qreal CompactBarHeight = 28;
 // Between two buttons, and between the bar's end and its outer button: with
 // a button's 5 pixels around its circle, GTK's 13 pixels between circles and
 // 12 from the window's side, or 10 on a compact bar.

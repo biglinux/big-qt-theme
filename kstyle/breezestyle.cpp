@@ -6771,7 +6771,18 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     }
 
     // render
-    const qreal selectionRadius = isNavigationSidebar && AdwaitaMetrics::isAdwaitaCompactMode() ? AdwaitaMetrics::CompactNavigationSidebarSelectionRadius : -1;
+    // The row of a settings page list (KPageView) or of an icon-mode sidebar
+    // spans the pane with no margin: rounded corners would leave wedges of the
+    // pane at its edges, most visible on the first row.
+    const auto sidebarListView = qobject_cast<const QListView *>(navigationSidebarView);
+    const bool flushIconSidebarRow = sidebarListView && !hasCustomBackground
+        && (sidebarListView->viewMode() == QListView::IconMode || sidebarListView->inherits("KDEPrivate::KPageListView"));
+    qreal selectionRadius = -1;
+    if (flushIconSidebarRow) {
+        selectionRadius = 0;
+    } else if (isNavigationSidebar && AdwaitaMetrics::isAdwaitaCompactMode()) {
+        selectionRadius = AdwaitaMetrics::CompactNavigationSidebarSelectionRadius;
+    }
     _renderer->renderSelection(painter, rect, color, selectionRadius);
 
     if (currentSidebarRow) {
