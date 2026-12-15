@@ -325,6 +325,9 @@ class StyleKeysTest(unittest.TestCase):
         top_corner = image.pixelColor(row.left(), row.top() + 1)
         bottom_corner = image.pixelColor(row.right(), row.bottom() - 1)
         side = image.pixelColor(row.left(), row.center().y())
+        unselected = view.visualRect(model.index(1))
+        pane = image.pixelColor(unselected.left(), unselected.center().y())
+        self.assertNotEqual(side.name(), pane.name())
         self.assertEqual(top_corner.name(), side.name())
         self.assertEqual(bottom_corner.name(), side.name())
 
