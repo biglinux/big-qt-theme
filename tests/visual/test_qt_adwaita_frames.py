@@ -8,19 +8,22 @@ from __future__ import annotations
 import unittest
 
 from color_metrics import contrast_ratio
-from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtCore import QEvent, QRect, Qt
 from PyQt6.QtGui import (
     QColor,
+    QFocusEvent,
     QFont,
     QFontMetrics,
     QIcon,
     QImage,
     QPainter,
+    QPaintEvent,
     QPalette,
     QPixmap,
 )
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFrame,
     QGroupBox,
@@ -40,6 +43,7 @@ from PyQt6.QtWidgets import (
     QStyleOptionSlider,
     QTableView,
     QTabWidget,
+    QTextEdit,
     QWidget,
 )
 from style_under_test import big_application
@@ -84,6 +88,27 @@ def scrollbar_geometry(
         scrollbar,
     )
     return sub_line, add_line, groove, edge_control
+
+
+class SelectionKeepingEditor(QTextEdit):
+    """Set its own selection back whenever it paints, as Telegram's message field."""
+
+    def __init__(self, selection: QColor) -> None:
+        super().__init__()
+        self.selection = selection
+        self.palette_changes = 0
+
+    def changeEvent(self, event: QEvent | None) -> None:
+        if event is not None and event.type() == QEvent.Type.PaletteChange:
+            self.palette_changes += 1
+        super().changeEvent(event)
+
+    def paintEvent(self, event: QPaintEvent | None) -> None:
+        palette = self.palette()
+        if palette.color(QPalette.ColorRole.Highlight) != self.selection:
+            palette.setColor(QPalette.ColorRole.Highlight, self.selection)
+            self.setPalette(palette)
+        super().paintEvent(event)
 
 
 class AdwaitaFrameTest(unittest.TestCase):
@@ -611,6 +636,46 @@ class AdwaitaFrameTest(unittest.TestCase):
         )
 
         self.assertGreaterEqual(contrast_ratio(edge, window), 3.0, edge.name())
+
+    def test_field_keeps_selection_it_restores(self) -> None:
+        selection = QColor("#c0392b")
+        editor = SelectionKeepingEditor(selection)
+        editor.resize(200, 80)
+        editor.show()
+        self.addCleanup(editor.close)
+        self.assertTrue(QTest.qWaitForWindowExposed(editor))
+
+        for focus_change in (None, QEvent.Type.FocusIn, QEvent.Type.FocusOut):
+            if focus_change is not None:
+                QApplication.sendEvent(
+                    editor, QFocusEvent(focus_change, Qt.FocusReason.TabFocusReason)
+                )
+            editor.viewport().repaint()
+            settled = editor.palette_changes
+            # A style that derives the selection again has every paint change
+            # the palette twice, and each change asks for the next paint.
+            editor.viewport().repaint()
+            self.assertEqual(editor.palette_changes, settled, focus_change)
+            self.assertEqual(
+                editor.palette().color(QPalette.ColorRole.Highlight).name(),
+                selection.name(),
+                focus_change,
+            )
+
+    def test_palette_reset_keeps_derived_selection(self) -> None:
+        editor = QLineEdit()
+        editor.ensurePolished()
+        derived = editor.palette()
+
+        # Twice: the second reset sets the palette the first one left.
+        for _ in range(2):
+            editor.setPalette(QPalette())
+            for role in (QPalette.ColorRole.Highlight, QPalette.ColorRole.Base):
+                self.assertEqual(
+                    editor.palette().color(role).name(),
+                    derived.color(role).name(),
+                    role,
+                )
 
 
 if __name__ == "__main__":
