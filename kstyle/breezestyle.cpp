@@ -3278,9 +3278,14 @@ bool Style::eventFilter(QObject *object, QEvent *event)
         QWidget *widget = static_cast<QWidget *>(object);
 
         // The application changed a palette the style derives one from: take
-        // the new one as the original and derive again.
+        // the new one as the original and derive again. Not when it sets its
+        // own selection color on the palette the style derived from: Telegram's
+        // message field does so on every paint, and deriving again would
+        // repaint without end. A palette that sets no selection, as a reset to
+        // QPalette(), is derived from like any other.
         if (event->type() == QEvent::PaletteChange && !BigPrivate::stylePaletteChanges) {
-            if (widget->property(TextSelectionPaletteProperty).isValid()) {
+            if (const QVariant original = widget->property(TextSelectionPaletteProperty); original.isValid()
+                && !(widget->palette().isBrushSet(QPalette::Active, QPalette::Highlight) && widget->palette() == original.value<QPalette>())) {
                 widget->setProperty(TextSelectionPaletteProperty, QVariant());
                 BigPrivate::updateTextSelectionPalette(widget, widget->hasFocus());
             }
