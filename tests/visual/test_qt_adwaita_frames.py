@@ -8,18 +8,21 @@ from __future__ import annotations
 import unittest
 
 from color_metrics import contrast_ratio
-from PyQt6.QtCore import QEvent, QRect, Qt
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRect, Qt
 from PyQt6.QtGui import (
     QColor,
     QFocusEvent,
     QFont,
     QFontMetrics,
+    QHoverEvent,
     QIcon,
     QImage,
     QPainter,
     QPaintEvent,
     QPalette,
     QPixmap,
+    QRegion,
+    QStandardItemModel,
 )
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -109,6 +112,19 @@ class SelectionKeepingEditor(QTextEdit):
             palette.setColor(QPalette.ColorRole.Highlight, self.selection)
             self.setPalette(palette)
         super().paintEvent(event)
+
+
+class PaintRecorder(QObject):
+    """Collect the region each paint of the watched widget covers."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.region = QRegion()
+
+    def eventFilter(self, watched: QObject | None, event: QEvent | None) -> bool:
+        if event is not None and event.type() == QEvent.Type.Paint:
+            self.region += event.region()
+        return False
 
 
 class AdwaitaFrameTest(unittest.TestCase):
@@ -676,6 +692,43 @@ class AdwaitaFrameTest(unittest.TestCase):
                     derived.color(role).name(),
                     role,
                 )
+
+    def test_row_hover_repaints_two_rows(self) -> None:
+        # A table selects cells, so Qt repaints only the cells under the
+        # pointer; a selected row lightens under it across every column.
+        view = QTableView()
+        view.setModel(QStandardItemModel(12, 3, view))
+        view.resize(320, 360)
+        view.selectRow(2)
+        view.selectRow(3)
+        view.show()
+        self.addCleanup(view.close)
+        self.assertTrue(QTest.qWaitForWindowExposed(view))
+        viewport = view.viewport()
+        recorder = PaintRecorder()
+        viewport.installEventFilter(recorder)
+        rows = []
+        for row in range(4):
+            cell = view.visualRect(view.model().index(row, 0))
+            rows.append(QRect(0, cell.top(), viewport.width(), cell.height()))
+
+        previous = QPointF(rows[2].center())
+        QApplication.sendEvent(
+            viewport, QHoverEvent(QEvent.Type.HoverMove, previous, previous, previous)
+        )
+        QApplication.processEvents()
+        recorder.region = QRegion()
+        point = QPointF(rows[3].center())
+        QApplication.sendEvent(
+            viewport, QHoverEvent(QEvent.Type.HoverMove, point, point, previous)
+        )
+        QApplication.processEvents()
+
+        painted = recorder.region
+        for row in (2, 3):
+            unpainted = QRegion(rows[row]) - painted
+            self.assertTrue(unpainted.isEmpty(), (row, unpainted.boundingRect()))
+        self.assertFalse(painted.intersects(rows[0]), painted.boundingRect())
 
 
 if __name__ == "__main__":

@@ -3353,9 +3353,17 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                 const auto hoverPosition = hoverEvent->pos();
 #endif
                 const QPersistentModelIndex hoveredIndex(itemView->indexAt(hoverPosition));
-                if (widget->property(ItemViewHoveredIndexProperty).value<QPersistentModelIndex>() != hoveredIndex) {
+                const auto previousIndex = widget->property(ItemViewHoveredIndexProperty).value<QPersistentModelIndex>();
+                if (previousIndex != hoveredIndex) {
                     widget->setProperty(ItemViewHoveredIndexProperty, QVariant::fromValue(hoveredIndex));
-                    widget->update();
+                    // Only the rows the pointer leaves and enters change, each
+                    // across every column.
+                    for (const QModelIndex &index : {QModelIndex(previousIndex), QModelIndex(hoveredIndex)}) {
+                        if (index.isValid()) {
+                            const QRect cell = itemView->visualRect(index);
+                            widget->update(0, cell.top(), widget->width(), cell.height());
+                        }
+                    }
                 }
             } else if (event->type() == QEvent::HoverLeave) {
                 if (widget->property(ItemViewHoveredIndexProperty).value<QPersistentModelIndex>().isValid()) {
